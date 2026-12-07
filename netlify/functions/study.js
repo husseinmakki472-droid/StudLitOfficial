@@ -1,5 +1,6 @@
 const { guard } = require('./lib/guard');
 const { requirePlan } = require('./lib/auth');
+const { balanceAnswers } = require('./lib/grounded');
 
 function repairJson(str) {
   str = str.replace(/,\s*([}\]])/g, '$1');
@@ -261,6 +262,14 @@ const handler = async (event) => {
             : ((failures[0] && failures[0].error) || 'Generation failed. Please try again.')
         })
       };
+    }
+
+    // Spread correct answers evenly over A-D (models favour B heavily).
+    if (mergedResults.quiz && Array.isArray(mergedResults.quiz.questions)) balanceAnswers(mergedResults.quiz.questions);
+    if (mergedResults.practicetest && Array.isArray(mergedResults.practicetest.sections)) {
+      const mc = [];
+      mergedResults.practicetest.sections.forEach(function(sec) { (sec && Array.isArray(sec.questions) ? sec.questions : []).forEach(function(q) { if (q && Array.isArray(q.options)) mc.push(q); }); });
+      balanceAnswers(mc);
     }
 
     const topicName = topic || 'Study Material';

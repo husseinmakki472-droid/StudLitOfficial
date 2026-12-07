@@ -475,12 +475,19 @@ async function runGrounded(o) {
   const conceptById = new Map(concepts.map(c => [c.id, c]));
 
   // Groups of consecutive concepts — what one generation call works from.
+  // A group is never cut in the middle of a page while there is headroom
+  // (up to 1.6x the limit): a slide split across two calls came back as two
+  // sections with near-identical headings — "Atoms and Elements" and "Atoms
+  // and Elements Are Chemical Building Blocks", both on p. 7.
   function groupConcepts(list, maxItems, maxChars) {
     const groups = [];
     let cur = [], size = 0;
     for (const c of list) {
       const len = c.statement.length + c.name.length + 40;
-      if (cur.length && (cur.length >= maxItems || size + len > maxChars)) { groups.push(cur); cur = []; size = 0; }
+      const full = cur.length >= maxItems || size + len > maxChars;
+      const samePage = cur.length && c.page && cur[cur.length - 1].page === c.page;
+      const roomToFinishPage = cur.length < maxItems * 1.6 && size + len <= maxChars * 1.6;
+      if (cur.length && full && !(samePage && roomToFinishPage)) { groups.push(cur); cur = []; size = 0; }
       cur.push(c);
       size += len;
     }
@@ -809,7 +816,8 @@ async function runGrounded(o) {
       .filter(s => s && (s.content || (s.bullets || []).length || (s.keyTerms || []).length))
       .map((s, i) => Object.assign(s, { _i: i }))
       .sort((a, b) => (firstOrder(a) - firstOrder(b)) || (a._i - b._i))
-      .map(s => { delete s._i; delete s._g; return withLabel(s); });
+      .map(s => { delete s._i; delete s._g; s.pages = pagesOf(s); return s; });
+    results.notes.sections = mergeNoteSections(results.notes.sections).map(withLabel);
   }
   if (results.flashcards) {
     const seen = new Set();
@@ -896,4 +904,211 @@ async function runGrounded(o) {
   return { results, coverage };
 }
 
-module.exports = { runGrounded, toPages, chunkPages, coveredBy, norm, fragmentsOf, contentWords };
+// ── Merging duplicate note sections ─────────────────────────────────────────
+//
+// Two sections drawn from the same slide(s), next to each other after sorting,
+// are one section: on a 59-slide chapter seven slides came out twice ("Plate
+// Tectonics" and "Plate Tectonics Shapes Earth's Surface", both p. 34). They
+// are merged when one's pages are a subset of the other's, keeping every
+// distinct sentence, bullet and term once.
+
+function sentenceKey(s) { return contentWords(s).sort().join(' '); }
+function nearDuplicate(a, b) {
+  const A = new Set(contentWords(a)), B = new Set(contentWords(b));
+  if (!A.size || !B.size) return norm(a) === norm(b);
+  let shared = 0;
+  A.forEach(w => { if (B.has(w)) shared++; });
+  return shared / Math.min(A.size, B.size) >= 0.8;
+}
+function uniqueBy(list, text) {
+  const out = [];
+  for (const x of list || []) {
+    const t = text(x);
+    if (!String(t || '').trim()) continue;
+    if (out.some(y => nearDuplicate(text(y), t))) continue;
+    out.push(x);
+  }
+  return out;
+}
+
+function mergeNoteSections(sections) {
+  const out = [];
+  const pageSet = s => new Set(Array.isArray(s.pages) ? s.pages : []);
+  const subset = (a, b) => a.size > 0 && Array.from(a).every(x => b.has(x));
+  for (const s of sections) {
+    const prev = out[out.length - 1];
+    const a = prev && pageSet(prev), b = pageSet(s);
+    if (!prev || !(subset(a, b) || subset(b, a))) { out.push(s); continue; }
+    // Keep the first section's heading unless the other's covers more pages.
+    const wider = b.size > a.size ? s : prev;
+    const merged = Object.assign({}, prev);
+    merged.heading = wider.heading || prev.heading || s.heading;
+    merged.pages = Array.from(new Set([].concat(prev.pages || [], s.pages || [])));
+    merged.conceptIds = Array.from(new Set([].concat(prev.conceptIds || [], s.conceptIds || [])));
+    merged.overview = prev.overview || s.overview || '';
+    // Content: every sentence of the second section that is not already said.
+    const said = [];
+    String(prev.content || '').split(/(?<=[.!?])\s+/).forEach(x => said.push(x));
+    (prev.bullets || []).forEach(x => said.push(x));
+    if (merged.overview) said.push(merged.overview);
+    const extraParas = String(s.content || '').split(/\n{2,}/).map(p =>
+      p.split(/(?<=[.!?])\s+/).filter(x => x.trim() && !said.some(y => nearDuplicate(y, x))).join(' ')
+    ).filter(p => p.trim());
+    if (s.overview && !said.some(y => nearDuplicate(y, s.overview))) extraParas.unshift(s.overview);
+    merged.content = [prev.content].concat(extraParas).filter(x => String(x || '').trim()).join('\n\n');
+    const allSaid = said.concat(extraParas.join(' ').split(/(?<=[.!?])\s+/));
+    merged.bullets = uniqueBy([].concat(prev.bullets || [], (s.bullets || []).filter(x => !allSaid.some(y => nearDuplicate(y, x)))), x => x);
+    merged.keyTerms = uniqueBy([].concat(prev.keyTerms || [], s.keyTerms || []), k => (k && k.term) || '')
+      .filter((k, i, arr) => arr.findIndex(o => norm(o.term) === norm(k.term)) === i);
+    merged.examples = uniqueBy([].concat(prev.examples || [], s.examples || []), x => x);
+    merged.applications = uniqueBy([].concat(prev.applications || [], s.applications || []), x => x);
+    merged.causeEffect = [prev.causeEffect, s.causeEffect].filter(x => String(x || '').trim())
+      .filter((x, i, arr) => i === 0 || !nearDuplicate(arr[0], x)).join(' ');
+    merged.keyTakeaway = prev.keyTakeaway || s.keyTakeaway || '';
+    merged.beyondSource = uniqueBy([].concat(prev.beyondSource || [], s.beyondSource || []), x => x).slice(0, 3);
+    out[out.length - 1] = merged;
+  }
+  return out;
+}
+
+// ── Balanced answer positions ───────────────────────────────────────────────
+//
+// Models put the right answer in B far more often than chance: on a real
+// 251-question quiz it was A 44 / B 133 / C 67 / D 7, so always guessing B
+// scored 53%. Every question's options are re-ordered so the correct answer
+// lands on each letter equally often, and letter references in the
+// explanation ("Option A describes…", "(C)") are rewritten to match.
+
+const LETTERS = 'ABCDEFGH';
+function hashStr(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function seededShuffle(arr, seed) {
+  const a = arr.slice();
+  let x = seed || 1;
+  for (let i = a.length - 1; i > 0; i--) {
+    x ^= x << 13; x ^= x >>> 17; x ^= x << 5; x >>>= 0;
+    const j = x % (i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function stripLetter(opt) { return String(opt == null ? '' : opt).replace(/^\s*[A-Ha-h]\s*[).:\]]\s+/, '').trim(); }
+function remapLetters(text, map) {
+  if (!text) return text;
+  const sub = L => (map[L] != null ? map[L] : L);
+  // One pass, so a letter that was just rewritten is never rewritten again.
+  //   "(A)"  ·  "A) …" after a space or quote  ·  "option A", "options A and C",
+  //   "answer B", "choice D" (the letters must be capitals; "answer a" is prose)
+  const re = /\(([A-H])\)|(^|[\s"'“])([A-H])\)|\b([Oo]ptions?|[Aa]nswers?|[Cc]hoices?)(\s+)([A-H](?:\s*(?:,|and|or|&|\/)\s*[A-H])*)\b/g;
+  return String(text).replace(re, (m, p1, pre, p3, word, sp, list) => {
+    if (p1) return '(' + sub(p1) + ')';
+    if (p3) return pre + sub(p3) + ')';
+    return word + sp + list.replace(/[A-H]/g, sub);
+  });
+}
+
+/**
+ * Re-orders options so correct answers spread evenly over the letters.
+ * Works on [{options:[...], correct:index, explanation?, sampleAnswer?}].
+ * Deterministic for the same questions, so a regenerated view does not shuffle
+ * under the student. Questions with an unusual option count are left alone.
+ */
+function balanceAnswers(questions) {
+  const list = Array.isArray(questions) ? questions : [];
+  const eligible = list.filter(q => q && Array.isArray(q.options) && q.options.length >= 2 && q.options.length <= LETTERS.length &&
+    Number.isInteger(q.correct) && q.correct >= 0 && q.correct < q.options.length);
+  if (!eligible.length) return list;
+  const n = 4;
+  // A balanced sequence of target positions: each letter once per block of n,
+  // block order shuffled from the questions themselves.
+  const seed = hashStr(eligible.map(q => q.question || '').join('|'));
+  let targets = [];
+  for (let b = 0; targets.length < eligible.length; b++) {
+    targets = targets.concat(seededShuffle([0, 1, 2, 3].slice(0, n), seed + b * 7919));
+  }
+  eligible.forEach((q, i) => {
+    const k = q.options.length;
+    const target = targets[i] % k;
+    const texts = q.options.map(stripLetter);
+    const right = texts[q.correct];
+    const others = texts.map((t, j) => ({ t, j })).filter(o => o.j !== q.correct);
+    const order = others.slice();
+    order.splice(target, 0, { t: right, j: q.correct });
+    const map = {};
+    order.forEach((o, newIdx) => { map[LETTERS[o.j]] = LETTERS[newIdx]; });
+    q.options = order.map((o, newIdx) => LETTERS[newIdx] + ') ' + o.t);
+    q.correct = target;
+    if (q.explanation) q.explanation = remapLetters(q.explanation, map);
+    if (q.sampleAnswer) q.sampleAnswer = remapLetters(q.sampleAnswer, map);
+    if (q.correct_answer) q.correct_answer = LETTERS[target];
+  });
+  return list;
+}
+
+// ── Checking modes that do not cite pages ───────────────────────────────────
+//
+// Tutor lessons, practice tests, summaries and fill-in-the-blanks are written
+// without page ids, so verifyClaims cannot be pointed at the right pages by
+// citation. Each claim is matched to the pages that share the most of its
+// content words instead, and checked against those (plus neighbours).
+
+function pagesForClaims(pages, texts, perClaim) {
+  const pageWords = pages.map(p => new Set(contentWords(p.text)));
+  return texts.map(t => {
+    const w = Array.from(new Set(contentWords(t)));
+    if (!w.length) return [];
+    return pageWords
+      .map((set, i) => ({ i, s: w.filter(x => set.has(x)).length }))
+      .filter(x => x.s > 0)
+      .sort((a, b) => b.s - a.s)
+      .slice(0, perClaim || 2)
+      .map(x => pages[x.i].id);
+  });
+}
+
+/**
+ * Verdict per claim — S (in source), N (not in source), C (contradicts),
+ * G (no factual content) or '?' (not checked). files are the page-marked
+ * uploads; with no text there is nothing to check against, so all '?'.
+ */
+async function checkAgainstSource({ apiKey, files, claims, hardStop, langInstr }) {
+  const texts = (claims || []).map(c => String(typeof c === 'string' ? c : (c && c.text) || ''));
+  const pages = toPages(files || []);
+  if (!apiKey || !pages.length || !texts.length) return texts.map(() => '?');
+  const meter = { calls: 0, cost: 0, hardStop: hardStop || 0 };
+  const call = makeCaller(apiKey, meter);
+  const limit = makeLimiter(8);
+  const byId = new Map(pages.map((p, i) => [p.id, Object.assign(p, { order: i })]));
+  const pageText = {
+    contextFor(ids, spread, maxChars) {
+      const idx = new Set();
+      ids.forEach(id => { const p = byId.get(id); if (!p) return; for (let d = -spread; d <= spread; d++) idx.add(p.order + d); });
+      if (!idx.size) return '';
+      const picked = Array.from(idx).filter(i => i >= 0 && i < pages.length).sort((a, b) => a - b).map(i => pages[i]);
+      let txt = renderPages(picked);
+      if (txt.length > maxChars) txt = renderPages(pages.filter(p => ids.includes(p.id))).slice(0, maxChars);
+      return txt;
+    },
+  };
+  const ids = pagesForClaims(pages, texts, 2);
+  // Small batches keep each batch's pages few, so its source fits the budget.
+  const verdicts = texts.map(() => '?');
+  const BATCH = 10;
+  const langNote = langInstr ? '\nThe items may be in a different language from the source.' : '';
+  await Promise.all(Array.from({ length: Math.ceil(texts.length / BATCH) }, (_, b) => (async () => {
+    const lo = b * BATCH, hi = Math.min(texts.length, lo + BATCH);
+    const slice = [];
+    for (let i = lo; i < hi; i++) slice.push({ text: texts[i], pages: ids[i] });
+    const v = await verifyClaims(call, limit, slice, pageText, langNote, hardStop);
+    v.forEach((x, k) => { verdicts[lo + k] = x; });
+  })()));
+  return verdicts;
+}
+
+module.exports = {
+  runGrounded, toPages, chunkPages, coveredBy, norm, fragmentsOf, contentWords,
+  balanceAnswers, mergeNoteSections, checkAgainstSource, pagesForClaims, remapLetters,
+};

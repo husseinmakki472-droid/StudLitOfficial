@@ -5296,7 +5296,11 @@ function renderTutorHTML(topic, d){
     const missHtml=s.misconception?`<div class="lesson-miss"><div class="lesson-miss-label">Common mistake</div><p class="lesson-miss-body">${escHtml(s.misconception)}</p></div>`:'';
     const quoteHtml=s.keyTakeaway?`<blockquote class="lesson-quote">"${escHtml(s.keyTakeaway)}"</blockquote>`:'';
     const thinkHtml=s.thinkAboutIt?`<div class="lesson-think"><span class="lesson-think-label">Think About It</span><p class="lesson-think-q">${escHtml(s.thinkAboutIt)}</p></div>`:'';
-    return`<div class="lesson-section" style="animation-delay:${i*.07}s"><h2 class="lesson-section-heading"><span class="lesson-section-num">${i+1}</span>${escHtml(s.heading||'')}</h2>${defsHtml}${parasHtml}${examplesHtml}${missHtml}${quoteHtml}${thinkHtml}</div>`;
+    /* Explanations from outside the upload, kept apart from the lesson and
+       labelled, the same way the notes show them. */
+    const beyond=(Array.isArray(s.beyondSource)?s.beyondSource:[]).filter(x=>x!=null&&String(x).trim());
+    const beyondHtml=beyond.length?`<div class="notes-extra notes-beyond"><div class="notes-extra-label">Beyond your file</div><ul class="notes-extra-list">${beyond.map(x=>`<li>${escHtml(x)}</li>`).join('')}</ul><div class="notes-beyond-note">General background, not from your upload. Check it against your course before relying on it.</div></div>`:'';
+    return`<div class="lesson-section" style="animation-delay:${i*.07}s"><h2 class="lesson-section-heading"><span class="lesson-section-num">${i+1}</span>${escHtml(s.heading||'')}</h2>${defsHtml}${parasHtml}${examplesHtml}${missHtml}${beyondHtml}${quoteHtml}${thinkHtml}</div>`;
   }).join('');
   const rwHtml=d.realWorldApplication?`<div class="lesson-rw"><div class="lesson-rw-label">🌍 Real-World Application</div><p class="lesson-rw-body">${escHtml(d.realWorldApplication)}</p></div>`:'';
   const summaryHtml=d.summary?`<div class="lesson-summary"><div class="lesson-summary-label">📋 Summary</div><p class="lesson-summary-body">${escHtml(d.summary)}</p></div>`:'';
@@ -8096,7 +8100,7 @@ function slCoverageCardHTML(mode, cov){
   return '<details class="sl-coverage '+(ok?'ok':'warn')+'" data-mode="'+mode+'">'+
     '<summary><span class="sl-cov-icon" aria-hidden="true">'+(ok?'✓':'!')+'</span>'+
     '<span class="sl-cov-title">Checked against your file</span>'+
-    '<span class="sl-cov-stats">'+pagesTxt+' pages read · '+m.pct+'% of '+(mode==='quiz'?'key points':'points')+' covered'+(unread.length?' · '+unread.length+' not read':'')+'</span>'+
+    '<span class="sl-cov-stats">'+pagesTxt+' pages read · '+m.pct+'% of the '+m.target+' '+(mode==='quiz'?'key points':'points')+' found covered'+(unread.length?' · '+unread.length+' not read':'')+'</span>'+
     '<span class="sl-cov-more">Details</span></summary>'+
     '<div class="sl-cov-body"><div class="sl-cov-grid">'+
       '<div><b>'+pagesTxt+'</b><span>pages read</span></div>'+
@@ -8106,7 +8110,7 @@ function slCoverageCardHTML(mode, cov){
     '</div>'+
     (missing?'<div class="sl-cov-sec"><div class="sl-cov-h">Not covered here</div><ul>'+missing+more+'</ul></div>':'')+
     (warn?'<div class="sl-cov-sec"><div class="sl-cov-h">Couldn\'t read</div><ul>'+warn+'</ul></div>':'')+
-    '<p class="sl-cov-foot">Coverage counts how many of the points in your file this set teaches. Accuracy is checked separately: every item was compared with the page it cites, and anything that didn\'t match was removed.</p>'+
+    '<p class="sl-cov-foot">Coverage counts how many of the points StudLit found in your file this set teaches; a point it missed while reading (often a one-word slide line) is not counted. Accuracy is checked separately: every item was compared with the page it cites, and anything that didn\'t match was removed.</p>'+
     '</div></details>';
 }
 function slAttachCoverage(cov){

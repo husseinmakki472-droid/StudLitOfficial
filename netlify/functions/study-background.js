@@ -4,7 +4,7 @@
 const { originAllowed, rateLimit } = require('./lib/guard');
 const { requirePlan } = require('./lib/auth');
 const { connectBlobs, blobStore } = require('./lib/blobs');
-const { runGrounded } = require('./lib/grounded');
+const { runGrounded, balanceAnswers, checkAgainstSource } = require('./lib/grounded');
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
@@ -192,12 +192,19 @@ async function callClaude(anthropicKey, systemPrompt, userPrompt, maxTokens) {
   }
 }
 
+// With an upload, this line is swapped for UPLOAD_EXPLAIN_LINE: asking every
+// explanation for "a concrete example and a common misconception" made the
+// model invent both whenever the slides had none — on a real chapter, about a
+// third of the tutor lesson was not in the slides.
+const CORE_EXPLAIN_LINE = '- Every explanation covers: plain-language definition, why it matters, a concrete example, and a common misconception students have about it.';
+const UPLOAD_EXPLAIN_LINE = '- Every explanation covers the definition and why it matters as the material states them. Give an example or a misconception only when the material itself contains one.';
+
 // Shared StudLit AI identity + pedagogy layer. These calls run in JSON mode, so
 // the markdown output rules from the chat prompt do not apply here.
 const STUDLIT_CORE = [
   'You are StudLit AI, the tutor and content engine inside StudLit — an AI study platform focused on making studying feel like a game, not a chore.',
   '- Default to depth over brevity — comprehensive output, never a short summary.',
-  '- Every explanation covers: plain-language definition, why it matters, a concrete example, and a common misconception students have about it.',
+  CORE_EXPLAIN_LINE,
   '- Extract MORE distinct concepts than the minimum asked for — cover the material exhaustively rather than hitting a round number.',
   '- ONE FACT PER CARD. A flashcard tests exactly one thing. A card that bundles three facts into one prompt cannot be graded honestly — the student half-remembers, rates it wrong, and the scheduling breaks. Split instead.',
   '- Never write a front a student could pass without really knowing it. "What is photosynthesis?" is vague; "Which molecule donates electrons in photosystem II?" is answerable or it is not.',
@@ -315,9 +322,139 @@ function buildFileCtx(filesArr, urlsArr) {
   return ctx;
 }
 
+// Splits prose into sentences without breaking "e.g." or decimals.
+function sentencesOf(text) {
+  return String(text || '').split(/(?<=[.!?])\s+(?=[A-Z0-9"“(])/).map(s => s.trim()).filter(Boolean);
+}
+function fillBlanks(item) {
+  const blanks = Array.isArray(item && item.blanks) ? item.blanks.slice() : [];
+  return String((item && item.text) || '').replace(/_{2,}/g, () => (blanks.length ? String(blanks.shift()) : '___'));
+}
+
+/**
+ * Checks tutor / practicetest / summary / fitb results against the uploaded
+ * file in place. Returns {mode: {checked, removed, movedBeyond, unchecked}}.
+ */
+async function checkLooseModes(results, modes, opts) {
+  const claims = [];          // { text, mode, key, policy: 'drop'|'beyond' }
+  const add = (mode, key, text, policy) => {
+    const t = String(text || '').trim();
+    if (t.length >= 15) claims.push({ text: t, mode, key, policy: policy || 'drop' });
+  };
+
+  const tutor = modes.includes('tutor') ? results.tutor : null;
+  if (tutor) {
+    (tutor.sections || []).forEach((sec, si) => {
+      (sec.paragraphs || []).forEach((p, pi) => sentencesOf(p).forEach((s, k) => add('tutor', 't|' + si + '|p|' + pi + '|' + k, s, 'beyond')));
+      (sec.definitions || []).forEach((d, di) => add('tutor', 't|' + si + '|d|' + di, (d.term || '') + ' — ' + (d.definition || '')));
+      (sec.examples || []).forEach((e, ei) => add('tutor', 't|' + si + '|e|' + ei, e));
+      add('tutor', 't|' + si + '|m', sec.misconception);
+      add('tutor', 't|' + si + '|k', sec.keyTakeaway);
+      (sec.beyondSource || []).forEach((b, bi) => add('tutor', 't|' + si + '|b|' + bi, b, 'beyond'));
+    });
+    add('tutor', 't|rw', tutor.realWorldApplication);
+    sentencesOf(tutor.summary).forEach((s, k) => add('tutor', 't|sum|' + k, s));
+    (tutor.quiz || []).forEach((q, qi) => add('tutor', 't|q|' + qi, 'Q: ' + (q.question || '') + ' | A: ' + (q.answer || '')));
+  }
+
+  const pt = modes.includes('practicetest') ? results.practicetest : null;
+  if (pt) {
+    (pt.sections || []).forEach((sec, si) => (sec.questions || []).forEach((q, qi) => {
+      if (Array.isArray(q.options) && Number.isInteger(q.correct)) {
+        add('practicetest', 'p|' + si + '|' + qi + '|mc', 'Q: ' + (q.question || '') + ' | Correct answer: ' + (q.options[q.correct] || '') + ' | Explanation: ' + (q.explanation || ''));
+      } else {
+        add('practicetest', 'p|' + si + '|' + qi + '|q', q.question);
+        sentencesOf(q.sampleAnswer).forEach((s, k) => add('practicetest', 'p|' + si + '|' + qi + '|a|' + k, s));
+      }
+    }));
+  }
+
+  const sum = modes.includes('summary') ? results.summary : null;
+  if (sum) {
+    sentencesOf(sum.overview).forEach((s, k) => add('summary', 's|o|' + k, s));
+    (sum.keyPoints || []).forEach((kp, i) => add('summary', 's|k|' + i, kp));
+    add('summary', 's|m', sum.mustRemember);
+  }
+
+  const fitb = modes.includes('fitb') ? results.fitb : null;
+  if (fitb) (fitb.sentences || []).forEach((it, i) => add('fitb', 'f|' + i, fillBlanks(it)));
+
+  const report = {};
+  modes.forEach(m => { report[m] = { checked: 0, removed: 0, movedBeyond: 0, unchecked: 0 }; });
+  if (!claims.length) return report;
+
+  const v = await (opts.check || checkAgainstSource)({ apiKey: opts.apiKey, files: opts.files, claims, hardStop: opts.hardStop, langInstr: opts.langInstr });
+  const drop = new Set(), beyond = new Map();
+  claims.forEach((c, i) => {
+    const r = report[c.mode];
+    if (v[i] === '?') { r.unchecked++; return; }
+    r.checked++;
+    if (v[i] === 'C' || (v[i] === 'N' && c.policy === 'drop')) { drop.add(c.key); r.removed++; }
+    else if (v[i] === 'N' && c.policy === 'beyond') { beyond.set(c.key, c.text); }
+  });
+  const gone = k => drop.has(k);
+
+  if (tutor) {
+    tutor.sections = (tutor.sections || []).map((sec, si) => {
+      const moved = [];
+      sec.paragraphs = (sec.paragraphs || []).map((p, pi) => sentencesOf(p).filter((s, k) => {
+        const key = 't|' + si + '|p|' + pi + '|' + k;
+        if (gone(key)) return false;
+        if (beyond.has(key)) { moved.push(s); return false; }
+        return true;
+      }).join(' ')).filter(p => p.trim());
+      sec.definitions = (sec.definitions || []).filter((d, di) => !gone('t|' + si + '|d|' + di));
+      sec.examples = (sec.examples || []).filter((e, ei) => !gone('t|' + si + '|e|' + ei));
+      if (gone('t|' + si + '|m')) sec.misconception = '';
+      if (gone('t|' + si + '|k')) sec.keyTakeaway = '';
+      // Outside clarifications the model labelled itself stay (unless they
+      // contradict the file); sentences it slipped into the lesson join them.
+      const own = (sec.beyondSource || []).filter((b, bi) => !gone('t|' + si + '|b|' + bi));
+      const all = own.concat(moved);
+      sec.beyondSource = all.slice(0, 4);
+      report.tutor.movedBeyond += Math.min(moved.length, Math.max(0, 4 - own.length));
+      report.tutor.removed += Math.max(0, all.length - 4);
+      return sec;
+    }).filter(sec => (sec.paragraphs || []).length || (sec.definitions || []).length || (sec.examples || []).length || String(sec.content || '').trim());
+    tutor.sections.forEach((sec, i) => { sec.number = i + 1; });
+    if (gone('t|rw')) tutor.realWorldApplication = '';
+    tutor.summary = sentencesOf(tutor.summary).filter((s, k) => !gone('t|sum|' + k)).join(' ');
+    tutor.quiz = (tutor.quiz || []).filter((q, qi) => !gone('t|q|' + qi));
+  }
+
+  if (pt) {
+    pt.sections = (pt.sections || []).map((sec, si) => {
+      sec.questions = (sec.questions || []).map((q, qi) => {
+        const base = 'p|' + si + '|' + qi + '|';
+        if (Array.isArray(q.options) && Number.isInteger(q.correct)) return gone(base + 'mc') ? null : q;
+        if (gone(base + 'q')) return null;
+        const kept = sentencesOf(q.sampleAnswer).filter((s, k) => !gone(base + 'a|' + k));
+        // An answer left with nothing from the file cannot model a good answer.
+        if (q.sampleAnswer && !kept.length) return null;
+        q.sampleAnswer = kept.join(' ');
+        return q;
+      }).filter(Boolean);
+      return sec;
+    }).filter(sec => sec.questions.length);
+  }
+
+  if (sum) {
+    sum.overview = sentencesOf(sum.overview).filter((s, k) => !gone('s|o|' + k)).join(' ');
+    sum.keyPoints = (sum.keyPoints || []).filter((kp, i) => !gone('s|k|' + i));
+    if (gone('s|m')) sum.mustRemember = '';
+  }
+
+  if (fitb) fitb.sentences = (fitb.sentences || []).filter((it, i) => !gone('f|' + i));
+
+  return report;
+}
+
 const handler = async (event) => {
   // This handler does not go through guard(), so it connects Blobs itself.
   connectBlobs(event);
+  // Netlify stops a background function at 15 minutes. Late steps (the source
+  // check on tutor and practice test) are skipped rather than started too late.
+  const startedAt = Date.now();
 
   let body;
   try { body = JSON.parse(event.body || '{}'); } catch (e) { return; }
@@ -419,7 +556,25 @@ const handler = async (event) => {
   // full chapter they are right. On a short upload they can only be met by
   // inventing, so below ~12k characters (a few pages) they become guides.
   const shortUpload = hasUpload && (files || []).reduce((n, f) => n + String((f && f.textContent) || '').length, 0) < 12000;
-  const sysWithLang = s => s + GROUNDING + langInstr;
+  const sysWithLang = s => (hasUpload ? s.replace(CORE_EXPLAIN_LINE, UPLOAD_EXPLAIN_LINE) : s) + GROUNDING + langInstr;
+  // Mode-specific limits for an upload. The output schemas ask for worked
+  // examples, misconceptions, real-world applications and essay outlines; on
+  // an upload each of those is held to the material, and anything genuinely
+  // useful from outside it goes in beyondSource, which the page labels.
+  const UPLOAD_MODE_RULES = hasUpload ? {
+    tutor: '\n\nBECAUSE THIS LESSON IS BUILT FROM THE STUDENT\'S UPLOAD:' +
+      '\n- paragraphs: explain only what the material says, in your own clear words. No outside mechanisms, analogies, history or facts.' +
+      '\n- examples: only examples the material gives, followed through. Use an empty list when it gives none.' +
+      '\n- misconception: only a confusion between things the material itself distinguishes. Use an empty string otherwise.' +
+      '\n- realWorldApplication: only one the material names. Use an empty string otherwise.' +
+      '\n- beyondSource: optional list (at most 2 per section) of short clarifications from outside the material that a beginner genuinely needs. Never put them anywhere else.',
+    practicetest: '\n\nBECAUSE THIS TEST IS BUILT FROM THE STUDENT\'S UPLOAD: every question must be answerable from the material alone, and every sampleAnswer (including essay outlines) may only use points the material makes. Do not ask students to discuss lessons, impacts, applications or connections the material does not cover.',
+  } : {};
+  const uploadRule = mode => UPLOAD_MODE_RULES[mode] || '';
+  const tutorMap = hasUpload
+    ? MODE_MAP.tutor.replace('"thinkAboutIt":"A question connecting this section to the bigger picture."}',
+        '"thinkAboutIt":"A question connecting this section to the bigger picture.","beyondSource":["optional short clarification from outside the material"]}')
+    : MODE_MAP.tutor;
 
   const openaiKey = process.env.OPENAI_API_KEY;
   const anthropicKey = process.env.ANTHROPIC_API_KEY;
@@ -736,7 +891,7 @@ const handler = async (event) => {
         let tDone = 0;
         await runPool(tChunks.length, 3, async function (ci) {
           const prompt = 'Topic: ' + topicStr + '\n\n[Part ' + (ci + 1) + ' of ' + tChunks.length + ' of the material]\n' + tChunks[ci] +
-            lessonQty + '\n\nCover ONLY what is in this part. Return JSON:\n{\n  "topic": "name",\n  "results": {\n    ' + MODE_MAP.tutor + '\n  }\n}';
+            lessonQty + uploadRule('tutor') + '\n\nCover ONLY what is in this part. Return JSON:\n{\n  "topic": "name",\n  "results": {\n    ' + tutorMap + '\n  }\n}';
           try {
             const r = useClaudeFor('tutor')
               ? await callClaude(anthropicKey, sysWithLang(SYS_NOTES), prompt, 10000)
@@ -758,7 +913,9 @@ const handler = async (event) => {
             const headings = allSections.map(x => x.heading).filter(Boolean).join('; ');
             const r2 = await callAI(sysWithLang(SYS_OTHER),
               'Topic: ' + topicStr + '\n\nA lesson was written covering these sections: ' + headings +
-              '\n\nWrite ONLY the closing material for it. Return JSON:\n{\n  "topic": "name",\n  "results": {\n    "tutor":{"title":"specific lesson title","realWorldApplication":"a concrete named scenario where this is used in practice","summary":"thorough recap of every major point and how they connect","quiz":[{"question":"applies a concept","answer":"complete answer"},{"question":"analyses or compares","answer":"complete answer"},{"question":"predicts from a scenario","answer":"complete answer"}]}\n  }\n}',
+              '\n\nWrite ONLY the closing material for it.' +
+              (hasUpload ? ' Use only the uploaded material: realWorldApplication must be one the material itself names, or an empty string; the summary and quiz may only use points the material makes.' : '') +
+              ' Return JSON:\n{\n  "topic": "name",\n  "results": {\n    "tutor":{"title":"specific lesson title","realWorldApplication":"' + (hasUpload ? 'a use the material itself names, or empty string' : 'a concrete named scenario where this is used in practice') + '","summary":"thorough recap of every major point and how they connect","quiz":[{"question":"applies a concept","answer":"complete answer"},{"question":"analyses or compares","answer":"complete answer"},{"question":"predicts from a scenario","answer":"complete answer"}]}\n  }\n}',
               5000, 'tutor');
             closing = (r2 && r2.results && r2.results.tutor) || {};
           } catch (e) { /* sections alone are still a lesson */ }
@@ -768,7 +925,7 @@ const handler = async (event) => {
       } else {
         await saveProgress('Writing tutor lesson…');
         const prompt = 'Topic: ' + topicStr + (MODE_QTY.tutor ? '\n\n' + (shortUpload ? 'OUTPUT GUIDE: ' + qtyFromSource(MODE_QTY.tutor) : 'REQUIRED OUTPUT: ' + MODE_QTY.tutor) : '') +
-          '\n\nReturn JSON:\n{\n  "topic": "name",\n  "results": {\n    ' + MODE_MAP.tutor + '\n  }\n}';
+          uploadRule('tutor') + '\n\nReturn JSON:\n{\n  "topic": "name",\n  "results": {\n    ' + tutorMap + '\n  }\n}';
         try {
           const r = await callAI(sysWithLang(SYS_NOTES), prompt, 14000, 'tutor');
           if (r && r.results && r.results.tutor) combinedResults.tutor = r.results.tutor;
@@ -833,7 +990,7 @@ const handler = async (event) => {
       const structure = MODE_MAP[mode] || ('"' + mode + '":{"content":"study content"}');
       const dInstr = ['practicetest', 'fitb'].indexOf(mode) !== -1 ? diffInstr : '';
       const qty = MODE_QTY[mode] ? '\n\n' + (shortUpload ? 'OUTPUT GUIDE (one per point the material has — no padding): ' + qtyFromSource(MODE_QTY[mode]) : 'REQUIRED OUTPUT: ' + MODE_QTY[mode]) : '';
-      const prompt = 'Topic: ' + topicStr + '\n\nGenerate comprehensive ' + mode + ' content.' + qty + dInstr + '\n\nReturn JSON:\n{\n  "topic": "name",\n  "results": {\n    ' + structure + '\n  }\n}';
+      const prompt = 'Topic: ' + topicStr + '\n\nGenerate comprehensive ' + mode + ' content.' + qty + dInstr + uploadRule(mode) + '\n\nReturn JSON:\n{\n  "topic": "name",\n  "results": {\n    ' + structure + '\n  }\n}';
       try {
         // 10k rather than 6k — these floors ask for materially more than the
         // old budget could hold, and a truncated array loses the whole mode.
@@ -851,6 +1008,40 @@ const handler = async (event) => {
       await saveProgress(mode + ' done (' + rDone + ' of ' + remaining.length + ')');
     });
 
+    // ── SOURCE CHECK for the modes the grounded pipeline does not write ────
+    // Tutor lessons, practice tests, summaries and fill-in-the-blanks used to
+    // reach the student unchecked. Measured on a real 59-slide chapter, about
+    // 30% of the tutor lesson and practice test was not in the slides. Every
+    // statement is now checked against the pages it draws on:
+    //   contradicts the file      → removed, always
+    //   not in the file (tutor)   → moved to the section's "Beyond your file"
+    //   not in the file (others)  → removed
+    const LOOSE = ['tutor', 'practicetest', 'summary', 'fitb'].filter(m => combinedResults[m]);
+    const checkFiles = filesArr.filter(f => f && f.textContent && String(f.textContent).trim());
+    if (hasUpload && openaiKey && LOOSE.length && checkFiles.length && Date.now() - startedAt < 12.5 * 60 * 1000) {
+      try {
+        await saveProgress('Checking ' + LOOSE.join(', ') + ' against your file…');
+        const looseReport = await checkLooseModes(combinedResults, LOOSE, {
+          apiKey: openaiKey, files: checkFiles, langInstr,
+          hardStop: startedAt + 14 * 60 * 1000,
+        });
+        coverageReport = coverageReport || { version: 1, modes: {}, verification: {} };
+        coverageReport.verification = Object.assign({}, coverageReport.verification, looseReport);
+        console.log(JSON.stringify({ event: 'loose_check_done', requestId, report: looseReport }));
+      } catch (e) {
+        console.error(JSON.stringify({ event: 'loose_check_failed', requestId, error: e.message }));
+      }
+    }
+
+    // Correct answers spread evenly over A-D. Without this, a real quiz put
+    // 53% of its answers on B, so guessing B passed.
+    if (combinedResults.quiz && Array.isArray(combinedResults.quiz.questions)) balanceAnswers(combinedResults.quiz.questions);
+    if (combinedResults.practicetest && Array.isArray(combinedResults.practicetest.sections)) {
+      const mc = [];
+      combinedResults.practicetest.sections.forEach(sec => (sec && Array.isArray(sec.questions) ? sec.questions : []).forEach(q => { if (q && Array.isArray(q.options)) mc.push(q); }));
+      balanceAnswers(mc);
+    }
+
     await store.setJSON(requestId, { status: 'done', data: { topic: resolvedTopic, results: combinedResults, coverage: coverageReport || undefined }, flashcardStats: flashcardMeta || undefined }, { ttl: 7200 });
 
   } catch (err) {
@@ -858,4 +1049,4 @@ const handler = async (event) => {
   }
 };
 
-module.exports = { handler };
+module.exports = { handler, checkLooseModes };
