@@ -11,7 +11,7 @@
 // that, so a user could grant themselves Pro from the console.
 
 const { createClient } = require('@supabase/supabase-js');
-const { getStore } = require('@netlify/blobs');
+const { blobStore } = require('./blobs');
 
 // ── Configuration ──────────────────────────────────────────────────────────
 // Every limit is an env var so these can be tightened the day abuse appears,
@@ -148,11 +148,7 @@ function entitlement(user) {
 // both as "one generation" would let the free tier run up 35x what it looks
 // like it costs.
 function usageStore() {
-  const opts = { name: 'usage' };
-  const siteID = process.env.SITE_ID;
-  const token = process.env.NETLIFY_TOKEN;
-  if (siteID && token) { opts.siteID = siteID; opts.token = token; }
-  return getStore(opts);
+  return blobStore('usage');
 }
 
 function monthKey(d) {

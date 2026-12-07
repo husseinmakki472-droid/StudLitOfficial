@@ -1,21 +1,14 @@
 // Netlify Background Function — 15 min limit, always returns 202 immediately.
 // Frontend polls study-status.js every 3s for results stored in Netlify Blobs.
 
-const { getStore } = require('@netlify/blobs');
 const { originAllowed, rateLimit } = require('./lib/guard');
 const { requirePlan } = require('./lib/auth');
+const { connectBlobs, blobStore } = require('./lib/blobs');
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
-// Only pass siteID/token when BOTH are actually set — passing them as undefined
-// puts @netlify/blobs into manual mode with no credentials instead of letting it
-// auto-configure from the Netlify Functions runtime.
 function studyStore() {
-  const siteID = process.env.SITE_ID;
-  const token = process.env.NETLIFY_TOKEN;
-  const opts = { name: 'study-results' };
-  if (siteID && token) { opts.siteID = siteID; opts.token = token; }
-  return getStore(opts);
+  return blobStore('study-results');
 }
 
 function repairJson(str) {
@@ -313,6 +306,9 @@ function buildFileCtx(filesArr, urlsArr) {
 }
 
 const handler = async (event) => {
+  // This handler does not go through guard(), so it connects Blobs itself.
+  connectBlobs(event);
+
   let body;
   try { body = JSON.parse(event.body || '{}'); } catch (e) { return; }
 
@@ -336,7 +332,7 @@ const handler = async (event) => {
   } catch (e) {
     console.error(JSON.stringify({
       event: 'blob_store_unavailable', requestId, error: e.message,
-      hint: 'Enable Netlify Blobs for this site, or set SITE_ID and NETLIFY_TOKEN.'
+      hint: 'The request carried no Blobs credentials (event.blobs). Check that connectBlobs(event) runs first.'
     }));
     return;
   }

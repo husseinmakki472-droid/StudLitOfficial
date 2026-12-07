@@ -8,6 +8,8 @@
 // Lives in lib/ rather than beside the handlers because Netlify turns every
 // top-level file in the functions directory into its own endpoint.
 
+const { connectBlobs } = require('./blobs');
+
 // In-memory buckets. These reset on cold start, which makes this a deterrent
 // rather than a wall — the correct trade until there's an auth layer to hang
 // real per-user quotas off. Netlify Blobs would make it durable.
@@ -124,6 +126,10 @@ function guard(event, opts) {
   const windowMs = o.windowMs || HOUR;
   const maxBytes = o.maxBytes || 5 * 1024 * 1024;
   const maxFiles = o.maxFiles || 10;
+
+  // Every guarded endpoint reads usage from Blobs, so the request's Blobs
+  // credentials are connected here once rather than in each handler.
+  connectBlobs(event);
 
   const org = originAllowed(event);
   const headers = corsHeaders(org.ok ? org.origin : allowedOrigins()[0] || '*');

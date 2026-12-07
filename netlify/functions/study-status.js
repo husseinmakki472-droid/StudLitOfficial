@@ -1,8 +1,11 @@
 // Polling endpoint — frontend calls this every 3s to check if study-background.js has finished.
-const { getStore } = require('@netlify/blobs');
 const { originAllowed, corsHeaders: buildCors } = require('./lib/guard');
+const { connectBlobs, blobStore } = require('./lib/blobs');
 
 const handler = async (event) => {
+  // Not routed through guard(), so it connects Blobs itself.
+  connectBlobs(event);
+
   // Origin check only, deliberately no rate limit: a single 14-minute job polls
   // this a few hundred times, so a per-IP budget here would break generation.
   // There's no model spend behind this endpoint — it reads one blob by an
@@ -34,14 +37,7 @@ const handler = async (event) => {
   }
 
   try {
-    // Only pass siteID/token when BOTH are set — passing them as undefined puts
-    // @netlify/blobs into manual mode with no credentials instead of letting it
-    // auto-configure from the Netlify Functions runtime.
-    const siteID = process.env.SITE_ID;
-    const token = process.env.NETLIFY_TOKEN;
-    const storeOpts = { name: 'study-results' };
-    if (siteID && token) { storeOpts.siteID = siteID; storeOpts.token = token; }
-    const store = getStore(storeOpts);
+    const store = blobStore('study-results');
     const result = await store.get(requestId, { type: 'json' });
 
     if (!result) {
