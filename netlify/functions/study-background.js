@@ -4,7 +4,26 @@
 const { originAllowed, rateLimit } = require('./lib/guard');
 const { requirePlan } = require('./lib/auth');
 const { connectBlobs, blobStore } = require('./lib/blobs');
-const { runGrounded, balanceAnswers, checkAgainstSource } = require('./lib/grounded');
+const { runGrounded, balanceAnswers, checkAgainstSource, makeMeter } = require('./lib/grounded');
+
+// The current run's cost meter. A function instance handles one invocation at
+// a time, so a module-level slot is safe; it is replaced at the start of each.
+let RUN_METER = null;
+
+/** Saved maps of uploads (see runGrounded). Reused for 30 days. */
+const MAP_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+function mapCacheStore() {
+  let store;
+  try { store = blobStore('study-maps'); } catch (e) { return null; }
+  return {
+    async get(key) {
+      const v = await store.get(key, { type: 'json' });
+      if (!v || !v.at || Date.now() - v.at > MAP_TTL_MS) return null;
+      return v;
+    },
+    async set(key, value) { await store.setJSON(key, value); },
+  };
+}
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
@@ -107,7 +126,7 @@ function dedupeFlashcards(cards) {
 const GPT4O_MODES = new Set(['quiz', 'solve', 'tutor', 'practicetest']);
 function modelFor(mode) { return GPT4O_MODES.has(mode) ? 'gpt-4o' : 'gpt-4o-mini'; }
 
-async function callOpenAI(apiKey, systemPrompt, userContent, maxTokens, model) {
+async function callOpenAI(apiKey, systemPrompt, userContent, maxTokens, model, tag) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const controller = new AbortController();
     const tid = setTimeout(() => controller.abort(), 50000);
@@ -138,6 +157,7 @@ async function callOpenAI(apiKey, systemPrompt, userContent, maxTokens, model) {
       throw new Error((err.error && err.error.message) || 'OpenAI error ' + response.status);
     }
     const data = await response.json();
+    if (RUN_METER && data.usage) RUN_METER.add(tag, model || 'gpt-4o-mini', data.usage);
     const content = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
     if (!content) throw new Error('Empty response');
     try { return JSON.parse(content); }
@@ -148,7 +168,7 @@ async function callOpenAI(apiKey, systemPrompt, userContent, maxTokens, model) {
   }
 }
 
-async function callClaude(anthropicKey, systemPrompt, userPrompt, maxTokens) {
+async function callClaude(anthropicKey, systemPrompt, userPrompt, maxTokens, tag) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const controller = new AbortController();
     const tid = setTimeout(() => controller.abort(), 50000);
@@ -179,6 +199,7 @@ async function callClaude(anthropicKey, systemPrompt, userPrompt, maxTokens) {
       throw new Error((err.error && err.error.message) || 'Anthropic error ' + response.status);
     }
     const data = await response.json();
+    if (RUN_METER && data.usage) RUN_METER.add(tag, 'claude-haiku-4-5-20251001', data.usage);
     const content = (data.content && data.content[0] && data.content[0].text) || '';
     if (!content) throw new Error('Empty Claude response');
     try { return JSON.parse(content); }
@@ -383,7 +404,8 @@ async function checkLooseModes(results, modes, opts) {
   modes.forEach(m => { report[m] = { checked: 0, removed: 0, movedBeyond: 0, unchecked: 0 }; });
   if (!claims.length) return report;
 
-  const v = await (opts.check || checkAgainstSource)({ apiKey: opts.apiKey, files: opts.files, claims, hardStop: opts.hardStop, langInstr: opts.langInstr });
+  const v = await (opts.check || checkAgainstSource)({ apiKey: opts.apiKey, files: opts.files, claims, hardStop: opts.hardStop, langInstr: opts.langInstr,
+    meter: opts.meter, tagFor: i => (claims[i] && claims[i].mode) || 'check' });
   const drop = new Set(), beyond = new Map();
   claims.forEach((c, i) => {
     const r = report[c.mode];
@@ -455,6 +477,8 @@ const handler = async (event) => {
   // Netlify stops a background function at 15 minutes. Late steps (the source
   // check on tutor and practice test) are skipped rather than started too late.
   const startedAt = Date.now();
+  const meter = makeMeter();
+  RUN_METER = meter;
 
   let body;
   try { body = JSON.parse(event.body || '{}'); } catch (e) { return; }
@@ -637,9 +661,9 @@ const handler = async (event) => {
   }
 
   async function callAI(sys, prompt, maxTok, mode) {
-    if (useClaudeFor(mode)) return callClaude(anthropicKey, sys, (fileCtx ? fileCtx + '\n\n' : '') + prompt, maxTok);
-    if (openaiKey) return callOpenAI(openaiKey, sys, JSON.parse(makeOAIContent(prompt)), maxTok, modelFor(mode));
-    if (anthropicKey) return callClaude(anthropicKey, sys, (fileCtx ? fileCtx + '\n\n' : '') + prompt, maxTok);
+    if (useClaudeFor(mode)) return callClaude(anthropicKey, sys, (fileCtx ? fileCtx + '\n\n' : '') + prompt, maxTok, mode);
+    if (openaiKey) return callOpenAI(openaiKey, sys, JSON.parse(makeOAIContent(prompt)), maxTok, modelFor(mode), mode);
+    if (anthropicKey) return callClaude(anthropicKey, sys, (fileCtx ? fileCtx + '\n\n' : '') + prompt, maxTok, mode);
     throw new Error('No AI key');
   }
 
@@ -674,6 +698,8 @@ const handler = async (event) => {
           difficulty: difficultyLevel,
           langInstr,
           meta: sourceMeta || null,
+          meter,
+          mapCache: mapCacheStore(),
           // Leave room for any other selected modes, which run afterwards
           // inside the same 15-minute function.
           deadline: Date.now() + (modesArr.length > groundedWanted.length ? 8.5 : 11.5) * 60 * 1000,
@@ -821,8 +847,8 @@ const handler = async (event) => {
           '\n\nReturn JSON:\n{\n  "topic": "name",\n  "results": {\n    ' + MODE_MAP.flashcards + '\n  }\n}';
         try {
           const r = useClaudeFor('flashcards')
-            ? await callClaude(anthropicKey, sysWithLang(SYS_BATCH), prompt, 4000)
-            : await callOpenAI(openaiKey, sysWithLang(SYS_BATCH), hasText ? [{ type: 'text', text: prompt }] : [...imageBlocks, { type: 'text', text: prompt }], 4000, modelFor('flashcards'));
+            ? await callClaude(anthropicKey, sysWithLang(SYS_BATCH), prompt, 4000, 'flashcards')
+            : await callOpenAI(openaiKey, sysWithLang(SYS_BATCH), hasText ? [{ type: 'text', text: prompt }] : [...imageBlocks, { type: 'text', text: prompt }], 4000, modelFor('flashcards'), 'flashcards');
           const items = (r && r.results && r.results.flashcards && r.results.flashcards.cards) || [];
           if (r && r.topic && r.topic !== 'the uploaded content') resolvedTopic = r.topic;
           successfulChunks++;
@@ -874,8 +900,8 @@ const handler = async (event) => {
           const prompt = 'Topic: ' + topicStr + '\n\n[Chunk ' + (ci + 1) + ' of ' + chunks.length + ']\n' + chunks[ci] + notesQty + '\n\nReturn JSON:\n{\n  "topic": "name",\n  "results": {\n    ' + MODE_MAP.notes + '\n  }\n}';
           try {
             const r = useClaudeFor('notes')
-              ? await callClaude(anthropicKey, sysWithLang(SYS_NOTES), prompt, 8000)
-              : await callOpenAI(openaiKey, sysWithLang(SYS_NOTES), [...imageBlocks, { type: 'text', text: prompt }], 8000, modelFor('notes'));
+              ? await callClaude(anthropicKey, sysWithLang(SYS_NOTES), prompt, 8000, 'notes')
+              : await callOpenAI(openaiKey, sysWithLang(SYS_NOTES), [...imageBlocks, { type: 'text', text: prompt }], 8000, modelFor('notes'), 'notes');
             if (r && r.results && r.results.notes && r.results.notes.sections) {
               allSections.push(...r.results.notes.sections);
               if (r.topic && r.topic !== 'the uploaded content') resolvedTopic = r.topic;
@@ -910,8 +936,8 @@ const handler = async (event) => {
             lessonQty + uploadRule('tutor') + '\n\nCover ONLY what is in this part. Return JSON:\n{\n  "topic": "name",\n  "results": {\n    ' + tutorMap + '\n  }\n}';
           try {
             const r = useClaudeFor('tutor')
-              ? await callClaude(anthropicKey, sysWithLang(SYS_NOTES), prompt, 10000)
-              : await callOpenAI(openaiKey, sysWithLang(SYS_NOTES), [...imageBlocks, { type: 'text', text: prompt }], 10000, modelFor('tutor'));
+              ? await callClaude(anthropicKey, sysWithLang(SYS_NOTES), prompt, 10000, 'tutor')
+              : await callOpenAI(openaiKey, sysWithLang(SYS_NOTES), [...imageBlocks, { type: 'text', text: prompt }], 10000, modelFor('tutor'), 'tutor');
             const sec = (r && r.results && r.results.tutor && r.results.tutor.sections) || [];
             allSections.push(...sec);
             if (r && r.topic && r.topic !== 'the uploaded content') resolvedTopic = r.topic;
@@ -972,8 +998,8 @@ const handler = async (event) => {
           '\n\nReturn JSON:\n{\n  "topic": "name",\n  "results": {\n    ' + MODE_MAP[mode] + '\n  }\n}';
         try {
           const r = useClaudeFor(mode)
-            ? await callClaude(anthropicKey, sysWithLang(SYS_BATCH), prompt, 5000)
-            : await callOpenAI(openaiKey, sysWithLang(SYS_BATCH), [...imageBlocks, { type: 'text', text: prompt }], 5000, modelFor(mode));
+            ? await callClaude(anthropicKey, sysWithLang(SYS_BATCH), prompt, 5000, mode)
+            : await callOpenAI(openaiKey, sysWithLang(SYS_BATCH), [...imageBlocks, { type: 'text', text: prompt }], 5000, modelFor(mode), mode);
           const items = (r && r.results && r.results[mode] && r.results[mode][key]) || [];
           collected.push(...items);
           if (r && r.topic && r.topic !== 'the uploaded content') resolvedTopic = r.topic;
@@ -1038,7 +1064,7 @@ const handler = async (event) => {
       try {
         await saveProgress('Checking ' + LOOSE.join(', ') + ' against your file…');
         const looseReport = await checkLooseModes(combinedResults, LOOSE, {
-          apiKey: openaiKey, files: checkFiles, langInstr,
+          apiKey: openaiKey, files: checkFiles, langInstr, meter,
           hardStop: startedAt + 14 * 60 * 1000,
         });
         coverageReport = coverageReport || { version: 1, modes: {}, verification: {} };
@@ -1058,7 +1084,15 @@ const handler = async (event) => {
       balanceAnswers(mc);
     }
 
-    await store.setJSON(requestId, { status: 'done', data: { topic: resolvedTopic, results: combinedResults, coverage: coverageReport || undefined }, flashcardStats: flashcardMeta || undefined }, { ttl: 7200 });
+    // What this run cost, by what each call was for. In the function log, and
+    // returned with the results so the page can print it to the console.
+    const costs = meter.summary();
+    costs.mapReused = !!(coverageReport && coverageReport.mapReused);
+    costs.seconds = Math.round((Date.now() - startedAt) / 1000);
+    console.log(JSON.stringify({ event: 'study_cost', requestId, modes: modesArr, costs }));
+    RUN_METER = null;
+
+    await store.setJSON(requestId, { status: 'done', data: { topic: resolvedTopic, results: combinedResults, coverage: coverageReport || undefined, costs }, flashcardStats: flashcardMeta || undefined }, { ttl: 7200 });
 
   } catch (err) {
     try { await store.setJSON(requestId, { status: 'error', error: err.message }, { ttl: 7200 }); } catch (e2) { /* ignore */ }

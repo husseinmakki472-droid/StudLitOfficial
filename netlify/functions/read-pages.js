@@ -9,6 +9,7 @@
 
 const { guard } = require('./lib/guard');
 const { requirePlan } = require('./lib/auth');
+const { usageCost } = require('./lib/grounded');
 
 const MAX_PAGES_PER_CALL = 3;
 
@@ -67,13 +68,16 @@ const handler = async (event) => {
       return { statusCode: 502, headers: cors, body: JSON.stringify({ error: (err.error && err.error.message) || 'Could not read these pages.' }) };
     }
     const data = await res.json();
+    // What this read cost, for the page's per-generation cost report.
+    const cost = Math.round(usageCost('gpt-4o', data.usage) * 100000) / 100000;
+    console.log(JSON.stringify({ event: 'read_pages_cost', pages: valid.length, cost }));
     let parsed = {};
     try { parsed = JSON.parse(data.choices[0].message.content || '{}'); } catch (e) { parsed = {}; }
     const wanted = new Set(valid.map(p => p.n));
     const out = (Array.isArray(parsed.pages) ? parsed.pages : [])
       .filter(p => p && wanted.has(p.n))
       .map(p => ({ n: p.n, text: String(p.text || '').trim(), unreadable: String(p.unreadable || '').trim() }));
-    return { statusCode: 200, headers: cors, body: JSON.stringify({ pages: out }) };
+    return { statusCode: 200, headers: cors, body: JSON.stringify({ pages: out, cost }) };
   } catch (e) {
     clearTimeout(tid);
     return { statusCode: 504, headers: cors, body: JSON.stringify({ error: 'Reading these pages took too long.' }) };

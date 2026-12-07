@@ -4889,7 +4889,7 @@ async function runStudyJob(payload, onProgress, onPartial){
       continue;
     }
     if(!st) continue;
-    if(st.status === 'done')  return st.data || {error:'No data returned.'};
+    if(st.status === 'done'){ slReportCost(st.data, payload); return st.data || {error:'No data returned.'}; }
     if(st.status === 'error'){
       // The background function cannot return an HTTP status, so a plan
       // rejection arrives here carrying the code the gate assigned it.
@@ -6188,7 +6188,7 @@ async function slReadPptxVisualSlides(file,fileObj){
           const res=await fetch('/.netlify/functions/read-pages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,pages})});
           if(res.status===401)return;
           const j=await res.json().catch(()=>({}));
-          (j.pages||[]).forEach(p=>{if(p&&p.text&&p.text.trim())found.set(p.n,p.text.trim());});
+          (j.pages||[]).forEach(p=>{if(p&&p.text&&p.text.trim())found.set(p.n,p.text.trim());});if(typeof j.cost==='number')fileObj.readCost=(fileObj.readCost||0)+j.cost;
           (j.pages||[]).forEach(p=>{if(p)fileObj.visualPages=(fileObj.visualPages||[]).concat(p.n);});
         }
       }catch(e){console.warn('read-pages batch failed',e);}
@@ -6285,7 +6285,7 @@ async function slReadVisualPages(file,fileObj){
         const res=await fetch('/.netlify/functions/read-pages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,pages})});
         if(res.status===401)return;
         const j=await res.json().catch(()=>({}));
-        (j.pages||[]).forEach(p=>{if(p&&p.text&&p.text.trim())found.set(p.n,p.text.trim());});
+        (j.pages||[]).forEach(p=>{if(p&&p.text&&p.text.trim())found.set(p.n,p.text.trim());});if(typeof j.cost==='number')fileObj.readCost=(fileObj.readCost||0)+j.cost;
         (j.pages||[]).forEach(p=>{if(p)fileObj.visualPages=(fileObj.visualPages||[]).concat(p.n);});
       }catch(e){console.warn('read-pages batch failed',e);}
       done+=b.length;fileObj.readingNote='reading diagrams ('+Math.min(done,pick.length)+'/'+pick.length+')…';renderFileList();
@@ -8189,6 +8189,23 @@ async function wzGenerate() {
   } catch(err) {
     document.getElementById('wzResultMain').innerHTML = `<div class="error-card"><div class="error-card-label">⚠ Error</div><div class="error-card-body">${escHtml(err.message)}</div></div>`;
   }
+}
+
+/* ── Cost report ──────────────────────────────────────────────────────────
+   What a generation cost in AI calls, by what each call was for, printed to
+   the browser console (and kept on window.slLastCosts) after every run. Image
+   reading happens at upload, so it is reported per file and only once. */
+function slReportCost(data, payload){
+  try{
+    const c=data&&data.costs;if(!c)return;
+    const rows={};Object.keys(c.by||{}).forEach(k=>{rows[k]={calls:c.by[k].calls,'cost $':c.by[k].cost};});
+    let img=0;(uploadedFiles||[]).forEach(f=>{if(f.readCost&&!f.readCostReported){img+=f.readCost;f.readCostReported=true;}});
+    if(img)rows['image reading (at upload)']={calls:'','cost $':Math.round(img*10000)/10000};
+    const total=Math.round((c.total+img)*10000)/10000;
+    window.slLastCosts={total,generation:c.total,imageReading:Math.round(img*10000)/10000,calls:c.calls,by:c.by,mapReused:!!c.mapReused,seconds:c.seconds,modes:(payload&&payload.modes)||[]};
+    console.info('[StudLit cost] $'+total+' — '+((payload&&payload.modes)||[]).join(', ')+(c.mapReused?' (saved map reused)':'')+', '+c.seconds+'s');
+    if(console.table)console.table(rows);
+  }catch(e){}
 }
 
 /* ── Coverage report ──────────────────────────────────────────────────────
