@@ -523,14 +523,24 @@ async function runGrounded(o) {
     concepts.map(c => ({ text: c.name + ': ' + c.statement, pages: c.page ? [c.page] : [] })), pageText, '', hardStop, 'map');
   if (invVerdicts.some(v => v === '?')) mapComplete = false;
   droppedCount = concepts.filter((c, i) => invVerdicts[i] === 'N' || invVerdicts[i] === 'C').length;
+  const droppedNames = concepts.filter((c, i) => invVerdicts[i] === 'N' || invVerdicts[i] === 'C').map(c => c.page + ' ' + c.name);
   concepts = concepts.filter((c, i) => !(invVerdicts[i] === 'N' || invVerdicts[i] === 'C'));
+  // Lines both passes missed go in as written (see rescueMissedLines).
+  const rescued = rescueMissedLines(pages, concepts, processedPages);
+  if (rescued.length) {
+    rescued.forEach(c => { c.order = byId.get(c.page).order; });
+    concepts = concepts.concat(rescued).sort((a, b) => (a.order || 0) - (b.order || 0));
+  }
+  // Why a point is missing is otherwise invisible: say what the map dropped
+  // and what it had to rescue, in the function log.
+  console.log(JSON.stringify({ event: 'map_audit', concepts: concepts.length, dropped: droppedNames.slice(0, 40), rescued: rescued.map(c => c.page + ' ' + c.name).slice(0, 40) }));
   concepts.forEach((c, i) => { c.id = 'C' + (i + 1); });
   if (mapKey && mapComplete && concepts.length) {
     try {
       await o.mapCache.set(mapKey, {
         v: MAP_VERSION, at: Date.now(),
         pages: pages.map(p => ({ id: p.id, label: p.label, text: p.text, file: p.file })),
-        processed: Array.from(processedPages), concepts, dropped: droppedCount,
+        processed: Array.from(processedPages), concepts, dropped: droppedCount, rescued: rescued.length,
         warnings: warnings.slice(),
       });
     } catch (e) { /* saving is an optimisation; the run goes on */ }
@@ -955,6 +965,7 @@ async function runGrounded(o) {
     concepts: concepts.length,
     core: concepts.filter(c => c.importance === 'core').length,
     droppedFromMap: droppedCount,
+    rescuedLines: cachedMap ? (cachedMap.rescued || 0) : concepts.filter(c => c.rescued).length,
     mapReused: !!cachedMap,
     modes: report.modes,
     verification: report.verification,
@@ -971,11 +982,62 @@ async function runGrounded(o) {
   return { results, coverage };
 }
 
+// ── Last line audit of the map ──────────────────────────────────────────────
+//
+// Two model passes over the pages still let whole example slides through: on
+// a real 107-slide deck, the Bobolink decline (400 000 → 285 000 pairs), the
+// gopher frog, redside dace and Massasauga captive-breeding slides were in no
+// mode at all, and the coverage badge could not see it because coverage is
+// measured against the map. So every line of slide text and speaker notes is
+// checked against the finished map, deterministically: a line with real
+// content whose words are mostly absent from the map of its page and its
+// neighbours is added to the map as it is written. That text IS the source,
+// so nothing can be invented, and no model call is spent.
+//
+// Image readings are left out on purpose — map legends and photo captions
+// ("DETROIT ZOO | DALLAS ZOO") are not facts to learn — as are figure
+// captions, credits and links.
+
+const SOURCE_ONLY = /From the (?:slide|page) image:[\s\S]*?(?=\nSpeaker notes:|$)/gi;
+function rescueMissedLines(pages, concepts, processedIds, opts) {
+  const maxPerPage = (opts && opts.maxPerPage) || 3;
+  const maxTotal = (opts && opts.maxTotal) || 80;
+  const byPage = new Map();
+  concepts.forEach(c => {
+    if (!c.page) return;
+    byPage.set(c.page, (byPage.get(c.page) || '') + ' ' + norm((c.name || '') + ' ' + (c.statement || '') + ' ' + (c.keywords || []).join(' ')));
+  });
+  const rescued = [];
+  pages.forEach((p, i) => {
+    if (rescued.length >= maxTotal) return;
+    if (processedIds && !processedIds.has(p.id)) return;
+    const near = [pages[i - 1], p, pages[i + 1]].filter(Boolean).map(x => byPage.get(x.id) || '').join(' ');
+    const have = new Set(near.split(' ').map(stem));
+    let onPage = 0;
+    fragmentsOf(String(p.text || '').replace(SOURCE_ONLY, '\n')).forEach(f => {
+      if (onPage >= maxPerPage || rescued.length >= maxTotal) return;
+      const line = f.replace(/^(?:speaker notes)\s*:\s*/i, '').trim();
+      if (/^(?:fig(?:ure)?\.?\s*\d|figure\b|source\b|photo\b|image\b|credit|table\s*\d|©)/i.test(line)) return;
+      if (/https?:\/\/|www\./i.test(line)) return;
+      if (/\?\s*$/.test(line)) return;     // a question on a slide is a prompt, not a fact
+      const words = Array.from(new Set(contentWords(line)));
+      if (words.length < 4) return;
+      const found = words.filter(w => have.has(w)).length;
+      if (found / words.length >= 0.5) return;
+      const statement = /[.!?]$/.test(line) ? line : line + '.';
+      rescued.push({ name: line.slice(0, 70), kind: 'fact', statement, keywords: [], importance: 'supporting', page: p.id, section: '', rescued: true });
+      words.forEach(w => have.add(w));     // a second line saying the same thing is not added again
+      onPage++;
+    });
+  });
+  return rescued;
+}
+
 // ── Saved maps ──────────────────────────────────────────────────────────────
 
 // Bump when the inventory prompt or the map's shape changes, so maps made by
 // the old version are not reused.
-const MAP_VERSION = 1;
+const MAP_VERSION = 2;   // 2: maps include lines rescued by the line audit
 function mapKeyFor(files, images) {
   const crypto = require('crypto');
   const h = crypto.createHash('sha256');
@@ -1194,5 +1256,5 @@ async function checkAgainstSource({ apiKey, files, claims, hardStop, langInstr, 
 module.exports = {
   runGrounded, toPages, chunkPages, coveredBy, norm, fragmentsOf, contentWords,
   balanceAnswers, mergeNoteSections, checkAgainstSource, pagesForClaims, remapLetters,
-  makeMeter, usageCost, mapKeyFor, MAP_VERSION,
+  makeMeter, usageCost, mapKeyFor, MAP_VERSION, rescueMissedLines,
 };

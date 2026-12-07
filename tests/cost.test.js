@@ -130,6 +130,28 @@ test('a broken saved map is ignored, not trusted', async () => {
   } finally { global.fetch = realFetch; }
 });
 
+console.log('\n── line audit (rescueMissedLines) ─────────────────────────');
+test('a whole example slide the map skipped is added word for word', () => {
+  const pages = g.toPages([{ name: 'd.pptx', textContent: '[Slide 7]\nPassenger pigeons were hunted to extinction by 1914.\n\n[Slide 8]\nBobolink\nBreeding pairs of bobolink in Ontario declined from 400 000 in 2005 to just 285 000 in 2010 Fig. 29.1\nSpeaker notes: Figure 28.1: Bobolink\n\n[Slide 9]\nCaptive breeding helps small populations.' }]);
+  const concepts = [
+    { page: 's7', name: 'Passenger pigeon', statement: 'Passenger pigeons were hunted to extinction by 1914.' },
+    { page: 's9', name: 'Captive breeding', statement: 'Captive breeding helps small populations.' },
+  ];
+  const r = g.rescueMissedLines(pages, concepts, null);
+  assert.strictEqual(r.length, 1, JSON.stringify(r));
+  assert.strictEqual(r[0].page, 's8');
+  assert.ok(/400 000 in 2005 to just 285 000 in 2010/.test(r[0].statement));
+});
+test('lines already in the map, captions, image readings and questions are not added', () => {
+  const pages = g.toPages([{ name: 'd.pptx', textContent: '[Slide 1]\nAtoms are the smallest units of matter with element properties.\nFigure 2.3: an atom drawn to scale with labels\nHow does habitat fragmentation change predator movement?\nFrom the slide image: DETROIT ZOO | DALLAS ZOO captive breeding enclosure photo with keepers\nSpeaker notes: Atoms are the smallest units of matter.' }]);
+  const concepts = [{ page: 's1', name: 'Atom', statement: 'Atoms are the smallest units of matter that keep element properties.' }];
+  assert.deepStrictEqual(g.rescueMissedLines(pages, concepts, null), []);
+});
+test('a pass that failed on a page is not second-guessed line by line', () => {
+  const pages = g.toPages([{ name: 'd.pptx', textContent: '[Slide 1]\nBreeding pairs of bobolink in Ontario declined sharply over five years.' }]);
+  assert.deepStrictEqual(g.rescueMissedLines(pages, [], new Set()), []);
+});
+
 (async () => {
   for (const [name, fn] of queue) {
     try { await fn(); console.log('  ✓ ' + name); pass++; }
