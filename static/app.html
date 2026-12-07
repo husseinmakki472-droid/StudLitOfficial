@@ -6079,27 +6079,132 @@ async function _extractPptx(file,fileObj){
     const ordered=(pres.match(/<p:sldId [^>]*r:id="([^"]+)"/g)||[]).map(x=>target[(x.match(/r:id="([^"]+)"/)||[])[1]]).filter(n=>n&&zip.files[n]);
     if(ordered.length)slides=ordered;
   }catch(_){/* keep numeric order */}
-  const parts=[];const low=[];
+  // Slide size, for placing pictures where they sit on the slide.
+  let sldCx=9144000,sldCy=6858000;
+  try{const pres=await zip.files['ppt/presentation.xml'].async('string');const sz=pres.match(/<p:sldSz[^>]*cx="(\d+)"[^>]*cy="(\d+)"/);if(sz){sldCx=+sz[1];sldCy=+sz[2];}}catch(_){}
+  const parts=[];const low=[];const visual=[];
   for(let i=0;i<slides.length;i++){
     const n=slides[i];
-    const body=_pptxText(await zip.files[n].async('string'));
-    let notes='';
+    const xml=await zip.files[n].async('string');
+    let body=_pptxText(xml);
+    let notes='';const pics=[];const extra=[];
     try{
       const relPath=n.replace(/slides\/(slide\d+\.xml)$/,'slides/_rels/$1.rels');
       if(zip.files[relPath]){
         const rel=await zip.files[relPath].async('string');
+        const rels={};(rel.match(/<Relationship [^>]*>/g)||[]).forEach(r=>{const id=(r.match(/Id="([^"]+)"/)||[])[1],t=(r.match(/Target="([^"]+)"/)||[])[1];if(id&&t&&!/TargetMode="External"/.test(r))rels[id]=_pptxResolve('ppt/slides/',t);});
         const t=(rel.match(/Target="\.\.\/notesSlides\/(notesSlide\d+\.xml)"/)||[])[1];
         if(t&&zip.files['ppt/notesSlides/'+t]){
           // Drop the slide-number placeholder that every notes page carries.
           notes=_pptxText(await zip.files['ppt/notesSlides/'+t].async('string')).split('\n').filter(l=>!/^\d+$/.test(l.trim())).join('\n');
         }
+        // Charts and SmartArt keep their text inside the file: read it
+        // directly rather than leaving the slide looking empty.
+        for(const id of Object.keys(rels)){
+          const p=rels[id];if(!zip.files[p])continue;
+          if(/\/charts\/chart\d+\.xml$/.test(p))extra.push(_pptxChartText(await zip.files[p].async('string')));
+          else if(/\/diagrams\/data\d+\.xml$/.test(p))extra.push('Diagram text: '+_pptxText(await zip.files[p].async('string')).split('\n').join(' · '));
+        }
+        // Pictures on the slide, with their position and size.
+        (xml.match(/<p:(?:pic|sp)\b[\s\S]*?<\/p:(?:pic|sp)>/g)||[]).forEach(el=>{
+          const emb=(el.match(/<a:blip\b[^>]*r:embed="([^"]+)"/)||[])[1];if(!emb||!rels[emb])return;
+          const off=el.match(/<a:off x="(-?\d+)" y="(-?\d+)"/),ext=el.match(/<a:ext cx="(\d+)" cy="(\d+)"/);
+          pics.push({path:rels[emb],x:off?+off[1]:0,y:off?+off[2]:0,cx:ext?+ext[1]:sldCx,cy:ext?+ext[2]:sldCy});
+        });
       }
     }catch(_){}
-    if(body.replace(/\s+/g,'').length<40)low.push(i+1);
+    const extraText=extra.filter(x=>x&&x.replace(/^[^:]*:\s*/,'').trim()).join('\n');
+    if(extraText)body=(body?body+'\n':'')+extraText;
+    // Pictures big enough to carry content: a logo or bullet icon is not worth
+    // a paid image read. 6% of the slide area is about a quarter-width image.
+    const area=pics.reduce((a,p)=>a+Math.min(p.cx*p.cy,sldCx*sldCy),0);
+    const hasPicture=pics.length&&area>=0.06*sldCx*sldCy;
+    const len=body.replace(/\s+/g,'').length;
+    // Only a slide that shows something text extraction cannot see counts as
+    // low-text; an empty title slide with no picture has nothing to miss.
+    if(len<40&&hasPicture)low.push(i+1);
+    if(len<200&&hasPicture)visual.push({n:i+1,pics,known:body.slice(0,1500)});
     parts.push('[Slide '+(i+1)+']\n'+body+(notes.trim()?'\nSpeaker notes: '+notes.trim():''));
   }
-  if(fileObj){fileObj.pageCount=slides.length;fileObj.lowTextPages=low;}
+  if(fileObj){fileObj.pageCount=slides.length;fileObj.lowTextPages=low;fileObj._pptxVisual={slides:visual,cx:sldCx,cy:sldCy};}
   return parts.some(p=>p.replace(/^\[Slide \d+\]\n?/,'').trim())?parts.join('\n\n'):'';
+}
+function _pptxResolve(base,target){
+  if(/^\//.test(target))return target.replace(/^\//,'');
+  const segs=(base+target).split('/');const out=[];
+  segs.forEach(s=>{if(s==='..')out.pop();else if(s&&s!=='.')out.push(s);});
+  return out.join('/');
+}
+/* A chart as text: its title, then each series as "name: category = value".
+   The numbers are in the file, so a bar chart can be studied exactly. */
+function _pptxChartText(xml){
+  const vals=s=>(s.match(/<c:v>([^<]*)<\/c:v>/g)||[]).map(v=>v.replace(/<[^>]+>/g,''));
+  const title=((xml.match(/<c:title>[\s\S]*?<\/c:title>/)||[''])[0].match(/<a:t>([^<]*)<\/a:t>/g)||[]).map(t=>t.replace(/<[^>]+>/g,'')).join('');
+  const series=(xml.match(/<c:ser>[\s\S]*?<\/c:ser>/g)||[]).map(s=>{
+    const name=vals((s.match(/<c:tx>[\s\S]*?<\/c:tx>/)||[''])[0])[0]||'';
+    const cats=vals((s.match(/<c:(?:cat|xVal)>[\s\S]*?<\/c:(?:cat|xVal)>/)||[''])[0]);
+    const nums=vals((s.match(/<c:(?:val|yVal)>[\s\S]*?<\/c:(?:val|yVal)>/)||[''])[0]);
+    const rows=nums.map((v,i)=>(cats[i]!=null?cats[i]+' = ':'')+v);
+    return (name?name+': ':'')+rows.join(', ');
+  }).filter(Boolean);
+  if(!title&&!series.length)return'';
+  return 'Chart'+(title?' "'+title+'"':'')+': '+series.join('; ');
+}
+/* Slides that are mostly pictures (diagrams, maps, labelled figures, photos
+   of tables) are redrawn here from the pictures in the .pptx, each at its
+   place on the slide, and read as images by the same read-pages function the
+   PDF path uses. What comes back is merged under the slide's own number. */
+async function slReadPptxVisualSlides(file,fileObj){
+  const plan=fileObj._pptxVisual;delete fileObj._pptxVisual;
+  if(!plan||!plan.slides.length)return;
+  const Z=await _loadJsZip();const zip=await Z.loadAsync(file);
+  const pick=plan.slides.slice(0,SL_VISUAL_MAX_PAGES);
+  fileObj.visualSkipped=plan.slides.slice(SL_VISUAL_MAX_PAGES).map(s=>s.n);
+  const MIME={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',bmp:'image/bmp',webp:'image/webp',svg:'image/svg+xml'};
+  const loadImg=async path=>{
+    const ext=(path.split('.').pop()||'').toLowerCase();if(!MIME[ext]||!zip.files[path])return null;  // EMF/WMF/TIFF: browsers cannot draw them
+    const blob=new Blob([await zip.files[path].async('arraybuffer')],{type:MIME[ext]});
+    const url=URL.createObjectURL(blob);
+    try{const img=new Image();img.src=url;await img.decode();return img;}catch(_){return null;}finally{setTimeout(()=>URL.revokeObjectURL(url),0);}
+  };
+  const render=async s=>{
+    const W=1100,H=Math.round(1100*plan.cy/plan.cx),k=W/plan.cx;
+    const c=document.createElement('canvas');c.width=W;c.height=H;
+    const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+    let drawn=0;
+    for(const p of s.pics){const img=await loadImg(p.path);if(!img)continue;ctx.drawImage(img,p.x*k,p.y*k,Math.max(1,p.cx*k),Math.max(1,p.cy*k));drawn++;}
+    return drawn?c.toDataURL('image/jpeg',0.72).split(',')[1]:null;
+  };
+  const found=new Map();let done=0;
+  fileObj.readingNote='reading slide images (0/'+pick.length+')…';renderFileList();
+  const batches=[];for(let i=0;i<pick.length;i+=3)batches.push(pick.slice(i,i+3));
+  let next=0;
+  const worker=async()=>{
+    while(next<batches.length){
+      const b=batches[next++];
+      try{
+        const pages=[];for(const s of b){const data=await render(s);if(data)pages.push({n:s.n,data,known:s.known});}
+        if(pages.length){
+          const res=await fetch('/.netlify/functions/read-pages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,pages})});
+          if(res.status===401)return;
+          const j=await res.json().catch(()=>({}));
+          (j.pages||[]).forEach(p=>{if(p&&p.text&&p.text.trim())found.set(p.n,p.text.trim());});
+          (j.pages||[]).forEach(p=>{if(p)fileObj.visualPages=(fileObj.visualPages||[]).concat(p.n);});
+        }
+      }catch(e){console.warn('read-pages batch failed',e);}
+      done+=b.length;fileObj.readingNote='reading slide images ('+Math.min(done,pick.length)+'/'+pick.length+')…';renderFileList();
+    }
+  };
+  await Promise.all([worker(),worker()]);
+  fileObj.readingNote='';
+  if(!found.size)return;
+  // Each slide's image reading goes under its own marker, before its speaker notes.
+  fileObj.textContent=String(fileObj.textContent||'').replace(/\[Slide (\d+)\]\n([\s\S]*?)(?=\n\n\[Slide \d+\]|$)/g,(m,num,rest)=>{
+    const v=found.get(+num);if(!v)return m;
+    const i=rest.indexOf('\nSpeaker notes: ');
+    const head=i>=0?rest.slice(0,i):rest,tail=i>=0?rest.slice(i):'';
+    return '[Slide '+num+']\n'+head+(head.trim()?'\n':'')+'From the slide image: '+v+tail;
+  });
 }
 async function _extractXlsx(file){
   const Z=await _loadJsZip();const zip=await Z.loadAsync(file);
@@ -6140,7 +6245,9 @@ function slFileTypeLabel(lname,type){
    page's own number — so a labelled diagram is studied, not silently skipped.
    Capped per file so one upload cannot run up an unbounded bill; pages past
    the cap are recorded and shown in the coverage report as not read. */
-const SL_VISUAL_MAX_PAGES=24;
+// 60 pages a file: a typical lecture deck has 20-45 picture slides, and 24
+// left a real 107-slide chapter with 43 unread. About $0.30 at the cap.
+const SL_VISUAL_MAX_PAGES=60;
 function slSplitPages(text){
   const out=new Map();const re=/^\[Page (\d+)\]$/gm;const marks=[];let m;
   while((m=re.exec(text)))marks.push({n:+m[1],at:m.index,end:m.index+m[0].length});
@@ -6233,7 +6340,14 @@ async function slReadFileContent(file,fileObj){
     if(isPdf&&fileObj.readError!=='Sign in to upload files'){try{await slReadVisualPages(file,fileObj);}catch(e){console.warn('Visual page reading skipped:',e);}}
     return;
   }
-  if(isPptx){try{fileObj.textContent=await _extractPptx(file,fileObj);if(!fileObj.textContent)fileObj.readError='No text found in presentation';}catch(e){fileObj.readError='Could not read presentation: '+e.message;}return;}
+  if(isPptx){
+    try{fileObj.textContent=await _extractPptx(file,fileObj);}catch(e){fileObj.readError='Could not read presentation: '+e.message;return;}
+    // Picture-only slides are read as images (a deck of diagrams has no text
+    // to extract, so this runs even when the text came back empty).
+    try{await slReadPptxVisualSlides(file,fileObj);}catch(e){console.warn('Slide image reading skipped:',e);}
+    if(!fileObj.textContent)fileObj.readError='No text found in presentation';
+    return;
+  }
   if(isXlsx){try{fileObj.textContent=await _extractXlsx(file);if(!fileObj.textContent)fileObj.readError='No text found in spreadsheet';}catch(e){fileObj.readError='Could not read spreadsheet: '+e.message;}return;}
   if(isOdt){try{fileObj.textContent=await _extractOdt(file);if(!fileObj.textContent)fileObj.readError='No text found in document';}catch(e){fileObj.readError='Could not read document: '+e.message;}return;}
   if(t.startsWith('image/')){const b64=await new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.readAsDataURL(file);});fileObj.imageData=b64;return;}
