@@ -598,8 +598,20 @@ const handler = async (event) => {
   let resolvedTopic = topic || 'Study Set';
   let flashcardMeta = null;
 
+  // Modes that are checked against the upload at the end are held back from
+  // partial results. The page renders a mode the moment it appears in a
+  // partial and ignores the final version of anything already on screen, so
+  // publishing early meant the unchecked lesson was the one students read.
+  const HELD_FOR_CHECK = new Set(
+    hasUpload && openaiKey && filesArr.some(f => f && f.textContent && String(f.textContent).trim())
+      ? ['tutor', 'practicetest', 'summary', 'fitb'] : []);
+  function publishable() {
+    const out = {};
+    Object.keys(combinedResults).forEach(k => { if (!HELD_FOR_CHECK.has(k)) out[k] = combinedResults[k]; });
+    return out;
+  }
   async function saveProgress(progress, meta) {
-    try { await store.setJSON(requestId, { status: 'processing', progress, partial: { topic: resolvedTopic, results: { ...combinedResults } }, ...(meta || {}) }, { ttl: 7200 }); }
+    try { await store.setJSON(requestId, { status: 'processing', progress, partial: { topic: resolvedTopic, results: publishable() }, ...(meta || {}) }, { ttl: 7200 }); }
     catch (e) { /* ignore */ }
   }
 
@@ -670,6 +682,9 @@ const handler = async (event) => {
         for (const m of groundedWanted) {
           if (g.results[m]) { combinedResults[m] = g.results[m]; groundedDone.add(m); }
         }
+        // Balanced before the first publish: the page keeps whatever version
+        // of a question it shows first.
+        if (combinedResults.quiz) balanceAnswers(combinedResults.quiz.questions);
         coverageReport = g.coverage;
         console.log(JSON.stringify({ event: 'grounded_done', requestId, coverage: {
           concepts: g.coverage.concepts, modes: g.coverage.modes && Object.fromEntries(Object.entries(g.coverage.modes).map(([k, v]) => [k, v.pct])),
@@ -750,6 +765,7 @@ const handler = async (event) => {
         const sofar = [];
         for (let k = 0; k < slots.length; k++) if (slots[k]) sofar.push(...slots[k]);
         const live = dedupeQuestions(sofar);
+        balanceAnswers(live);
         if (live.length) combinedResults.quiz = { questions: live };
         await saveProgress('Quiz: ' + qDone + ' of ' + batches.length + ' sets done — ' + live.length + ' questions…');
       });

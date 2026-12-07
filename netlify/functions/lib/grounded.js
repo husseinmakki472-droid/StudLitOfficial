@@ -985,16 +985,6 @@ function hashStr(s) {
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
   return h >>> 0;
 }
-function seededShuffle(arr, seed) {
-  const a = arr.slice();
-  let x = seed || 1;
-  for (let i = a.length - 1; i > 0; i--) {
-    x ^= x << 13; x ^= x >>> 17; x ^= x << 5; x >>>= 0;
-    const j = x % (i + 1);
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
 function stripLetter(opt) { return String(opt == null ? '' : opt).replace(/^\s*[A-Ha-h]\s*[).:\]]\s+/, '').trim(); }
 function remapLetters(text, map) {
   if (!text) return text;
@@ -1018,20 +1008,25 @@ function remapLetters(text, map) {
  */
 function balanceAnswers(questions) {
   const list = Array.isArray(questions) ? questions : [];
-  const eligible = list.filter(q => q && Array.isArray(q.options) && q.options.length >= 2 && q.options.length <= LETTERS.length &&
+  // Incremental: the page shows questions as soon as a first batch arrives
+  // and never re-renders ones already on screen, so each question is placed
+  // exactly once (marked `balanced`) and later batches fill whichever letters
+  // are behind. Re-running on a grown list leaves earlier questions alone.
+  const counts = [0, 0, 0, 0];
+  list.forEach(q => { if (q && q.balanced && Number.isInteger(q.correct) && q.correct < 4) counts[q.correct]++; });
+  const eligible = list.filter(q => q && !q.balanced && Array.isArray(q.options) && q.options.length >= 2 && q.options.length <= LETTERS.length &&
     Number.isInteger(q.correct) && q.correct >= 0 && q.correct < q.options.length);
   if (!eligible.length) return list;
-  const n = 4;
-  // A balanced sequence of target positions: each letter once per block of n,
-  // block order shuffled from the questions themselves.
-  const seed = hashStr(eligible.map(q => q.question || '').join('|'));
-  let targets = [];
-  for (let b = 0; targets.length < eligible.length; b++) {
-    targets = targets.concat(seededShuffle([0, 1, 2, 3].slice(0, n), seed + b * 7919));
-  }
-  eligible.forEach((q, i) => {
+  eligible.forEach(q => {
     const k = q.options.length;
-    const target = targets[i] % k;
+    // The least-used letter(s) available for this option count; ties broken
+    // by the question text, so the same question always lands the same way.
+    const avail = Array.from({ length: Math.min(k, 4) }, (_, i) => i);
+    const low = Math.min(...avail.map(i => counts[i]));
+    const tied = avail.filter(i => counts[i] === low);
+    const target = tied[hashStr(String(q.question || '')) % tied.length];
+    counts[target]++;
+    q.balanced = true;
     const texts = q.options.map(stripLetter);
     const right = texts[q.correct];
     const others = texts.map((t, j) => ({ t, j })).filter(o => o.j !== q.correct);

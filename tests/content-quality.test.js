@@ -41,6 +41,17 @@ test('the same quiz balances the same way twice', () => {
   g.balanceAnswers(a); g.balanceAnswers(b);
   assert.deepStrictEqual(a.map(q => q.correct), b.map(q => q.correct));
 });
+test('a quiz published in batches stays even, and shown questions never move', () => {
+  const mk = (i) => ({ question: 'Batch question ' + i, options: ['A) a' + i, 'B) b' + i, 'C) c' + i, 'D) d' + i], correct: 1 });
+  const list = Array.from({ length: 10 }, (_, i) => mk(i));
+  g.balanceAnswers(list);
+  const firstView = list.map(q => q.options.join('|') + '#' + q.correct);
+  for (let i = 10; i < 127; i++) list.push(mk(i));
+  g.balanceAnswers(list);
+  assert.deepStrictEqual(list.slice(0, 10).map(q => q.options.join('|') + '#' + q.correct), firstView);
+  const dist = [0, 0, 0, 0]; list.forEach(q => dist[q.correct]++);
+  assert.ok(Math.max(...dist) - Math.min(...dist) <= 1, dist.join('/'));
+});
 test('malformed questions are left alone, not crashed on', () => {
   const qs = [{ question: 'x', options: 'nope', correct: 0 }, { question: 'y', options: ['A) a'], correct: 5 }, null];
   g.balanceAnswers(qs);
