@@ -1,0 +1,899 @@
+// Source-grounded generation for uploaded material: notes, flashcards, quiz.
+//
+// The old path asked one prompt per chunk for a fixed number of items in a
+// fixed shape — "6-10 sections, each with examples and applications", "8-14
+// cards" — and nothing told the model to stay inside the upload. Measured on
+// a real 59-slide chapter, the notes covered 47% of the chapter's testable
+// facts and 37% of their claims were not in the slides at all. A fixed quota
+// does both: it pads thin material with invented detail and cuts dense
+// material short.
+//
+// Here the document is mapped first, and everything else follows the map:
+//
+//   1. pages       split the upload on its page/slide markers, keeping ids
+//   2. inventory   every testable item, extracted per chunk, verified
+//   3. generate    notes, cards and questions FROM the inventory, cited by page
+//   4. verify      every generated claim checked against its cited pages
+//   5. audit       which inventory items each mode actually teaches
+//   6. gap fill    anything missed is added, then the audit is recomputed
+//   7. report      what was processed, covered, removed and left out
+//
+// Counts follow the material. A dense chapter gets more cards than a thin one,
+// and a gap in the report is a real gap — never rounded up to 100%.
+
+const MODEL_FAST = 'gpt-4o-mini';
+const MODEL_VISION = 'gpt-4o';
+const PRICE = { 'gpt-4o': [2.5, 10], 'gpt-4o-mini': [0.15, 0.6] };
+
+// ── Small utilities ─────────────────────────────────────────────────────────
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function norm(s) {
+  return String(s == null ? '' : s).toLowerCase()
+    .replace(/[₀-₉]/g, d => String('₀₁₂₃₄₅₆₇₈₉'.indexOf(d)))
+    .replace(/[^a-z0-9%+.\-\s]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+const STOP = new Set('the and for are but not you all any can had her was one our out day get has him his how man new now old see two way who boy did its let put say she too use that with have this will your from they know want been good much some time very when come here just like long make many over such take than them well were what where which while into more most only other then there these those through about after again also because before being below between both down during each further once same should under until very would their could does doing done made used uses using called means example examples such shown show shows'.split(' '));
+function stem(w) { return w.replace(/(ies)$/, 'y').replace(/(es|s|ed|ing|ly)$/, ''); }
+function contentWords(t) { return norm(t).split(' ').filter(w => w.length >= 4 && !STOP.has(w) && !/^\d+$/.test(w)).map(stem); }
+/** A page's lines: bullets and sentences, which is how slides and notes are
+ *  written. Slide bullets exported to PDF are often Wingdings glyphs in the
+ *  Private Use Area (U+F075 and friends), so that whole range splits too. */
+function fragmentsOf(text) {
+  return String(text || '')
+    .split(/\n+|\s*[\u2022\u25aa\u25cf\u25e6\u27a2\u2023\u2043\ue000-\uf8ff]\s*|(?<=[.!?])\s+(?=[A-Z])/)
+    .map(f => f.replace(/^\s*[-*\d.)]+\s+/, '').trim())
+    .filter(f => f.length >= 12);
+}
+
+function makeLimiter(n) {
+  let active = 0;
+  const queue = [];
+  const pump = () => {
+    while (active < n && queue.length) {
+      const { fn, resolve, reject } = queue.shift();
+      active++;
+      Promise.resolve().then(fn).then(resolve, reject).finally(() => { active--; pump(); });
+    }
+  };
+  return fn => new Promise((resolve, reject) => { queue.push({ fn, resolve, reject }); pump(); });
+}
+
+function repairJson(str) {
+  str = String(str).replace(/```json|```/g, '').trim();
+  const stack = [];
+  let inStr = false, esc = false;
+  for (const ch of str) {
+    if (esc) { esc = false; continue; }
+    if (ch === '\\') { esc = true; continue; }
+    if (ch === '"') { inStr = !inStr; continue; }
+    if (inStr) continue;
+    if (ch === '{') stack.push('}');
+    else if (ch === '[') stack.push(']');
+    else if (ch === '}' || ch === ']') stack.pop();
+  }
+  if (inStr) str += '"';
+  return str.replace(/,\s*$/, '') + stack.reverse().join('');
+}
+
+// ── Model calls ─────────────────────────────────────────────────────────────
+
+function makeCaller(apiKey, meter) {
+  return async function call({ model, system, user, maxTokens, timeoutMs, temperature }) {
+    if (meter && meter.hardStop && Date.now() > meter.hardStop) throw new Error('Out of time');
+    const m = model || MODEL_FAST;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const controller = new AbortController();
+      // Long structured outputs run well past the old 50s abort; a timeout
+      // that fires mid-answer throws the whole answer away.
+      const tid = setTimeout(() => controller.abort(), timeoutMs || 150000);
+      let res;
+      try {
+        res = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST', signal: controller.signal,
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
+          body: JSON.stringify({
+            model: m, max_tokens: maxTokens || 6000, temperature: temperature == null ? 0.2 : temperature,
+            response_format: { type: 'json_object' },
+            messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+          }),
+        });
+      } catch (e) {
+        clearTimeout(tid);
+        if (attempt < 3) { await sleep(3000 * (attempt + 1)); continue; }
+        throw e;
+      }
+      clearTimeout(tid);
+      if (res.status === 429 || res.status >= 500) {
+        const wait = Math.max(4000, parseInt(res.headers.get('retry-after') || '0', 10) * 1000) * (attempt + 1);
+        if (attempt < 3) { await sleep(wait); continue; }
+        throw new Error('OpenAI ' + res.status);
+      }
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err.error && err.error.message) || 'OpenAI ' + res.status);
+      }
+      const data = await res.json();
+      if (data.usage && meter) {
+        const p = PRICE[m] || [0, 0];
+        meter.calls++;
+        meter.cost += (data.usage.prompt_tokens * p[0] + data.usage.completion_tokens * p[1]) / 1e6;
+      }
+      const choice = data.choices && data.choices[0];
+      const content = (choice && choice.message && choice.message.content) || '';
+      try { return JSON.parse(content); }
+      catch (e) {
+        // A reply cut off at max_tokens is still mostly usable. Repairing it
+        // keeps the items that did arrive instead of losing the whole chunk.
+        try { return JSON.parse(repairJson(content)); }
+        catch (e2) { if (attempt < 2) continue; throw new Error('Unreadable model reply'); }
+      }
+    }
+    throw new Error('Model call failed');
+  };
+}
+
+// ── 1. Pages ────────────────────────────────────────────────────────────────
+
+const MARKER = /^[ \t]*\[(Page|Slide|Image)[ \t]+(\d+)[^\]\n]*\][ \t]*$/gim;
+
+/**
+ * Splits every file into pages, keeping the page or slide numbers the browser
+ * marked during extraction. Text with no markers (pasted text, Word files) is
+ * split into parts at paragraph boundaries so it can still be cited.
+ */
+function toPages(files) {
+  const pages = [];
+  const multi = files.length > 1;
+  files.forEach((f, fi) => {
+    const text = String(f.textContent || '');
+    if (!text.trim()) return;
+    const prefix = multi ? 'f' + (fi + 1) + '-' : '';
+    const fileLabel = multi ? (f.name || 'File ' + (fi + 1)) + ' · ' : '';
+    const marks = [];
+    let m;
+    MARKER.lastIndex = 0;
+    while ((m = MARKER.exec(text))) marks.push({ kind: m[1].toLowerCase(), n: m[2], at: m.index, end: m.index + m[0].length });
+    if (marks.length) {
+      const lead = text.slice(0, marks[0].at).trim();
+      if (lead) pages.push({ id: prefix + 'intro', label: fileLabel + 'Intro', text: lead, file: fi });
+      marks.forEach((mk, i) => {
+        const body = text.slice(mk.end, i + 1 < marks.length ? marks[i + 1].at : text.length).trim();
+        const short = mk.kind === 'slide' ? 's' : mk.kind === 'image' ? 'img' : 'p';
+        const word = mk.kind === 'slide' ? 'Slide ' : mk.kind === 'image' ? 'Image ' : 'p. ';
+        pages.push({ id: prefix + short + mk.n, label: fileLabel + word + mk.n, text: body, file: fi });
+      });
+    } else {
+      const paras = text.split(/\n{2,}/);
+      let cur = '', part = 0;
+      const flush = () => {
+        if (!cur.trim()) return;
+        part++;
+        pages.push({ id: prefix + 'pt' + part, label: fileLabel + 'Part ' + part, text: cur.trim(), file: fi });
+        cur = '';
+      };
+      for (const p of paras) {
+        if (cur && cur.length + p.length > 3000) flush();
+        if (p.length > 4000) {
+          // One enormous paragraph (common in pasted text): split on sentences.
+          for (const s of p.split(/(?<=[.!?])\s+/)) {
+            if (cur && cur.length + s.length > 3000) flush();
+            cur += (cur ? ' ' : '') + s;
+          }
+        } else {
+          cur += (cur ? '\n\n' : '') + p;
+        }
+      }
+      flush();
+    }
+  });
+  return pages;
+}
+
+function chunkPages(pages, maxChars) {
+  const chunks = [];
+  let cur = [];
+  let size = 0;
+  for (const p of pages) {
+    const len = p.text.length + 20;
+    if (cur.length && size + len > maxChars) { chunks.push(cur); cur = []; size = 0; }
+    cur.push(p);
+    size += len;
+  }
+  if (cur.length) chunks.push(cur);
+  return chunks;
+}
+
+function renderPages(list) {
+  return list.map(p => '<<' + p.id + '>>\n' + (p.text || '(no text on this page)')).join('\n\n');
+}
+
+// ── 2. Inventory ────────────────────────────────────────────────────────────
+
+const SYS_INVENTORY = [
+  'You build a complete inventory of everything a student must learn from a piece of course material.',
+  'You are given PAGES, each starting with an id like <<p12>>. Extract from those pages only.',
+  'Rules:',
+  '- Be exhaustive. One entry per distinct testable item: every definition, fact, number (with its unit), named example or case study (with its dates and figures), list (keep every member), process or sequence (steps in order), comparison, cause and effect, equation (exact), classification, and every row of a table.',
+  '- Never merge two different facts into one entry, and never drop a number, date, unit, qualifier or exception.',
+  '- Split lists and tables: when members carry their own information (each layer of the Earth, each type of boundary, each row of a table, each named example with its date or figures), give every member its own entry.',
+  '- Labels on a map or diagram that are only names, with nothing else said about them (places, regions, parts), are ONE entry that lists them together — never one entry per name.',
+  '- statement: one or two complete sentences that make sense on their own and say what the source says, as close to its wording as possible. Slides are written in fragments ("Aphotic (no sunlight)", "High P and T"); turn each fragment into a full sentence using the words around it, never into a question. Use the source\'s own definitions.',
+  '- Add NOTHING that is not on the pages: no outside examples, no background knowledge, no mechanisms the source does not give.',
+  '- keywords: 1 to 4 terms copied exactly from the statement that a study item teaching it must mention: the key term itself plus every proper name, named example and key number in it (e.g. ["Tambora", "1815", "0.4"] or ["calcite", "CaCO3"]). Not generic words.',
+  '- importance: core (central idea or definition), supporting (detail a test could ask), or detail (minor example or aside).',
+  '- page: the id of the page the item is on.',
+  '- Group entries under the source\'s own headings or slide titles, in source order.',
+  '- Text marked CONTEXT is only there to help you understand the first page. Do not extract from it.',
+  'Return JSON: {"sections":[{"heading":"...","items":[{"name":"short label","kind":"definition|fact|number|example|list|process|comparison|cause_effect|equation|table_row|classification","statement":"...","keywords":["..."],"importance":"core|supporting|detail","page":"p12"}]}]}',
+].join('\n');
+
+function dedupeConcepts(concepts) {
+  const out = [];
+  const seen = new Map();
+  for (const c of concepts) {
+    const key = norm(c.name) + '|' + norm(c.statement).slice(0, 90);
+    const loose = norm(c.name) + '|' + c.page;
+    const prev = seen.get(key) || seen.get(loose);
+    if (prev) {
+      if ((c.statement || '').length > (prev.statement || '').length) Object.assign(prev, c, { id: prev.id });
+      continue;
+    }
+    seen.set(key, c);
+    seen.set(loose, c);
+    out.push(c);
+  }
+  return out;
+}
+
+// ── Verification ────────────────────────────────────────────────────────────
+
+const SYS_VERIFY = [
+  'You check study material against the course source it was made from. For each numbered ITEM decide:',
+  'S = everything factual in it is stated in the SOURCE, or is a faithful restatement or a direct consequence of what the source says.',
+  'N = it adds a specific fact, number, name, example, mechanism, step or application that the SOURCE does not contain — even if it is true in the real world.',
+  'C = it contradicts the SOURCE, or changes one of its definitions, numbers or units.',
+  'G = it has no factual content (generic framing such as "this matters for understanding ecosystems").',
+  'Items may be written in a different language from the source; judge the meaning. For quiz items, judge the stated correct answer and explanation.',
+  'Return JSON {"v":[{"i":1,"v":"S"},...]} with one entry for every item number.',
+].join('\n');
+
+async function verifyClaims(call, limit, claims, pageText, langNote, hardStop) {
+  // claims: [{text, pages:[ids]}] → verdict letter per claim ('?' if unknown).
+  const verdicts = claims.map(() => '?');
+  const BATCH = 25;
+  const jobs = [];
+  for (let i = 0; i < claims.length; i += BATCH) {
+    const slice = claims.slice(i, i + BATCH);
+    const ids = new Set();
+    slice.forEach(c => (c.pages || []).forEach(id => ids.add(id)));
+    // Neighbouring pages too: a fact split across a slide break, or cited one
+    // page off, should not be marked as invented.
+    const src = pageText.contextFor(Array.from(ids), 1, 14000);
+    jobs.push(limit(async () => {
+      if (hardStop && Date.now() > hardStop) return;   // left unchecked, and counted as such
+      const list = slice.map((c, k) => (k + 1) + '. ' + String(c.text).slice(0, 700)).join('\n');
+      try {
+        const r = await call({ model: MODEL_FAST, system: SYS_VERIFY + (langNote || ''), temperature: 0, maxTokens: 2500,
+          user: 'SOURCE:\n' + src + '\n\nITEMS:\n' + list });
+        for (const e of (r && r.v) || []) {
+          if (e && e.i >= 1 && e.i <= slice.length && /^[SNCG]$/.test(e.v)) verdicts[i + e.i - 1] = e.v;
+        }
+      } catch (e) { /* unverified items are kept, and counted as unchecked */ }
+    }));
+  }
+  await Promise.all(jobs);
+  return verdicts;
+}
+
+// ── Coverage ────────────────────────────────────────────────────────────────
+
+// Only keywords that actually occur in the concept's own wording count. The
+// mapper sometimes offers a label ("prevention message") for a statement that
+// says "best to prevent release" — a keyword no study item will ever repeat,
+// which made the point look permanently uncovered even after it was added.
+function keywordsOf(c) {
+  const own = norm((c.name || '') + ' ' + (c.statement || ''));
+  const k = (Array.isArray(c.keywords) ? c.keywords : []).map(norm).filter(x => x.length >= 2 && own.includes(x));
+  if (k.length) return k.slice(0, 4);
+  return norm(c.statement || c.name).split(' ').filter(w => w.length > 4 && !STOP.has(w)).sort((a, b) => b.length - a.length).slice(0, 2);
+}
+
+/** A concept is taught by an item that mentions all of its keywords — the
+ *  term plus its names and numbers, so a card about one earthquake does not
+ *  count for the whole table. An item that cites the concept by id may miss
+ *  one keyword of three or more (a paraphrased name), never more. */
+function coveredBy(concept, items, idOnly) {
+  // Output in another language never repeats the source's own words, so a
+  // keyword match would report 0% for a perfectly good Spanish set.
+  if (idOnly) return items.some(it => (it.ids || []).includes(concept.id));
+  const kws = keywordsOf(concept);
+  if (!kws.length) return items.some(it => (it.ids || []).includes(concept.id));
+  return items.some(it => {
+    const t = it.norm;
+    const hits = kws.filter(k => t.includes(k)).length;
+    if (hits === kws.length) return true;
+    return kws.length >= 3 && hits >= kws.length - 1 && (it.ids || []).includes(concept.id);
+  });
+}
+
+// ── The pipeline ────────────────────────────────────────────────────────────
+
+/**
+ * @param o.files        [{name, textContent}] — text already page-marked by the browser
+ * @param o.images       OpenAI image_url blocks for uploaded pictures
+ * @param o.modes        subset of ['notes','flashcards','quiz']
+ * @param o.apiKey       OpenAI key
+ * @param o.difficulty   'easy'|'medium'|'hard'
+ * @param o.langInstr    appended to generation prompts ('' for English)
+ * @param o.deadline     epoch ms after which no new work starts
+ * @param o.progress     async (text, partial) => void
+ * @param o.meta         {lowTextPages:[...], visualPages:[...]} from the browser
+ */
+async function runGrounded(o) {
+  const meter = { calls: 0, cost: 0, hardStop: 0 };
+  const call = makeCaller(o.apiKey, meter);
+  // 12 at once: a 295-page upload finished in 11.8 minutes at 8 with no rate
+  // limiting; more headroom matters more than the extra burst. 429s back off.
+  const limit = makeLimiter(12);
+  const want = new Set(o.modes);
+  const lang = o.langInstr || '';
+  const progress = o.progress || (async () => {});
+  const deadline = o.deadline || (Date.now() + 11 * 60 * 1000);
+  // Netlify ends a background function at 15 minutes and keeps nothing that
+  // was not saved. No call starts after this, so there is always time left to
+  // write what was made — partial and labelled as partial, never lost.
+  const hardStop = o.hardStop || (deadline + 90 * 1000);
+  meter.hardStop = hardStop;
+  const warnings = [];
+
+  // ── 1. Pages, plus transcribed images ─────────────────────────────────────
+  const pages = toPages(o.files || []);
+  const images = o.images || [];
+  if (images.length) {
+    await progress('Reading your images…');
+    const out = await Promise.all(images.map((img, i) => limit(async () => {
+      try {
+        const r = await call({ model: MODEL_VISION, maxTokens: 3000, timeoutMs: 120000,
+          system: 'Transcribe everything a student would need from this image of course material: all text in reading order, every label on any diagram with what it points to, every table as rows, every equation exactly. Then describe what any diagram or chart shows (relationships, arrows, axes, trends). Do not add information that is not in the image. If part of it is unreadable, say which part. Return JSON {"text":"...","unreadable":"..."}',
+          user: [{ type: 'text', text: 'Image ' + (i + 1) }, img] });
+        return { id: 'img' + (i + 1), label: 'Image ' + (i + 1), text: String((r && r.text) || ''), unreadable: r && r.unreadable };
+      } catch (e) { return { id: 'img' + (i + 1), label: 'Image ' + (i + 1), text: '', failed: true }; }
+    })));
+    out.forEach(p => {
+      if (p.text.trim()) pages.push({ id: p.id, label: p.label, text: p.text, file: -1 });
+      if (p.failed) warnings.push(p.label + ' could not be read.');
+      else if (p.unreadable && String(p.unreadable).trim()) warnings.push(p.label + ': ' + String(p.unreadable).slice(0, 160));
+    });
+  }
+  const byId = new Map(pages.map((p, i) => [p.id, Object.assign(p, { order: i })]));
+  const pageText = {
+    contextFor(ids, spread, maxChars) {
+      const idx = new Set();
+      ids.forEach(id => { const p = byId.get(id); if (!p) return; for (let d = -spread; d <= spread; d++) idx.add(p.order + d); });
+      if (!idx.size) return renderPages(pages).slice(0, maxChars);
+      const picked = Array.from(idx).filter(i => i >= 0 && i < pages.length).sort((a, b) => a - b).map(i => pages[i]);
+      let txt = renderPages(picked);
+      if (txt.length > maxChars) txt = renderPages(pages.filter(p => ids.includes(p.id))).slice(0, maxChars);
+      return txt;
+    },
+  };
+  const labelOf = id => (byId.get(id) || {}).label || id;
+
+  // ── 2. Inventory ──────────────────────────────────────────────────────────
+  const chunks = chunkPages(pages, 5000);
+  const sectionsRaw = [];
+  const processedPages = new Set();
+  let mapped = 0;
+  await progress('Mapping your material (0 of ' + chunks.length + ' parts)…');
+  const invResults = await Promise.all(chunks.map((chunk, ci) => limit(async () => {
+    if (Date.now() > deadline) return null;
+    const prev = ci > 0 ? chunks[ci - 1][chunks[ci - 1].length - 1] : null;
+    const context = prev ? 'CONTEXT (end of the previous page, do not extract):\n' + prev.text.slice(-700) + '\n\n' : '';
+    try {
+      const r = await call({ model: MODEL_FAST, system: SYS_INVENTORY, maxTokens: 9000, timeoutMs: 170000,
+        user: context + 'PAGES:\n' + renderPages(chunk) });
+      chunk.forEach(p => processedPages.add(p.id));
+      mapped++;
+      await progress('Mapping your material (' + mapped + ' of ' + chunks.length + ' parts)…');
+      return (r && r.sections) || [];
+    } catch (e) {
+      warnings.push('Could not map ' + chunk.map(p => p.label).join(', ') + ' (' + e.message + ').');
+      return null;
+    }
+  })));
+  invResults.forEach(secs => { if (secs) sectionsRaw.push(...secs); });
+
+  // Second pass, line by line. The map is only as complete as the model was
+  // thorough, and on a 59-slide chapter it skimmed whole slides one run in
+  // three and single lines most runs. So every line of every page is checked
+  // against what was mapped: a line whose content words are mostly absent
+  // from the map of its page (and the pages either side) was skipped, and is
+  // re-extracted on its own. Deterministic — no model decides what is missing.
+  const statementsByPage = new Map();
+  sectionsRaw.forEach(sec => (sec.items || []).forEach(it => {
+    if (!it || !it.page) return;
+    statementsByPage.set(it.page, (statementsByPage.get(it.page) || '') + ' ' + norm((it.name || '') + ' ' + (it.statement || '') + ' ' + (it.keywords || []).join(' ')));
+  }));
+  const missedByPage = new Map();
+  pages.forEach((p, i) => {
+    if (!processedPages.has(p.id)) return;
+    const near = [pages[i - 1], p, pages[i + 1]].filter(Boolean).map(x => statementsByPage.get(x.id) || '').join(' ');
+    const have = new Set(near.split(' ').map(stem));
+    const missed = fragmentsOf(p.text).filter(f => {
+      const words = contentWords(f);
+      if (words.length < 2) return false;
+      const found = words.filter(w => have.has(w)).length;
+      return found / words.length < 0.6;
+    });
+    if (missed.length) missedByPage.set(p.id, missed);
+  });
+  if (missedByPage.size && Date.now() < deadline) {
+    const targets = pages.filter(p => missedByPage.has(p.id));
+    await progress('Re-reading ' + targets.length + ' page' + (targets.length === 1 ? '' : 's') + ' for lines the first pass skipped…');
+    const again = await Promise.all(chunkPages(targets, 3000).map(chunk => limit(async () => {
+      const lines = chunk.map(p => '<<' + p.id + '>>\n' + missedByPage.get(p.id).map(f => '- ' + f).join('\n')).join('\n\n');
+      try {
+        const r = await call({ model: MODEL_FAST, system: SYS_INVENTORY, maxTokens: 5000, timeoutMs: 120000,
+          user: 'An earlier pass skipped the LINES below. Extract the testable items they contain (use the full page for context; do not re-extract anything else).\n\nLINES:\n' + lines + '\n\nPAGES:\n' + renderPages(chunk) });
+        return (r && r.sections) || [];
+      } catch (e) { return []; }
+    })));
+    again.forEach(secs => sectionsRaw.push(...secs));
+  }
+
+  const validIds = new Set(pages.map(p => p.id));
+  let concepts = [];
+  sectionsRaw.forEach(sec => {
+    (sec.items || []).forEach(it => {
+      if (!it || !it.statement) return;
+      const page = validIds.has(it.page) ? it.page : null;
+      concepts.push({
+        name: String(it.name || it.statement).slice(0, 120),
+        kind: it.kind || 'fact',
+        statement: String(it.statement),
+        keywords: Array.isArray(it.keywords) ? it.keywords.slice(0, 4).map(String) : [],
+        importance: ['core', 'supporting', 'detail'].includes(it.importance) ? it.importance : 'supporting',
+        page, section: String(sec.heading || ''),
+      });
+    });
+  });
+  // Items without a usable page id are kept and placed by their section.
+  concepts.forEach((c, i) => { c.order = c.page ? byId.get(c.page).order : (i > 0 ? concepts[i - 1].order || 0 : 0); });
+  concepts.sort((a, b) => a.order - b.order);
+  concepts = dedupeConcepts(concepts);
+
+  // Check the inventory itself, since everything downstream is built from it.
+  await progress('Checking the map against your material…');
+  const invVerdicts = await verifyClaims(call, limit,
+    concepts.map(c => ({ text: c.name + ': ' + c.statement, pages: c.page ? [c.page] : [] })), pageText, '', hardStop);
+  const droppedConcepts = concepts.filter((c, i) => invVerdicts[i] === 'N' || invVerdicts[i] === 'C');
+  concepts = concepts.filter((c, i) => !(invVerdicts[i] === 'N' || invVerdicts[i] === 'C'));
+  concepts.forEach((c, i) => { c.id = 'C' + (i + 1); });
+  const conceptById = new Map(concepts.map(c => [c.id, c]));
+
+  // Groups of consecutive concepts — what one generation call works from.
+  function groupConcepts(list, maxItems, maxChars) {
+    const groups = [];
+    let cur = [], size = 0;
+    for (const c of list) {
+      const len = c.statement.length + c.name.length + 40;
+      if (cur.length && (cur.length >= maxItems || size + len > maxChars)) { groups.push(cur); cur = []; size = 0; }
+      cur.push(c);
+      size += len;
+    }
+    if (cur.length) groups.push(cur);
+    return groups;
+  }
+  const conceptLines = g => g.map(c => c.id + ' [' + c.page + '] (' + c.kind + ', ' + c.importance + ') ' + c.name + ': ' + c.statement).join('\n');
+  const pagesOfGroup = g => Array.from(new Set(g.map(c => c.page).filter(Boolean)));
+
+  const results = {};
+  const report = { modes: {}, verification: {}, gapFilled: {} };
+
+  // ── 3. Generation ─────────────────────────────────────────────────────────
+  const GROUND_RULES = [
+    'GROUNDING RULES — these override everything else:',
+    '- Use ONLY the SOURCE pages and the INVENTORY below. The student will be tested on this material, so anything not in it is noise or worse.',
+    '- Keep the source\'s definitions, numbers, units, dates, equations and qualifiers exactly. Do not round, generalise or "correct" them.',
+    '- Do not add outside examples, case studies, mechanisms, history or applications. If the source gives no example for something, give none.',
+    '- Cite the page id(s) each item comes from.',
+  ].join('\n');
+
+  const genJobs = [];
+
+  // Notes
+  if (want.has('notes')) {
+    const groups = groupConcepts(concepts, 30, 6500);
+    const sectionsOut = new Array(groups.length);
+    let done = 0;
+    genJobs.push(Promise.all(groups.map((g, gi) => limit(async () => {
+      if (Date.now() > deadline) return;
+      const ids = pagesOfGroup(g);
+      try {
+        const r = await call({ model: MODEL_FAST, maxTokens: 12000, timeoutMs: 170000, temperature: 0.3,
+          system: 'You write thorough, accurate study notes that follow the structure of the course material.\n' + GROUND_RULES + lang,
+          user: 'SOURCE PAGES:\n' + pageText.contextFor(ids, 0, 16000) +
+            '\n\nINVENTORY (every one of these must appear in the notes):\n' + conceptLines(g) +
+            '\n\nWrite notes for this part of the material.\n' +
+            '- Follow the source\'s own headings and order: one section per heading or slide topic. Group related points together; a section normally holds several points, never just one sentence unless the source is laid out that way.\n' +
+            '- Every inventory item must be taught: definitions as keyTerms (with the source\'s definition), facts and numbers in bullets or content, named examples in examples, processes as ordered steps, equations written out exactly.\n' +
+            '- content: explain the ideas in clear connected paragraphs using only what the source says, including how the items relate.\n' +
+            '- examples, applications, causeEffect: ONLY what the source states. Use an empty list or empty string when the source has none.\n' +
+            '- beyondSource: optional. Only if a short clarification is genuinely needed to understand the source; each entry must say plainly that it is not from the material.\n' +
+            '- No filler. Every sentence must state something from the source. Do not write sentences about why a topic is important or useful unless the source says so.\n' +
+            '- overview: one or two sentences stating the main facts of the section. Never begin with "This section".\n' +
+            '- Never write inventory ids (like C12) in any text field; they belong only in conceptIds.\n' +
+            '- Write as much as the material needs. Do not summarise or skip.\n' +
+            'Return JSON {"sections":[{"heading":"...","pages":["p12"],"conceptIds":["C3"],"overview":"...","content":"para\\n\\npara","bullets":["..."],"keyTerms":[{"term":"...","definition":"..."}],"examples":["..."],"applications":[],"causeEffect":"","keyTakeaway":"...","beyondSource":[]}]}' });
+        sectionsOut[gi] = ((r && r.sections) || []).map(s => Object.assign(s, { _g: gi }));
+      } catch (e) { warnings.push('Notes for ' + ids.map(labelOf).join(', ') + ' failed (' + e.message + ').'); sectionsOut[gi] = []; }
+      done++;
+      await progress('Writing notes (' + done + ' of ' + groups.length + ' parts)…');
+    }))).then(() => { results.notes = { sections: [].concat(...sectionsOut.filter(Boolean)) }; }));
+  }
+
+  // Flashcards — one per testable item, split where an item holds several facts.
+  if (want.has('flashcards')) {
+    const groups = groupConcepts(concepts, 22, 5000);
+    const out = new Array(groups.length);
+    let done = 0;
+    genJobs.push(Promise.all(groups.map((g, gi) => limit(async () => {
+      if (Date.now() > deadline) return;
+      const ids = pagesOfGroup(g);
+      try {
+        const r = await call({ model: MODEL_FAST, maxTokens: 9000, timeoutMs: 170000, temperature: 0.3,
+          system: 'You write flashcards that each test exactly one thing from the course material.\n' + GROUND_RULES + lang,
+          user: 'SOURCE PAGES:\n' + pageText.contextFor(ids, 0, 12000) + '\n\nINVENTORY:\n' + conceptLines(g) +
+            '\n\nWrite flashcards so that EVERY inventory item is tested by at least one card.\n' +
+            '- One fact per card. An item that holds a list, several numbers or several steps becomes several cards.\n' +
+            '- front: a precise question with one correct answer. Vary the form: definition, why, how, compare, which-example, what-number.\n' +
+            '- back: the answer from the source in one or two sentences, detailed enough to learn from.\n' +
+            '- No two cards may test the same thing.\n' +
+            'Return JSON {"cards":[{"front":"...","back":"...","conceptIds":["C3"],"page":"p12","difficulty":"easy|medium|hard","bloom":"remember|understand|apply|analyze|evaluate|create","topic":"source heading","subtopic":"..."}]}' });
+        out[gi] = (r && r.cards) || [];
+      } catch (e) { warnings.push('Flashcards for ' + ids.map(labelOf).join(', ') + ' failed (' + e.message + ').'); out[gi] = []; }
+      done++;
+      await progress('Writing flashcards (' + done + ' of ' + groups.length + ' parts)…');
+    }))).then(() => { results.flashcards = { cards: [].concat(...out.filter(Boolean)) }; }));
+  }
+
+  // Quiz — questions follow the amount of material, across Bloom levels.
+  if (want.has('quiz')) {
+    const groups = groupConcepts(concepts, 20, 4500);
+    const out = new Array(groups.length);
+    let done = 0;
+    const diff = String(o.difficulty || 'medium').toLowerCase();
+    genJobs.push(Promise.all(groups.map((g, gi) => limit(async () => {
+      if (Date.now() > deadline) return;
+      const ids = pagesOfGroup(g);
+      const weighty = g.filter(c => c.importance !== 'detail').length;
+      const n = Math.max(3, Math.min(15, Math.round(weighty * 0.7 + (g.length - weighty) * 0.25)));
+      try {
+        const r = await call({ model: MODEL_FAST, maxTokens: 9000, timeoutMs: 170000, temperature: 0.4,
+          system: 'You write fair, unambiguous multiple-choice questions from course material.\n' + GROUND_RULES + lang,
+          user: 'SOURCE PAGES:\n' + pageText.contextFor(ids, 0, 12000) + '\n\nINVENTORY:\n' + conceptLines(g) +
+            '\n\nWrite ' + n + ' multiple-choice questions on this material. Overall difficulty: ' + diff + '.\n' +
+            '- Cover the core and supporting items first; spread the questions across the items rather than repeating one.\n' +
+            '- Mix levels: recall of definitions and facts, conceptual understanding, application to a scenario, comparison, cause and effect, analysis.\n' +
+            '- Exactly one option is correct according to the source. The three distractors are plausible — drawn from related terms in the material — but clearly wrong by the source.\n' +
+            '- Plain, direct wording. No trick phrasing, no "all of the above".\n' +
+            '- explanation: why the answer is right according to the source, and why the tempting wrong options are wrong.\n' +
+            'Return JSON {"questions":[{"question":"...","options":["A) ...","B) ...","C) ...","D) ..."],"correct":0,"explanation":"...","conceptIds":["C3"],"page":"p12","difficulty":"Easy|Medium|Hard","bloom":"remember|understand|apply|analyze|evaluate|create","topic":"source heading","subtopic":"..."}]}' });
+        out[gi] = ((r && r.questions) || []).filter(q => Array.isArray(q.options) && q.options.length >= 2 && Number.isInteger(q.correct) && q.correct >= 0 && q.correct < q.options.length);
+      } catch (e) { warnings.push('Quiz questions for ' + ids.map(labelOf).join(', ') + ' failed (' + e.message + ').'); out[gi] = []; }
+      done++;
+      await progress('Writing quiz questions (' + done + ' of ' + groups.length + ' parts)…');
+    }))).then(() => { results.quiz = { questions: [].concat(...out.filter(Boolean)) }; }));
+  }
+
+  await Promise.all(genJobs);
+
+  // ── 4. Verification ───────────────────────────────────────────────────────
+  await progress('Checking every item against your material…');
+  const langNote = lang ? '\nThe items may be in a different language from the source.' : '';
+  const pagesOf = item => {
+    const raw = [].concat(item.pages || [], item.page || []);
+    const ok = raw.filter(id => validIds.has(id));
+    if (ok.length) return ok;
+    return Array.from(new Set((item.conceptIds || []).map(id => (conceptById.get(id) || {}).page).filter(Boolean)));
+  };
+
+  async function verifyCards() {
+    const cards = (results.flashcards && results.flashcards.cards) || [];
+    const v = await verifyClaims(call, limit, cards.map(c => ({ text: 'Q: ' + c.front + ' | A: ' + c.back, pages: pagesOf(c) })), pageText, langNote, hardStop);
+    const kept = cards.filter((c, i) => !(v[i] === 'N' || v[i] === 'C'));
+    report.verification.flashcards = { checked: v.filter(x => x !== '?').length, removed: cards.length - kept.length, unchecked: v.filter(x => x === '?').length };
+    results.flashcards = { cards: kept };
+  }
+  async function verifyQuiz() {
+    const qs = (results.quiz && results.quiz.questions) || [];
+    const v = await verifyClaims(call, limit, qs.map(q => ({ text: 'Q: ' + q.question + ' | Correct answer: ' + q.options[q.correct] + ' | Explanation: ' + (q.explanation || ''), pages: pagesOf(q) })), pageText, langNote, hardStop);
+    const kept = qs.filter((q, i) => !(v[i] === 'N' || v[i] === 'C'));
+    report.verification.quiz = { checked: v.filter(x => x !== '?').length, removed: qs.length - kept.length, unchecked: v.filter(x => x === '?').length };
+    results.quiz = { questions: kept };
+  }
+  async function verifyNotes() {
+    const secs = (results.notes && results.notes.sections) || [];
+    const claims = [];
+    secs.forEach((s, si) => {
+      const pg = pagesOf(s);
+      const add = (field, idx, text) => { if (text && String(text).trim().length > 10) claims.push({ si, field, idx, text: String(text), pages: pg }); };
+      add('overview', -1, s.overview);
+      String(s.content || '').split(/\n{2,}/).forEach((para, pi) => {
+        para.split(/(?<=[.!?])\s+/).forEach((sent, k) => add('content', pi + ':' + k, sent));
+      });
+      (s.bullets || []).forEach((b, i) => add('bullets', i, b));
+      (s.keyTerms || []).forEach((k, i) => add('keyTerms', i, (k.term || '') + ' — ' + (k.definition || k.def || '')));
+      (s.examples || []).forEach((b, i) => add('examples', i, b));
+      (s.applications || []).forEach((b, i) => add('applications', i, b));
+      add('causeEffect', -1, s.causeEffect);
+      add('keyTakeaway', -1, s.keyTakeaway);
+    });
+    const v = await verifyClaims(call, limit, claims, pageText, langNote, hardStop);
+    const drop = new Set();
+    claims.forEach((c, i) => { if (v[i] === 'N' || v[i] === 'C') drop.add(c.si + '|' + c.field + '|' + c.idx); });
+    secs.forEach((s, si) => {
+      const gone = (f, i) => drop.has(si + '|' + f + '|' + i);
+      if (gone('overview', -1)) s.overview = '';
+      if (gone('causeEffect', -1)) s.causeEffect = '';
+      if (gone('keyTakeaway', -1)) s.keyTakeaway = '';
+      ['bullets', 'keyTerms', 'examples', 'applications'].forEach(f => {
+        if (Array.isArray(s[f])) s[f] = s[f].filter((x, i) => !gone(f, i));
+      });
+      s.content = String(s.content || '').split(/\n{2,}/).map((para, pi) =>
+        para.split(/(?<=[.!?])\s+/).filter((sent, k) => !gone('content', pi + ':' + k)).join(' ')
+      ).filter(p => p.trim()).join('\n\n');
+      // Disclosed clarifications stay, but only as clearly separate notes.
+      s.beyondSource = (Array.isArray(s.beyondSource) ? s.beyondSource : []).map(String).filter(x => x.trim()).slice(0, 3);
+    });
+    report.verification.notes = { checked: v.filter(x => x !== '?').length, removed: drop.size, unchecked: v.filter(x => x === '?').length };
+  }
+  await Promise.all([
+    want.has('flashcards') ? verifyCards() : null,
+    want.has('quiz') ? verifyQuiz() : null,
+    want.has('notes') ? verifyNotes() : null,
+  ]);
+
+  // ── 5. Coverage audit ─────────────────────────────────────────────────────
+  const itemsFor = mode => {
+    if (mode === 'notes') return ((results.notes && results.notes.sections) || []).map(s => ({
+      ids: s.conceptIds || [],
+      norm: norm([s.heading, s.overview, s.content, (s.bullets || []).join(' '),
+        (s.keyTerms || []).map(k => k.term + ' ' + (k.definition || '')).join(' '),
+        (s.examples || []).join(' '), (s.applications || []).join(' '), s.causeEffect, s.keyTakeaway].join(' ')),
+    }));
+    if (mode === 'flashcards') return ((results.flashcards && results.flashcards.cards) || []).map(c => ({ ids: c.conceptIds || [], norm: norm(c.front + ' ' + c.back) }));
+    if (mode === 'quiz') return ((results.quiz && results.quiz.questions) || []).map(q => ({ ids: q.conceptIds || [], norm: norm(q.question + ' ' + q.options[q.correct] + ' ' + (q.explanation || '')) }));
+    return [];
+  };
+  // The quiz is held to the core and supporting items: a question per minor
+  // aside would bury the important ones.
+  const targetFor = mode => mode === 'quiz' ? concepts.filter(c => c.importance !== 'detail') : concepts;
+  const translated = !!lang;
+  const missingFor = mode => { const items = itemsFor(mode); return targetFor(mode).filter(c => !coveredBy(c, items, translated)); };
+
+  // ── 6. Gap fill ───────────────────────────────────────────────────────────
+  if (Date.now() < deadline) {
+    await progress('Filling gaps…');
+    const fills = [];
+
+    if (want.has('notes') && results.notes) {
+      // The verified inventory statement IS source-faithful text, so it can be
+      // added directly — no new model call, nothing new to verify.
+      const missing = missingFor('notes');
+      const secs = results.notes.sections;
+      const sectionForPage = page => {
+        const order = page && byId.get(page) ? byId.get(page).order : -1;
+        let best = null, bestD = Infinity;
+        secs.forEach(s => {
+          pagesOf(s).forEach(id => {
+            const d = Math.abs((byId.get(id) || { order: 1e9 }).order - order);
+            if (d < bestD) { bestD = d; best = s; }
+          });
+        });
+        return best;
+      };
+      let added = 0;
+      for (const c of missing) {
+        let s = sectionForPage(c.page);
+        if (!s) {
+          s = { heading: c.section || 'Additional points', pages: c.page ? [c.page] : [], conceptIds: [], overview: '', content: '', bullets: [], keyTerms: [], examples: [], applications: [], causeEffect: '', keyTakeaway: '', beyondSource: [] };
+          secs.push(s);
+        }
+        if (c.kind === 'definition') (s.keyTerms = s.keyTerms || []).push({ term: c.name, definition: c.statement });
+        else (s.bullets = s.bullets || []).push(c.statement);
+        (s.conceptIds = s.conceptIds || []).push(c.id);
+        added++;
+      }
+      report.gapFilled.notes = added;
+    }
+
+    async function fillMode(mode) {
+      const missing = missingFor(mode);
+      if (!missing.length) { report.gapFilled[mode] = 0; return; }
+      const groups = groupConcepts(missing, 20, 4500);
+      const extra = [];
+      await Promise.all(groups.map(g => limit(async () => {
+        if (Date.now() > deadline) return;
+        const ids = pagesOfGroup(g);
+        try {
+          if (mode === 'flashcards') {
+            const r = await call({ model: MODEL_FAST, maxTokens: 6000, temperature: 0.2,
+              system: 'You write flashcards that each test exactly one thing.\n' + GROUND_RULES + lang,
+              user: 'SOURCE PAGES:\n' + pageText.contextFor(ids, 0, 10000) + '\n\nINVENTORY (each needs a card):\n' + conceptLines(g) +
+                '\n\nWrite one card per item (more if an item holds several facts). Return JSON {"cards":[{"front":"...","back":"...","conceptIds":["C3"],"page":"p12","difficulty":"easy|medium|hard","bloom":"remember|understand|apply|analyze","topic":"...","subtopic":"..."}]}' });
+            extra.push(...((r && r.cards) || []));
+          } else {
+            const r = await call({ model: MODEL_FAST, maxTokens: 6000, temperature: 0.3,
+              system: 'You write fair, unambiguous multiple-choice questions.\n' + GROUND_RULES + lang,
+              user: 'SOURCE PAGES:\n' + pageText.contextFor(ids, 0, 10000) + '\n\nINVENTORY (each needs a question):\n' + conceptLines(g) +
+                '\n\nWrite one question per item: one correct option by the source, three plausible distractors from the material, and an explanation. Return JSON {"questions":[{"question":"...","options":["A) ...","B) ...","C) ...","D) ..."],"correct":0,"explanation":"...","conceptIds":["C3"],"page":"p12","difficulty":"Easy|Medium|Hard","bloom":"remember|understand|apply|analyze","topic":"...","subtopic":"..."}]}' });
+            extra.push(...((r && r.questions) || []).filter(q => Array.isArray(q.options) && q.options.length >= 2 && Number.isInteger(q.correct) && q.correct >= 0 && q.correct < q.options.length));
+          }
+        } catch (e) { /* the gap stays in the report */ }
+      })));
+      if (!extra.length) { report.gapFilled[mode] = 0; return; }
+      const claims = mode === 'flashcards'
+        ? extra.map(c => ({ text: 'Q: ' + c.front + ' | A: ' + c.back, pages: pagesOf(c) }))
+        : extra.map(q => ({ text: 'Q: ' + q.question + ' | Correct answer: ' + q.options[q.correct] + ' | Explanation: ' + (q.explanation || ''), pages: pagesOf(q) }));
+      const v = await verifyClaims(call, limit, claims, pageText, langNote, hardStop);
+      const kept = extra.filter((x, i) => !(v[i] === 'N' || v[i] === 'C'));
+      report.verification[mode].removed += extra.length - kept.length;
+      report.verification[mode].checked += v.filter(x => x !== '?').length;
+      if (mode === 'flashcards') results.flashcards.cards.push(...kept);
+      else results.quiz.questions.push(...kept);
+      report.gapFilled[mode] = kept.length;
+    }
+    // Up to two rounds: questions paraphrase more than cards do, so one
+    // round often leaves a few points untested. The second round only runs
+    // for what is still missing, and only with time to spare.
+    const fillTwice = async mode => {
+      await fillMode(mode);
+      const first = report.gapFilled[mode] || 0;
+      if (missingFor(mode).length && Date.now() < deadline - 60 * 1000) {
+        await fillMode(mode);
+        report.gapFilled[mode] = first + (report.gapFilled[mode] || 0);
+      }
+    };
+    if (want.has('flashcards') && results.flashcards) fills.push(fillTwice('flashcards'));
+    if (want.has('quiz') && results.quiz) fills.push(fillTwice('quiz'));
+    await Promise.all(fills);
+  } else {
+    warnings.push('Ran out of time before filling gaps; the coverage figures below are before gap filling.');
+  }
+
+  // ── 7. Final pass: order, dedupe, page labels ─────────────────────────────
+  // Inventory ids are scaffolding; one that leaks into prose reads as noise.
+  // Only bracketed ids — "(C12)", "[C3, C4]". Bare "C3"/"C4" are real
+  // science (C3 and C4 plants) and must survive.
+  const stripIds = t => String(t == null ? '' : t).replace(/\s*[([]\s*C\d{1,4}(?:\s*,\s*C\d{1,4})*\s*[)\]]/g, '').replace(/[ \t]{2,}/g, ' ').trim();
+  const scrub = v => typeof v === 'string' ? stripIds(v) : Array.isArray(v) ? v.map(scrub) : (v && typeof v === 'object') ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'conceptIds' ? x : scrub(x)])) : v;
+  if (results.notes) results.notes.sections = results.notes.sections.map(sec => {
+    const keep = sec.content;
+    const out = scrub(sec);
+    out.content = String(keep || '').split(/\n{2,}/).map(stripIds).filter(Boolean).join('\n\n');
+    return out;
+  });
+  if (results.flashcards) results.flashcards.cards = results.flashcards.cards.map(scrub);
+  if (results.quiz) results.quiz.questions = results.quiz.questions.map(scrub);
+  // A card is a question with a real answer. Fragments copied from slide
+  // shorthand ("High P and T." / "Like early Earth?") are not study material.
+  const realCard = c => {
+    const f = String(c.front || '').trim(), b = String(c.back || '').trim();
+    if (f.length < 12 || b.length < 3) return false;
+    if (!/[?]$|^(what|which|why|how|when|where|who|define|name|list|explain|describe|compare|give|state|identify)\b/i.test(f)) return false;
+    if (/^[^.?!]{0,25}\?$/.test(b)) return false;              // an answer that is itself a question
+    // "The Mojave is labeled on the map." names a label without teaching anything.
+    if (/\b(is|are) (labell?ed|shown|marked|indicated|depicted) (on|in) (the|a) (map|diagram|figure|image|chart|slide|picture)\b/i.test(b) && b.length < 110) return false;
+    if (norm(f) === norm(b)) return false;
+    return true;
+  };
+  if (results.flashcards) results.flashcards.cards = results.flashcards.cards.filter(realCard);
+  const firstOrder = item => {
+    const ids = pagesOf(item);
+    const orders = ids.map(id => (byId.get(id) || {}).order).filter(x => x != null);
+    return orders.length ? Math.min(...orders) : 1e9;
+  };
+  const withLabel = item => {
+    const ids = pagesOf(item);
+    item.pages = ids;
+    item.pageLabel = ids.map(labelOf).join(', ');
+    delete item.page;
+    return item;
+  };
+  if (results.notes) {
+    results.notes.sections = results.notes.sections
+      .filter(s => s && (s.content || (s.bullets || []).length || (s.keyTerms || []).length))
+      .map((s, i) => Object.assign(s, { _i: i }))
+      .sort((a, b) => (firstOrder(a) - firstOrder(b)) || (a._i - b._i))
+      .map(s => { delete s._i; delete s._g; return withLabel(s); });
+  }
+  if (results.flashcards) {
+    const seen = new Set();
+    results.flashcards.cards = results.flashcards.cards
+      .filter(c => c && c.front && c.back)
+      .filter(c => {
+        // Same question, or the same answer to a reworded question about the
+        // same point: one card. Different points may share an answer (each
+        // member of a list), so the answer alone is not enough to merge them.
+        const ids = (c.conceptIds || []).slice().sort().join(',');
+        const k = 'f:' + norm(c.front), a = 'b:' + norm(c.back) + '|' + ids;
+        if (seen.has(k) || (norm(c.back).length > 25 && seen.has(a))) return false;
+        seen.add(k); seen.add(a); return true;
+      })
+      .map((c, i) => Object.assign(c, { _i: i }))
+      .sort((a, b) => (firstOrder(a) - firstOrder(b)) || (a._i - b._i))
+      .map(c => { delete c._i; return withLabel(c); });
+  }
+  if (results.quiz) {
+    const seen = new Set();
+    results.quiz.questions = results.quiz.questions
+      .filter(q => { const k = norm(q.question); if (!k || seen.has(k)) return false; seen.add(k); return true; })
+      .map((q, i) => Object.assign(q, { _i: i }))
+      .sort((a, b) => (firstOrder(a) - firstOrder(b)) || (a._i - b._i))
+      .map(q => { delete q._i; return withLabel(q); });
+  }
+
+  // ── 8. Report ─────────────────────────────────────────────────────────────
+  for (const mode of ['notes', 'flashcards', 'quiz']) {
+    if (!want.has(mode)) continue;
+    const target = targetFor(mode);
+    const missing = missingFor(mode);
+    const count = mode === 'notes' ? ((results.notes || {}).sections || []).length
+      : mode === 'flashcards' ? ((results.flashcards || {}).cards || []).length
+      : ((results.quiz || {}).questions || []).length;
+    report.modes[mode] = {
+      items: count, target: target.length, covered: target.length - missing.length,
+      pct: target.length ? Math.floor(100 * (target.length - missing.length) / target.length) : 0,
+      missing: missing.slice(0, 40).map(c => ({ name: c.name, page: labelOf(c.page) })),
+    };
+  }
+  // Page facts come from the browser, per file: which pages had almost no
+  // text, and which of those were read as images instead.
+  const fileList = o.files || [];
+  const multi = fileList.length > 1;
+  const lowText = [], visual = [], visualMissed = [];
+  let pageTotal = 0;
+  fileList.forEach((f, fi) => {
+    const word = /\.pptx?$/i.test(f.name || '') ? 'Slide ' : 'p. ';
+    const lab = n => (multi ? (f.name || 'File ' + (fi + 1)) + ' · ' : '') + word + n;
+    const low = Array.isArray(f.lowTextPages) ? f.lowTextPages : [];
+    const vis = Array.isArray(f.visualPages) ? f.visualPages : [];
+    low.forEach(n => { lowText.push(lab(n)); if (!vis.includes(n)) visualMissed.push(lab(n)); });
+    vis.forEach(n => visual.push(lab(n)));
+    pageTotal += f.pageCount || 0;
+  });
+  if (o.meta && Array.isArray(o.meta.lowTextPages) && !lowText.length) {
+    o.meta.lowTextPages.forEach(n => { lowText.push('p. ' + n); if (!(o.meta.visualPages || []).includes(n)) visualMissed.push('p. ' + n); });
+  }
+  const unprocessed = pages.filter(p => !processedPages.has(p.id)).map(p => p.label);
+  if (visualMissed.length) {
+    warnings.push(visualMissed.length + ' page' + (visualMissed.length === 1 ? '' : 's') +
+      ' had little or no readable text (' + visualMissed.slice(0, 12).join(', ') + (visualMissed.length > 12 ? '…' : '') +
+      '). Any diagram or scanned text on ' + (visualMissed.length === 1 ? 'it' : 'them') + ' was not read.');
+  }
+  const coverage = {
+    version: 1,
+    pages: { total: pages.length, processed: pages.length - unprocessed.length, unprocessed, lowText, visual, visualMissed, documentPages: pageTotal || null },
+    sections: new Set(concepts.map(c => c.section)).size,
+    concepts: concepts.length,
+    core: concepts.filter(c => c.importance === 'core').length,
+    droppedFromMap: droppedConcepts.length,
+    modes: report.modes,
+    verification: report.verification,
+    gapFilled: report.gapFilled,
+    warnings,
+    cost: Math.round(meter.cost * 10000) / 10000,
+    calls: meter.calls,
+  };
+  const unchecked = Object.values(report.verification).reduce((n, v) => n + (v.unchecked || 0), 0);
+  if (unchecked) warnings.push(unchecked + ' item' + (unchecked === 1 ? ' was' : 's were') + ' not checked against the file before time ran out.');
+  const minPct = Object.values(report.modes).reduce((m, x) => Math.min(m, x.pct), 100);
+  coverage.passed = !unprocessed.length && !visualMissed.length && !unchecked && minPct >= 95;
+  return { results, coverage };
+}
+
+module.exports = { runGrounded, toPages, chunkPages, coveredBy, norm, fragmentsOf, contentWords };

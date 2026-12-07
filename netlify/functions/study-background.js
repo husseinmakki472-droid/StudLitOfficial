@@ -4,6 +4,7 @@
 const { originAllowed, rateLimit } = require('./lib/guard');
 const { requirePlan } = require('./lib/auth');
 const { connectBlobs, blobStore } = require('./lib/blobs');
+const { runGrounded } = require('./lib/grounded');
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
@@ -253,6 +254,15 @@ const MODE_MAP = {
 // every mode that gets one call. Measured on a 114k-character chapter that was
 // 18% coverage. Sampling evenly across the document costs exactly the same
 // tokens and sees the whole thing.
+// "AT LEAST 20 concepts" is the right instruction for a typed topic and the
+// wrong one for a two-page handout, where it can only be met by inventing.
+function qtyFromSource(q) {
+  return String(q)
+    .replace(/AT LEAST (\d+)/g, 'as many as the material has (up to about $1 if it is long)')
+    .replace(/\b(\d+)\+ /g, 'any ')
+    .replace(/Produce all 7 days/, 'Produce a plan over as many days as the material needs (up to 7)');
+}
+
 function excerptAcross(text, budget) {
   if (text.length <= budget) return text;
   const pieces = 24;
@@ -312,7 +322,7 @@ const handler = async (event) => {
   let body;
   try { body = JSON.parse(event.body || '{}'); } catch (e) { return; }
 
-  const { requestId, topic, modes, files, urls, difficulty, language } = body;
+  const { requestId, topic, modes, files, urls, difficulty, language, sourceMeta } = body;
   if (!requestId) return;
 
   // Netlify answers a background invocation with 202 before this runs, so a
@@ -396,7 +406,20 @@ const handler = async (event) => {
   const langInstr = (language && language !== 'English')
     ? '\nLANGUAGE: You MUST write ALL output — every word of every field — in ' + language + '. Do not use English.'
     : '';
-  const sysWithLang = s => s + langInstr;
+  // With an upload, every mode is held to it. Without this the model filled
+  // gaps from general knowledge — on a real chapter, 37% of the notes' claims
+  // were not in the slides at all. Typed topics with no upload are unchanged.
+  const hasUpload = (files || []).some(f => f && ((f.textContent && String(f.textContent).trim()) || f.imageData));
+  const GROUNDING = hasUpload
+    ? '\nSOURCE RULES (override everything above): the student uploaded course material and will be tested on it. Use ONLY that material. ' +
+      'Keep its definitions, numbers, units, dates and equations exactly. Do not add outside examples, case studies, mechanisms or applications; ' +
+      'if the material gives no example for something, give none. Never pad to reach a number: if the material runs out, stop.'
+    : '';
+  // Minimums exist because the model under-delivers without them, and on a
+  // full chapter they are right. On a short upload they can only be met by
+  // inventing, so below ~12k characters (a few pages) they become guides.
+  const shortUpload = hasUpload && (files || []).reduce((n, f) => n + String((f && f.textContent) || '').length, 0) < 12000;
+  const sysWithLang = s => s + GROUNDING + langInstr;
 
   const openaiKey = process.env.OPENAI_API_KEY;
   const anthropicKey = process.env.ANTHROPIC_API_KEY;
@@ -463,8 +486,47 @@ const handler = async (event) => {
 
     const diffInstr = '\n\nDIFFICULTY: ' + difficultyLevel.toUpperCase() + '.';
 
+    // ── NOTES, FLASHCARDS, QUIZ from an upload — the grounded pipeline ────
+    // Maps the whole document, generates from that map, checks every item
+    // against the pages it cites, fills gaps and reports coverage. The
+    // chunk-and-quota code below stays as the fallback: for a typed topic
+    // with no upload, or if this path fails outright.
+    const GROUNDED_MODES = ['notes', 'flashcards', 'quiz'];
+    const groundedWanted = modesArr.filter(m => GROUNDED_MODES.indexOf(m) !== -1);
+    const groundedDone = new Set();
+    let coverageReport = null;
+    // Text of a few lines or more, or any uploaded image (photos of notes and
+    // screenshots are transcribed page by page inside the pipeline).
+    if (openaiKey && groundedWanted.length && (fullText.trim().length >= 300 || imageBlocks.length)) {
+      try {
+        const g = await runGrounded({
+          files: filesArr.filter(f => f.textContent),
+          images: imageBlocks,
+          modes: groundedWanted,
+          apiKey: openaiKey,
+          difficulty: difficultyLevel,
+          langInstr,
+          meta: sourceMeta || null,
+          // Leave room for any other selected modes, which run afterwards
+          // inside the same 15-minute function.
+          deadline: Date.now() + (modesArr.length > groundedWanted.length ? 8.5 : 11.5) * 60 * 1000,
+          progress: async (text) => saveProgress(text),
+        });
+        for (const m of groundedWanted) {
+          if (g.results[m]) { combinedResults[m] = g.results[m]; groundedDone.add(m); }
+        }
+        coverageReport = g.coverage;
+        console.log(JSON.stringify({ event: 'grounded_done', requestId, coverage: {
+          concepts: g.coverage.concepts, modes: g.coverage.modes && Object.fromEntries(Object.entries(g.coverage.modes).map(([k, v]) => [k, v.pct])),
+          cost: g.coverage.cost, calls: g.coverage.calls, warnings: g.coverage.warnings.length } }));
+        await saveProgress('Checked and complete — ' + groundedWanted.join(', '));
+      } catch (e) {
+        console.error(JSON.stringify({ event: 'grounded_failed', requestId, error: e.message }));
+      }
+    }
+
     // ── QUIZ — themed batches of 10, run concurrently ───────────────────
-    if (modesArr.indexOf('quiz') !== -1) {
+    if (modesArr.indexOf('quiz') !== -1 && !groundedDone.has('quiz')) {
       const quizLen = fullText.trim().length;
 
       // One batch per ~12k characters, so the number of questions follows the
@@ -548,7 +610,7 @@ const handler = async (event) => {
     }
 
     // ── FLASHCARDS — chunked over document, or themed batches without one ──
-    if (modesArr.indexOf('flashcards') !== -1) {
+    if (modesArr.indexOf('flashcards') !== -1 && !groundedDone.has('flashcards')) {
       const hasText = fullText.trim().length > 0;
 
       // With no uploaded document there is nothing to chunk: splitIntoChunks('')
@@ -629,7 +691,7 @@ const handler = async (event) => {
     }
 
     // ── NOTES — chunked ──────────────────────────────────────────────────
-    if (modesArr.indexOf('notes') !== -1) {
+    if (modesArr.indexOf('notes') !== -1 && !groundedDone.has('notes')) {
       const totalText = filesArr.filter(f => f.textContent).map(f => f.textContent || '').join('\n\n');
       const CHUNK = 8000;
       const notesQty = '\n\nGenerate 6-10 rich sections, each with: overview, 3 content paragraphs, 6+ bullets, key terms, examples, applications, cause-effect, key takeaway.';
@@ -667,7 +729,7 @@ const handler = async (event) => {
     if (modesArr.indexOf('tutor') !== -1) {
       const tChunks = fullText.trim().length > 8000
         ? capChunks(splitIntoChunks(fullText, 8000), 18) : null;
-      const lessonQty = '\n\nFor THIS material produce 2-4 sections. Every section needs: 2+ defined key terms, 3 explanatory paragraphs, 2 worked examples, the misconception students actually hit, a key takeaway and a reflective question. Teach someone who has never seen this before — never skip a step, never summarise.';
+      const lessonQty = '\n\nFor THIS material produce one section per main idea it contains. Every section needs: its defined key terms, explanatory paragraphs, worked examples taken from the material (none if it has none), the misconception students hit, a key takeaway and a reflective question. Teach someone who has never seen this before — never skip a step, never summarise, and never add content the material does not contain.';
 
       if (tChunks) {
         const allSections = [];
@@ -705,7 +767,7 @@ const handler = async (event) => {
         await saveProgress('Tutor lesson done — ' + allSections.length + ' sections');
       } else {
         await saveProgress('Writing tutor lesson…');
-        const prompt = 'Topic: ' + topicStr + (MODE_QTY.tutor ? '\n\nREQUIRED OUTPUT: ' + MODE_QTY.tutor : '') +
+        const prompt = 'Topic: ' + topicStr + (MODE_QTY.tutor ? '\n\n' + (shortUpload ? 'OUTPUT GUIDE: ' + qtyFromSource(MODE_QTY.tutor) : 'REQUIRED OUTPUT: ' + MODE_QTY.tutor) : '') +
           '\n\nReturn JSON:\n{\n  "topic": "name",\n  "results": {\n    ' + MODE_MAP.tutor + '\n  }\n}';
         try {
           const r = await callAI(sysWithLang(SYS_NOTES), prompt, 14000, 'tutor');
@@ -727,8 +789,8 @@ const handler = async (event) => {
 
       const key = mode === 'keyconcepts' ? 'concepts' : 'sentences';
       const perChunk = mode === 'keyconcepts'
-        ? 'List every key term that appears in THIS part, with a complete definition, why it matters, and a priority of core, supporting or contextual. 4-6 of them.'
-        : 'Write 4-6 fill-in-the-blank sentences drawn ONLY from THIS part. Each needs 2-3 blanks.';
+        ? 'List EVERY key term that appears in THIS part — however many it has — with its definition as the material gives it, why it matters according to the material, and a priority of core, supporting or contextual.'
+        : 'Write one fill-in-the-blank sentence for each key fact in THIS part — as many as it has, no padding — drawn ONLY from THIS part. Each needs 2-3 blanks.';
       const collected = [];
       let eDone = 0;
       await runPool(eChunks.length, 3, async function (ci) {
@@ -770,7 +832,7 @@ const handler = async (event) => {
       const mode = remaining[i];
       const structure = MODE_MAP[mode] || ('"' + mode + '":{"content":"study content"}');
       const dInstr = ['practicetest', 'fitb'].indexOf(mode) !== -1 ? diffInstr : '';
-      const qty = MODE_QTY[mode] ? '\n\nREQUIRED OUTPUT: ' + MODE_QTY[mode] : '';
+      const qty = MODE_QTY[mode] ? '\n\n' + (shortUpload ? 'OUTPUT GUIDE (one per point the material has — no padding): ' + qtyFromSource(MODE_QTY[mode]) : 'REQUIRED OUTPUT: ' + MODE_QTY[mode]) : '';
       const prompt = 'Topic: ' + topicStr + '\n\nGenerate comprehensive ' + mode + ' content.' + qty + dInstr + '\n\nReturn JSON:\n{\n  "topic": "name",\n  "results": {\n    ' + structure + '\n  }\n}';
       try {
         // 10k rather than 6k — these floors ask for materially more than the
@@ -789,7 +851,7 @@ const handler = async (event) => {
       await saveProgress(mode + ' done (' + rDone + ' of ' + remaining.length + ')');
     });
 
-    await store.setJSON(requestId, { status: 'done', data: { topic: resolvedTopic, results: combinedResults }, flashcardStats: flashcardMeta || undefined }, { ttl: 7200 });
+    await store.setJSON(requestId, { status: 'done', data: { topic: resolvedTopic, results: combinedResults, coverage: coverageReport || undefined }, flashcardStats: flashcardMeta || undefined }, { ttl: 7200 });
 
   } catch (err) {
     try { await store.setJSON(requestId, { status: 'error', error: err.message }, { ttl: 7200 }); } catch (e2) { /* ignore */ }

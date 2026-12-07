@@ -411,6 +411,36 @@ body{letter-spacing:-.006em;font-weight:500}
 .solve-mistakes li{font-size:13.5px;line-height:1.6;color:rgba(240,239,255,0.62);padding-left:2px}
 .solve-mistakes li::marker{color:#fbbf24}
 .step-tag-focus{background:rgba(124,92,252,0.14)!important;border-color:rgba(124,92,252,0.28)!important;color:#b494ff!important}
+/* Source check — coverage card above notes, flashcards and quiz */
+.sl-coverage{margin:0 0 18px;border:1px solid rgba(74,222,128,0.22);background:rgba(74,222,128,0.05);border-radius:14px;font-size:13px;color:rgba(240,239,255,0.75)}
+.sl-coverage.warn{border-color:rgba(251,191,36,0.3);background:rgba(251,191,36,0.06)}
+.sl-coverage summary{list-style:none;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 14px;cursor:pointer}
+.sl-coverage summary::-webkit-details-marker{display:none}
+.sl-coverage summary:focus-visible{outline:2px solid #7c5cfc;outline-offset:2px;border-radius:14px}
+.sl-cov-icon{width:22px;height:22px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;background:rgba(74,222,128,0.18);color:#4ade80;flex-shrink:0}
+.sl-coverage.warn .sl-cov-icon{background:rgba(251,191,36,0.18);color:#fbbf24}
+.sl-cov-title{font-weight:700;color:#f0efff}
+.sl-cov-stats{color:rgba(240,239,255,0.55);font-variant-numeric:tabular-nums;flex:1;min-width:0}
+.sl-cov-more{font-size:11.5px;font-weight:700;color:#b494ff}
+.sl-coverage[open] .sl-cov-more{opacity:.6}
+.sl-cov-body{padding:2px 14px 14px;display:flex;flex-direction:column;gap:12px}
+.sl-cov-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.sl-cov-grid>div{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:10px;padding:9px 11px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.sl-cov-grid b{font-size:16px;color:#f0efff;font-variant-numeric:tabular-nums}
+.sl-cov-grid span{font-size:11.5px;line-height:1.4;color:rgba(240,239,255,0.5)}
+.sl-cov-h{font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(240,239,255,0.4);margin-bottom:5px}
+.sl-cov-sec ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:3px;max-height:220px;overflow:auto}
+.sl-cov-sec li{line-height:1.5;color:rgba(240,239,255,0.7)}
+.sl-cov-pg{color:rgba(240,239,255,0.4);font-size:11.5px}
+.sl-cov-foot{margin:0;font-size:11.5px;line-height:1.55;color:rgba(240,239,255,0.42)}
+.fc-source{margin-top:14px;font-size:11.5px;font-weight:600;color:rgba(240,239,255,0.42);font-family:var(--font-body)}
+.notes-src{font-size:11px;font-weight:700;color:rgba(240,239,255,0.38);margin:0 0 6px}
+.notes-beyond{border:1px dashed rgba(251,191,36,0.35);border-radius:12px;padding:10px 12px;background:rgba(251,191,36,0.04)}
+.notes-beyond .notes-extra-label{color:#fbbf24}
+.notes-beyond-note{margin-top:6px;font-size:11.5px;color:rgba(240,239,255,0.42)}
+.quiz-next-btn{margin-top:12px;align-self:flex-start;background:#7c5cfc;color:#fff;border:none;border-radius:10px;padding:10px 18px;font-family:var(--font-body);font-size:13.5px;font-weight:700;cursor:pointer;transition:filter .15s,transform .15s}
+.quiz-next-btn:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.quiz-next-btn:focus-visible{outline:2px solid #b494ff;outline-offset:2px}
 @media (max-width:560px){.notes-terms{grid-template-columns:1fr;gap:2px}.notes-terms dd{margin-bottom:7px}}
 .pt-answer-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:#4ade80;margin-bottom:6px}
 .pt-answer-text{font-size:13.5px;color:rgba(240,239,255,0.7);line-height:1.7}
@@ -4369,6 +4399,19 @@ function buildLightInjectCSS(accent, a2, r, r2) {
       .solve-mistakes li { color: #3b3763 !important; }
       .solve-mistakes li::marker { color: #b45309 !important; }
       .step-tag-focus { background: rgba(124,92,252,0.1) !important; border-color: rgba(124,92,252,0.3) !important; color: #5b3fd4 !important; }
+      .sl-coverage { background: rgba(22,163,74,0.06) !important; border-color: rgba(22,163,74,0.3) !important; color: #3b3763 !important; }
+      .sl-coverage.warn { background: rgba(202,138,4,0.07) !important; border-color: rgba(202,138,4,0.38) !important; }
+      .sl-cov-icon { background: rgba(22,163,74,0.14) !important; color: #15803d !important; }
+      .sl-coverage.warn .sl-cov-icon { background: rgba(202,138,4,0.16) !important; color: #a16207 !important; }
+      .sl-cov-title, .sl-cov-grid b { color: #0f0e1a !important; }
+      .sl-cov-stats, .sl-cov-grid span, .sl-cov-foot, .sl-cov-pg { color: rgba(15,14,26,0.58) !important; }
+      .sl-cov-more { color: #5b3fd4 !important; }
+      .sl-cov-grid > div { background: #fff !important; border-color: rgba(0,0,0,0.08) !important; }
+      .sl-cov-h { color: rgba(15,14,26,0.5) !important; }
+      .sl-cov-sec li { color: #3b3763 !important; }
+      .fc-source, .notes-src, .notes-beyond-note { color: rgba(15,14,26,0.5) !important; }
+      .notes-beyond { background: rgba(202,138,4,0.05) !important; border-color: rgba(202,138,4,0.4) !important; }
+      .notes-beyond .notes-extra-label { color: #a16207 !important; }
       .quiz-tool-btn { background: rgba(202,138,4,0.1) !important; border: 1.5px solid rgba(202,138,4,0.35) !important; color: #a16207 !important; }
       .quiz-tool-btn:hover { background: rgba(202,138,4,0.18) !important; color: #854d0e !important; }
       .quiz-star-btn { border: 1px solid rgba(202,138,4,0.35) !important; color: #a16207 !important; }
@@ -4891,7 +4934,7 @@ async function regenerateMode(mode) {
   const diffEl = document.getElementById('diffSelect_' + mode);
   const difficulty = diffEl ? diffEl.value : 'medium';
   const input = (document.getElementById('studyInput')?.value || '').trim() || (lastResult && lastResult.topic) || '';
-  const filesPayload = uploadedFiles.map(f => ({name:f.name,type:f.type,mimeType:f.mimeType||null,textContent:f.textContent?String(f.textContent).replace(/[\uD800-\uDFFF]/g,'?'):null,imageData:f.imageData||null}));
+  const filesPayload = uploadedFiles.map(f => ({name:f.name,type:f.type,mimeType:f.mimeType||null,textContent:f.textContent?String(f.textContent).replace(/[\uD800-\uDFFF]/g,'?'):null,imageData:f.imageData||null,pageCount:f.pageCount||null,lowTextPages:f.lowTextPages||null,visualPages:f.visualPages||null}));
   const _reLang=(function(){try{return JSON.parse(localStorage.getItem('sl-prefs')||'{}').language||'English';}catch(e){return 'English';}})();
   const shimmer=`<div class="wz-processing"><div class="shimmer-container" style="width:100%"><div class="shimmer-block" style="height:60px"></div><div class="shimmer-block" style="height:140px"></div><div class="shimmer-block" style="height:100px"></div></div><p class="gen-progress-text" style="margin-top:20px">Regenerating…</p></div>`;
 
@@ -4933,6 +4976,7 @@ async function regenerateMode(mode) {
     }
     if (isWizard) {
       wzResultTabs[mode] = html;
+      if (data.coverage) setTimeout(() => slAttachCoverage(data.coverage), 0);
       wzBuildSidebar(Object.keys(wzResultTabs));
       wzShowTab(mode);
     } else {
@@ -4963,7 +5007,7 @@ async function generate() {
   }
   const modes = [...selectedModes];
   const btn = document.getElementById('generateBtn')||document.getElementById('generateBtn2');
-  const filesPayload = uploadedFiles.map(f=>({name:f.name,type:f.type,mimeType:f.mimeType||null,textContent:f.textContent?String(f.textContent).replace(/[\uD800-\uDFFF]/g,'?'):null,imageData:f.imageData||null}));
+  const filesPayload = uploadedFiles.map(f=>({name:f.name,type:f.type,mimeType:f.mimeType||null,textContent:f.textContent?String(f.textContent).replace(/[\uD800-\uDFFF]/g,'?'):null,imageData:f.imageData||null,pageCount:f.pageCount||null,lowTextPages:f.lowTextPages||null,visualPages:f.visualPages||null}));
   const failedFiles = uploadedFiles.filter(f=>f.readError&&!f.imageData);
   if(failedFiles.length&&!uploadedFiles.some(f=>f.textContent||f.imageData)){showResult('<div class="error-card"><div class="error-card-label">⚠ File Read Error</div><div class="error-card-body">Could not read text from: '+escHtml(failedFiles.map(f=>f.name).join(', '))+'. Try a different file format or paste the text directly into the topic box.</div></div>');return;}
   if(btn){btn.disabled=true;btn.textContent='⏳ Generating...';}
@@ -5031,7 +5075,7 @@ function renderFlashcardsHTML(topic, d){
   const t=topic||'your topic';
   const cards=(d&&d.cards)||[];
   if(!cards.length)return'<div class="error-card"><div class="error-card-label">⚠ No cards</div><div class="error-card-body">No flashcard data returned.</div></div>';
-  fcAllCards=cards.map(c=>({q:c.front||'',a:c.back||'',diff:(c.difficulty||'').toLowerCase(),topic:c.topic||'',subtopic:c.subtopic||'',bloom:(c.bloom||'').toLowerCase()}));
+  fcAllCards=cards.map(c=>({q:c.front||'',a:c.back||'',diff:(c.difficulty||'').toLowerCase(),topic:c.topic||'',subtopic:c.subtopic||'',bloom:(c.bloom||'').toLowerCase(),src:c.pageLabel||''}));
   fcDiffFilter='all';
   fcCards=[...fcAllCards];
   fcIndex=0;fcFlipped=false;
@@ -5061,14 +5105,14 @@ function renderFlashcardsHTML(topic, d){
       <button class="fc-add-cancel-btn" onclick="fcToggleAddForm()">Cancel</button>
     </div>
   </div>`;
-  return`${resultHeader('flashcards',t,[{text:'🃏 '+fcAllCards.length+' Cards',accent:true},{text:'Active Recall'}])}<div id="fcContainer">${masteryBar}${filterBar}<div class="fc-progress-bar-wrap"><div class="fc-progress-bar" id="fcBar" style="width:${100/fcCards.length}%"></div></div><div class="fc-nav"><div class="fc-count" id="fcCount">Card 1 of ${fcCards.length}</div><div class="fc-arrows"><div class="fc-arrow" onclick="fcPrev()">←</div><button onclick="fcSkip()" style="background:none;border:none;cursor:pointer;font-size:11px;color:rgba(240,239,255,0.3);padding:4px 8px;border-radius:6px;transition:color .15s" onmouseover="this.style.color='rgba(248,113,113,0.7)'" onmouseout="this.style.color='rgba(240,239,255,0.3)'" title="Remove this card">✕ skip</button><div class="fc-arrow" onclick="fcNext()">→</div></div></div><div class="flashcard" id="flashcard" onclick="fcFlip()"><div class="fc-face fc-front"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><div class="fc-indicator" style="margin-bottom:0">Question</div>${fd0?`<span id="fcDiffBadge" style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;padding:2px 8px;border-radius:999px;border:1px solid;${fcDiffStyle(fd0)}">${fd0}</span>`:'<span id="fcDiffBadge"></span>'}</div><div class="fc-text" id="fcFrontText">${escHtml(fcCards[0].q)}</div><div class="fc-hint">Tap to reveal <kbd class="fc-kbd">space</kbd></div></div><div class="fc-face fc-back"><div class="fc-indicator">Answer</div><div class="fc-text" id="fcBackText" style="font-size:15px;font-weight:600;font-family:var(--font-body)">${escHtml(fcCards[0].a)}</div></div></div><div class="fc-conf"><button class="fc-conf-btn fc-hard" onclick="fcConfidence('hard')">😰 Hard</button><button class="fc-conf-btn fc-review" onclick="fcConfidence('review')">🤔 Review</button><button class="fc-conf-btn fc-easy" onclick="fcConfidence('easy')">✅ Easy</button></div><div class="fc-next-due" id="fcNextDue"></div><div class="fc-keyhints"><kbd class="fc-kbd">1</kbd> Hard <kbd class="fc-kbd">2</kbd> Review <kbd class="fc-kbd">3</kbd> Easy</div>${addForm}</div>`;
+  return`${resultHeader('flashcards',t,[{text:'🃏 '+fcAllCards.length+' Cards',accent:true},{text:'Active Recall'}])}<div id="fcContainer">${masteryBar}${filterBar}<div class="fc-progress-bar-wrap"><div class="fc-progress-bar" id="fcBar" style="width:${100/fcCards.length}%"></div></div><div class="fc-nav"><div class="fc-count" id="fcCount">Card 1 of ${fcCards.length}</div><div class="fc-arrows"><div class="fc-arrow" onclick="fcPrev()">←</div><button onclick="fcSkip()" style="background:none;border:none;cursor:pointer;font-size:11px;color:rgba(240,239,255,0.3);padding:4px 8px;border-radius:6px;transition:color .15s" onmouseover="this.style.color='rgba(248,113,113,0.7)'" onmouseout="this.style.color='rgba(240,239,255,0.3)'" title="Remove this card">✕ skip</button><div class="fc-arrow" onclick="fcNext()">→</div></div></div><div class="flashcard" id="flashcard" onclick="fcFlip()"><div class="fc-face fc-front"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><div class="fc-indicator" style="margin-bottom:0">Question</div>${fd0?`<span id="fcDiffBadge" style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;padding:2px 8px;border-radius:999px;border:1px solid;${fcDiffStyle(fd0)}">${fd0}</span>`:'<span id="fcDiffBadge"></span>'}</div><div class="fc-text" id="fcFrontText">${escHtml(fcCards[0].q)}</div><div class="fc-hint">Tap to reveal <kbd class="fc-kbd">space</kbd></div></div><div class="fc-face fc-back"><div class="fc-indicator">Answer</div><div class="fc-text" id="fcBackText" style="font-size:15px;font-weight:600;font-family:var(--font-body)">${escHtml(fcCards[0].a)}</div><div class="fc-source" id="fcSource">${fcCards[0].src?'📄 '+escHtml(fcCards[0].src):''}</div></div></div><div class="fc-conf"><button class="fc-conf-btn fc-hard" onclick="fcConfidence('hard')">😰 Hard</button><button class="fc-conf-btn fc-review" onclick="fcConfidence('review')">🤔 Review</button><button class="fc-conf-btn fc-easy" onclick="fcConfidence('easy')">✅ Easy</button></div><div class="fc-next-due" id="fcNextDue"></div><div class="fc-keyhints"><kbd class="fc-kbd">1</kbd> Hard <kbd class="fc-kbd">2</kbd> Review <kbd class="fc-kbd">3</kbd> Easy</div>${addForm}</div>`;
 }
 
 function renderQuizHTML(topic, d){
   const t=topic||'your topic';
   const questions=(d&&d.questions)||[];
   if(!questions.length)return'<div class="error-card"><div class="error-card-label">⚠ Quiz unavailable</div><div class="error-card-body">No questions were generated. Try selecting only Quiz mode (not combined with other modes) so the AI can focus its full response on questions.</div></div>';
-  quizData=questions.map(q=>{const LETTERS=['A','B','C','D'];let opts,correct;if(Array.isArray(q.options)){opts=q.options;correct=typeof q.correct==='number'?q.correct:0;}else if(q.options&&typeof q.options==='object'){opts=LETTERS.map(l=>q.options[l]?l+') '+q.options[l]:null).filter(Boolean);const ltr=(q.correct_answer||'A').toUpperCase().charAt(0);correct=Math.max(0,LETTERS.indexOf(ltr));}else{opts=[];correct=0;}return{q:q.question||'',opts,correct,difficulty:q.difficulty||'Medium',explanation:q.explanation||'',topic:q.topic||'',subtopic:q.subtopic||'',bloom:(q.bloom||'').toLowerCase()};});
+  quizData=questions.map(q=>{const LETTERS=['A','B','C','D'];let opts,correct;if(Array.isArray(q.options)){opts=q.options;correct=typeof q.correct==='number'?q.correct:0;}else if(q.options&&typeof q.options==='object'){opts=LETTERS.map(l=>q.options[l]?l+') '+q.options[l]:null).filter(Boolean);const ltr=(q.correct_answer||'A').toUpperCase().charAt(0);correct=Math.max(0,LETTERS.indexOf(ltr));}else{opts=[];correct=0;}return{q:q.question||'',opts,correct,difficulty:q.difficulty||'Medium',explanation:q.explanation||'',topic:q.topic||'',subtopic:q.subtopic||'',bloom:(q.bloom||'').toLowerCase(),src:q.pageLabel||''};});
   quizAllData=quizData.slice();
   quizMode='all';
   lastResult=lastResult||{};if(!lastResult.topic)lastResult.topic=t;
@@ -5117,7 +5161,8 @@ function notesSaveEdits(){
     });
   });
   const newHtml=renderNotesHTML(topic,{sections});
-  wzResultTabs['notes']=newHtml;
+  const covCard=document.querySelector('.sl-coverage[data-mode="notes"]');
+  wzResultTabs['notes']=(covCard?covCard.outerHTML:'')+newHtml;
   if(activeSetContext) autoSaveSetContext();
 }
 function notesCopyAll(){
@@ -5155,8 +5200,9 @@ function notesCopyAll(){
 let notesExtras = [];
 
 function notesOverviewHTML(s) {
-  return s && s.overview
-    ? '<div class="notes-overview">' + escHtml(s.overview) + '</div>' : '';
+  const src = s && s.pageLabel ? '<div class="notes-src" title="Where this section comes from in your file">📄 ' + escHtml(s.pageLabel) + '</div>' : '';
+  return src + (s && s.overview
+    ? '<div class="notes-overview">' + escHtml(s.overview) + '</div>' : '');
 }
 
 function notesExtrasHTML(s) {
@@ -5191,6 +5237,14 @@ function notesExtrasHTML(s) {
       escHtml(s.keyTakeaway) + '</div>');
   }
 
+  // Clarifications the model added from outside the upload. Kept, because
+  // some are genuinely helpful, but never mixed in with the source material.
+  const beyond = (Array.isArray(s.beyondSource) ? s.beyondSource : []).filter(x => x != null && String(x).trim());
+  if (beyond.length) {
+    blocks.push('<div class="notes-extra notes-beyond"><div class="notes-extra-label">Beyond your file</div><ul class="notes-extra-list">' +
+      beyond.map(x => '<li>' + escHtml(x) + '</li>').join('') + '</ul><div class="notes-beyond-note">General background, not from your upload. Check it against your course before relying on it.</div></div>');
+  }
+
   const inner = blocks.filter(Boolean).join('');
   return inner ? '<div class="notes-extras">' + inner + '</div>' : '';
 }
@@ -5206,6 +5260,8 @@ function renderNotesHTML(topic, d){
      lost: the model was asked for key terms, examples, applications, cause
      and effect and a takeaway on every section, and none of it was drawn. */
   notesExtras = sections.map(s => ({
+    pageLabel: s.pageLabel || '',
+    beyondSource: Array.isArray(s.beyondSource) ? s.beyondSource.filter(x => x != null && String(x).trim()) : [],
     overview: s.overview || '',
     keyTerms: Array.isArray(s.keyTerms) ? s.keyTerms : [],
     examples: Array.isArray(s.examples) ? s.examples : [],
@@ -5435,7 +5491,7 @@ function renderStudyPlanHTML(topic, d){
 }
 
 function fcFlip(){fcFlipped=!fcFlipped;document.getElementById('flashcard').classList.toggle('flipped',fcFlipped)}
-function fcUpdateCard(){const c=fcCards[fcIndex];document.getElementById('fcFrontText').textContent=c.q;document.getElementById('fcBackText').textContent=c.a;document.getElementById('fcCount').textContent=`Card ${fcIndex+1} of ${fcCards.length}`;document.getElementById('fcBar').style.width=`${(fcIndex+1)/fcCards.length*100}%`;fcFlipped=false;document.getElementById('flashcard').classList.remove('flipped');const badge=document.getElementById('fcDiffBadge');if(badge){const d=c.diff||'';const s=d==='easy'?'color:#4ade80;border-color:rgba(74,222,128,0.3);background:rgba(74,222,128,0.08)':d==='hard'?'color:#f87171;border-color:rgba(248,113,113,0.3);background:rgba(248,113,113,0.08)':d?'color:#f59e0b;border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.08)':'';badge.textContent=d;badge.style.cssText=d?`font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;padding:2px 8px;border-radius:999px;border:1px solid;${s}`:'';}}
+function fcUpdateCard(){const c=fcCards[fcIndex];document.getElementById('fcFrontText').textContent=c.q;document.getElementById('fcBackText').textContent=c.a;const _src=document.getElementById('fcSource');if(_src)_src.textContent=c.src?'📄 '+c.src:'';document.getElementById('fcCount').textContent=`Card ${fcIndex+1} of ${fcCards.length}`;document.getElementById('fcBar').style.width=`${(fcIndex+1)/fcCards.length*100}%`;fcFlipped=false;document.getElementById('flashcard').classList.remove('flipped');const badge=document.getElementById('fcDiffBadge');if(badge){const d=c.diff||'';const s=d==='easy'?'color:#4ade80;border-color:rgba(74,222,128,0.3);background:rgba(74,222,128,0.08)':d==='hard'?'color:#f87171;border-color:rgba(248,113,113,0.3);background:rgba(248,113,113,0.08)':d?'color:#f59e0b;border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.08)':'';badge.textContent=d;badge.style.cssText=d?`font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;padding:2px 8px;border-radius:999px;border:1px solid;${s}`:'';}}
 function fcNext(){fcIndex=(fcIndex+1)%fcCards.length;fcUpdateCard()}
 function fcPrev(){fcIndex=(fcIndex-1+fcCards.length)%fcCards.length;fcUpdateCard()}
 function fcConfidence(level){
@@ -5708,11 +5764,25 @@ function quizSelect(el,picked,correct){
   const fb=document.getElementById('quizFeedback');
   const q=quizData[quizCurrent];
   const expl=q&&q.explanation?' — '+q.explanation:'';
+  const src=q&&q.src?'  📄 '+q.src:'';
   const isCorrect=picked===correct;
-  if(isCorrect){el.classList.add('correct');quizScore++;fb.textContent='✅ Correct!'+expl;fb.className='quiz-feedback correct';}
-  else{el.classList.add('wrong');document.querySelectorAll('.quiz-option')[correct].classList.add('correct');fb.textContent='✗ Correct: "'+q.opts[correct]+'"'+expl;fb.className='quiz-feedback wrong';}
+  if(isCorrect){el.classList.add('correct');quizScore++;fb.textContent='✅ Correct!'+expl+src;fb.className='quiz-feedback correct';}
+  else{el.classList.add('wrong');document.querySelectorAll('.quiz-option')[correct].classList.add('correct');fb.textContent='✗ Correct: "'+q.opts[correct]+'"'+expl+src;fb.className='quiz-feedback wrong';}
   quizAnswers.push({difficulty:q.difficulty||'Medium',correct:isCorrect,timeMs});
-  setTimeout(()=>{quizCurrent++;document.getElementById('quizBody').innerHTML=renderQuizQuestion();},1800);
+  /* An explanation that says why the answer is right and why the others are
+     wrong takes longer than 1.8 seconds to read. With one, the student moves
+     on when ready; without one, the quiz keeps its quick auto-advance. */
+  if(q&&q.explanation&&q.explanation.length>40){
+    fb.insertAdjacentHTML('afterend','<button type="button" class="quiz-next-btn" id="quizNextBtn" onclick="quizAdvance()">'+(quizCurrent+1>=quizData.length?'See results →':'Next question →')+'</button>');
+    const nb=document.getElementById('quizNextBtn');if(nb)nb.focus({preventScroll:true});
+  }else{
+    setTimeout(quizAdvance,1800);
+  }
+}
+function quizAdvance(){
+  const nb=document.getElementById('quizNextBtn');if(nb)nb.remove();
+  const body=document.getElementById('quizBody');if(!body)return;
+  quizCurrent++;body.innerHTML=renderQuizQuestion();
 }
 function quizSkip(){quizData.splice(quizCurrent,1);if(!quizData.length){document.getElementById('quizBody').innerHTML=renderQuizScore();return;}if(quizCurrent>=quizData.length)quizCurrent=0;document.getElementById('quizBody').innerHTML=renderQuizQuestion();}
 function quizRetake(){quizMode='all';quizData=quizAllData.slice();quizCurrent=0;quizScore=0;quizAnswers=[];quizQStart=Date.now();quizRefresh();}
@@ -5742,7 +5812,7 @@ function slQuizMergeIncoming(questions) {
     } else { opts = []; correct = 0; }
     return { q: q.question || '', opts, correct, difficulty: q.difficulty || 'Medium',
              explanation: q.explanation || '', topic: q.topic || '', subtopic: q.subtopic || '',
-             bloom: (q.bloom || '').toLowerCase() };
+             bloom: (q.bloom || '').toLowerCase(), src: q.pageLabel || '' };
   }).filter(q => q.q && q.opts.length && !have.has(quizStarKey(q.q)));
 
   if (!extra.length) return 0;
@@ -5777,7 +5847,7 @@ function slCardsMergeIncoming(cards) {
   const have = new Set(fcAllCards.map(c => key(c.q)));
   const extra = cards
     .map(c => ({ q: c.front || '', a: c.back || '', diff: (c.difficulty || '').toLowerCase(),
-                 topic: c.topic || '', subtopic: c.subtopic || '', bloom: (c.bloom || '').toLowerCase() }))
+                 topic: c.topic || '', subtopic: c.subtopic || '', bloom: (c.bloom || '').toLowerCase(), src: c.pageLabel || '' }))
     .filter(c => c.q && !have.has(key(c.q)));
   if (!extra.length) return 0;
   fcAllCards = fcAllCards.concat(extra);
@@ -5927,17 +5997,25 @@ async function loadPdfJs(){
   window.pdfjsLib.GlobalWorkerOptions.workerSrc='/pdf.worker.min.js';
   return window.pdfjsLib;
 }
-async function extractPdfClientSide(file){
+/* Every page keeps its number ("[Page 12]") so generated notes, cards and
+   questions can cite where they came from, and the coverage report can say
+   which pages were read. Pages with almost no text are noted too: on slides
+   those are usually diagrams or scans that text extraction cannot see. */
+async function extractPdfClientSide(file,fileObj){
   const lib=await loadPdfJs();
   const ab=await file.arrayBuffer();
   const pdf=await lib.getDocument({data:new Uint8Array(ab)}).promise;
-  let text='';
+  const parts=[];const low=[];let words=0;
   for(let i=1;i<=pdf.numPages;i++){
     const page=await pdf.getPage(i);
     const content=await page.getTextContent();
-    text+=content.items.map(item=>item.str).join(' ')+'\n\n';
+    const t=content.items.map(item=>item.str).join(' ').replace(/[ \t]{2,}/g,' ').trim();
+    if(t.replace(/\s+/g,'').length<40)low.push(i);
+    words+=t.length;
+    parts.push('[Page '+i+']\n'+t);
   }
-  return text.trim();
+  if(fileObj){fileObj.pageCount=pdf.numPages;fileObj.lowTextPages=low;}
+  return words?parts.join('\n\n'):'';
 }
 async function loadMammothBrowser(){
   if(window.mammoth)return window.mammoth;
@@ -5947,8 +6025,25 @@ async function loadMammothBrowser(){
 async function extractDocxClientSide(file){
   const m=await loadMammothBrowser();
   const ab=await file.arrayBuffer();
+  // Structure first: headings, lists and table rows survive as structure.
+  try{const h=await m.convertToHtml({arrayBuffer:ab});const t=slHtmlToStudyText(h.value||'');if(t)return t;}catch(_){}
   const result=await m.extractRawText({arrayBuffer:ab});
   return(result.value||'').trim();
+}
+/* Word HTML → text that keeps the document's shape. Mirrors htmlToStudyText
+   in netlify/functions/extract.js, so both upload paths read a file the same way. */
+function slHtmlToStudyText(html){
+  const dec=t=>t.replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'");
+  return dec(String(html)
+    .replace(/<(td|th)([^>]*)>([\s\S]*?)<\/\1>/gi,(m,tag,attrs,inner)=>'<'+tag+'>'+inner.replace(/<\/?p[^>]*>/gi,' ').replace(/\s+/g,' ').trim()+'</'+tag+'>')
+    .replace(/<h([1-6])[^>]*>/gi,(m,n)=>'\n\n'+'#'.repeat(Number(n))+' ')
+    .replace(/<\/h[1-6]>/gi,'\n')
+    .replace(/<li[^>]*>/gi,'\n- ')
+    .replace(/<\/(td|th)>\s*<(td|th)[^>]*>/gi,' | ')
+    .replace(/<tr[^>]*>/gi,'\n')
+    .replace(/<(p|div|br|table|ul|ol)[^>]*>/gi,'\n')
+    .replace(/<[^>]+>/g,''))
+    .replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
 }
 // ── Shared file helpers (all upload paths) ────────────────────────────────
 let _jszipLib=null;
@@ -5959,12 +6054,48 @@ async function _loadJsZip(){
 }
 function _stripHtml(h){return h.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/<style[\s\S]*?<\/style>/gi,'').replace(/<[^>]+>/g,' ').replace(/\s{2,}/g,' ').trim();}
 function _stripRtf(r){return r.replace(/\{\\[^}]+\}/g,'').replace(/\\[a-z]+[-\d]* ?/gi,'').replace(/[{}]/g,'').replace(/\s{2,}/g,' ').trim();}
-async function _extractPptx(file){
+/* Slides in presentation order. A plain .sort() put slide10 straight after
+   slide1, so any deck past nine slides was read out of order. The deck's own
+   order comes from presentation.xml; file-number order is the fallback.
+   Paragraphs stay separate lines (a title and its bullets used to run
+   together), and speaker notes — where lecturers often put the explanation —
+   are included under each slide. */
+function _pptxText(xml){
+  const dec=t=>t.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
+  return (xml.match(/<a:p[ >][\s\S]*?<\/a:p>/g)||[]).map(p=>dec((p.match(/<a:t[^>]*>([^<]*)<\/a:t>/g)||[]).map(m=>m.replace(/<[^>]+>/g,'')).join(''))).map(s=>s.trim()).filter(Boolean).join('\n');
+}
+async function _extractPptx(file,fileObj){
   const Z=await _loadJsZip();const zip=await Z.loadAsync(file);
-  const slides=Object.keys(zip.files).filter(n=>/^ppt\/slides\/slide\d+\.xml$/.test(n)).sort();
-  const parts=[];
-  for(const n of slides){const xml=await zip.files[n].async('string');parts.push((xml.match(/<a:t[^>]*>([^<]+)<\/a:t>/g)||[]).map(m=>m.replace(/<[^>]+>/g,'')).join(' '));}
-  return parts.join('\n\n');
+  const num=n=>parseInt((n.match(/(\d+)\.xml$/)||[])[1]||'0',10);
+  let slides=Object.keys(zip.files).filter(n=>/^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a,b)=>num(a)-num(b));
+  try{
+    const pres=await zip.files['ppt/presentation.xml'].async('string');
+    const rels=await zip.files['ppt/_rels/presentation.xml.rels'].async('string');
+    const target={};(rels.match(/<Relationship [^>]*>/g)||[]).forEach(r=>{const id=(r.match(/Id="([^"]+)"/)||[])[1],t=(r.match(/Target="([^"]+)"/)||[])[1];if(id&&t)target[id]='ppt/'+t.replace(/^\/?ppt\//,'').replace(/^\.\.\//,'');});
+    const ordered=(pres.match(/<p:sldId [^>]*r:id="([^"]+)"/g)||[]).map(x=>target[(x.match(/r:id="([^"]+)"/)||[])[1]]).filter(n=>n&&zip.files[n]);
+    if(ordered.length)slides=ordered;
+  }catch(_){/* keep numeric order */}
+  const parts=[];const low=[];
+  for(let i=0;i<slides.length;i++){
+    const n=slides[i];
+    const body=_pptxText(await zip.files[n].async('string'));
+    let notes='';
+    try{
+      const relPath=n.replace(/slides\/(slide\d+\.xml)$/,'slides/_rels/$1.rels');
+      if(zip.files[relPath]){
+        const rel=await zip.files[relPath].async('string');
+        const t=(rel.match(/Target="\.\.\/notesSlides\/(notesSlide\d+\.xml)"/)||[])[1];
+        if(t&&zip.files['ppt/notesSlides/'+t]){
+          // Drop the slide-number placeholder that every notes page carries.
+          notes=_pptxText(await zip.files['ppt/notesSlides/'+t].async('string')).split('\n').filter(l=>!/^\d+$/.test(l.trim())).join('\n');
+        }
+      }
+    }catch(_){}
+    if(body.replace(/\s+/g,'').length<40)low.push(i+1);
+    parts.push('[Slide '+(i+1)+']\n'+body+(notes.trim()?'\nSpeaker notes: '+notes.trim():''));
+  }
+  if(fileObj){fileObj.pageCount=slides.length;fileObj.lowTextPages=low;}
+  return parts.some(p=>p.replace(/^\[Slide \d+\]\n?/,'').trim())?parts.join('\n\n'):'';
 }
 async function _extractXlsx(file){
   const Z=await _loadJsZip();const zip=await Z.loadAsync(file);
@@ -5999,6 +6130,69 @@ function slFileTypeLabel(lname,type){
   if(lname.endsWith('.md'))return'MD';if(lname.endsWith('.json'))return'JSON';
   return'File';
 }
+/* Pages with little or no text layer are usually diagrams, labelled figures,
+   tables drawn as pictures, or scans. They are rendered here and read as
+   images (read-pages function), and what comes back is merged in under the
+   page's own number — so a labelled diagram is studied, not silently skipped.
+   Capped per file so one upload cannot run up an unbounded bill; pages past
+   the cap are recorded and shown in the coverage report as not read. */
+const SL_VISUAL_MAX_PAGES=24;
+function slSplitPages(text){
+  const out=new Map();const re=/^\[Page (\d+)\]$/gm;const marks=[];let m;
+  while((m=re.exec(text)))marks.push({n:+m[1],at:m.index,end:m.index+m[0].length});
+  marks.forEach((mk,i)=>out.set(mk.n,text.slice(mk.end,i+1<marks.length?marks[i+1].at:text.length).trim()));
+  return out;
+}
+async function slReadVisualPages(file,fileObj){
+  const lib=await loadPdfJs();
+  const pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+  const pageText=slSplitPages(fileObj.textContent||'');
+  // Scanned file: every page. Otherwise: pages with little text on them.
+  const short=[];for(let n=1;n<=pdf.numPages;n++){const t=pageText.get(n);if(t===undefined||t.replace(/\s+/g,'').length<200)short.push(n);}
+  const want=fileObj.textContent?short:Array.from({length:pdf.numPages},(_,i)=>i+1);
+  if(!want.length)return;
+  const pick=want.slice(0,SL_VISUAL_MAX_PAGES);
+  fileObj.visualSkipped=want.slice(SL_VISUAL_MAX_PAGES);
+  fileObj.pageCount=fileObj.pageCount||pdf.numPages;
+  const found=new Map();let done=0;
+  fileObj.readingNote='reading diagrams (0/'+pick.length+')…';renderFileList();
+  const render=async n=>{
+    const page=await pdf.getPage(n);const base=page.getViewport({scale:1});
+    const scale=Math.min(2,1100/base.width);const vp=page.getViewport({scale});
+    const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+    const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
+    await page.render({canvasContext:ctx,viewport:vp}).promise;
+    return c.toDataURL('image/jpeg',0.72).split(',')[1];
+  };
+  const batches=[];for(let i=0;i<pick.length;i+=3)batches.push(pick.slice(i,i+3));
+  let next=0;
+  const worker=async()=>{
+    while(next<batches.length){
+      const b=batches[next++];
+      try{
+        const pages=[];for(const n of b)pages.push({n,data:await render(n),known:(pageText.get(n)||'').slice(0,1500)});
+        const res=await fetch('/.netlify/functions/read-pages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,pages})});
+        if(res.status===401)return;
+        const j=await res.json().catch(()=>({}));
+        (j.pages||[]).forEach(p=>{if(p&&p.text&&p.text.trim())found.set(p.n,p.text.trim());});
+        (j.pages||[]).forEach(p=>{if(p)fileObj.visualPages=(fileObj.visualPages||[]).concat(p.n);});
+      }catch(e){console.warn('read-pages batch failed',e);}
+      done+=b.length;fileObj.readingNote='reading diagrams ('+Math.min(done,pick.length)+'/'+pick.length+')…';renderFileList();
+    }
+  };
+  await Promise.all([worker(),worker()]);
+  fileObj.readingNote='';
+  if(!found.size)return;
+  // Rebuild the text with each page's visual reading under its own marker.
+  const parts=[];
+  for(let n=1;n<=pdf.numPages;n++){
+    const t=pageText.get(n)||'';const v=found.get(n);
+    if(!t&&!v)continue;
+    parts.push('[Page '+n+']\n'+t+(v?(t?'\n':'')+'From the page image: '+v:''));
+  }
+  fileObj.textContent=parts.join('\n\n');
+  if(fileObj.readError&&/scanned/.test(fileObj.readError))delete fileObj.readError;
+}
 const _TEXT_EXTS=['.txt','.md','.csv','.yaml','.yml','.json','.xml','.py','.js','.ts','.jsx','.tsx','.java','.c','.cpp','.cs','.go','.rb','.php','.swift','.kt','.rs','.sh','.sql','.r','.m','.scala','.pl','.lua'];
 async function slReadFileContent(file,fileObj){
   const lname=file.name.toLowerCase();const t=file.type;
@@ -6025,16 +6219,17 @@ async function slReadFileContent(file,fileObj){
       // A signed-out upload fails here with a 401 that would otherwise read as
       // "Extraction failed" — a confusing way to be told to sign in.
       if(res.status===401){slOpenAuth('signin');fileObj.readError='Sign in to upload files';}
-      else if(res.ok&&result.text){fileObj.textContent=result.text;}
+      else if(res.ok&&result.text){fileObj.textContent=result.text;if(result.pageCount)fileObj.pageCount=result.pageCount;if(Array.isArray(result.lowTextPages))fileObj.lowTextPages=result.lowTextPages;}
       else{fileObj.readError=result.error||(result.text===''?'No text found — may be a scanned image PDF':'Extraction failed');}
-    }else if(isPdf){fileObj.textContent=await extractPdfClientSide(file);if(!fileObj.textContent)fileObj.readError='No text found — may be a scanned image PDF';}
+    }else if(isPdf){fileObj.textContent=await extractPdfClientSide(file,fileObj);if(!fileObj.textContent)fileObj.readError='No text found — may be a scanned image PDF';}
     else{
       try{const m=await loadMammothBrowser();const ab=await file.arrayBuffer();const hr=await m.convertToHtml({arrayBuffer:ab});fileObj.htmlContent=hr.value||'';}catch(_){}
       fileObj.textContent=await extractDocxClientSide(file);if(!fileObj.textContent)fileObj.readError='No text found in document';
     }
+    if(isPdf&&fileObj.readError!=='Sign in to upload files'){try{await slReadVisualPages(file,fileObj);}catch(e){console.warn('Visual page reading skipped:',e);}}
     return;
   }
-  if(isPptx){try{fileObj.textContent=await _extractPptx(file);if(!fileObj.textContent)fileObj.readError='No text found in presentation';}catch(e){fileObj.readError='Could not read presentation: '+e.message;}return;}
+  if(isPptx){try{fileObj.textContent=await _extractPptx(file,fileObj);if(!fileObj.textContent)fileObj.readError='No text found in presentation';}catch(e){fileObj.readError='Could not read presentation: '+e.message;}return;}
   if(isXlsx){try{fileObj.textContent=await _extractXlsx(file);if(!fileObj.textContent)fileObj.readError='No text found in spreadsheet';}catch(e){fileObj.readError='Could not read spreadsheet: '+e.message;}return;}
   if(isOdt){try{fileObj.textContent=await _extractOdt(file);if(!fileObj.textContent)fileObj.readError='No text found in document';}catch(e){fileObj.readError='Could not read document: '+e.message;}return;}
   if(t.startsWith('image/')){const b64=await new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.readAsDataURL(file);});fileObj.imageData=b64;return;}
@@ -6115,7 +6310,7 @@ async function pasteGenerate(){
   const rv=document.getElementById('wzResultView');rv.style.display='flex';
   setResultMode(true);wzBuildSidebar(modes);
   document.getElementById('wzResultMain').innerHTML=`<div class="wz-processing"><div class="shimmer-container" style="width:100%"><div class="shimmer-block" style="height:60px"></div><div class="shimmer-block" style="height:140px"></div></div><p class="gen-progress-text" style="margin-top:20px">Processing content…</p></div>`;
-  const filesPayload=uploadedFiles.map(f=>({name:f.name,type:f.type,mimeType:f.mimeType||null,textContent:f.textContent?String(f.textContent).replace(/[\uD800-\uDFFF]/g,'?'):null,imageData:f.imageData||null}));
+  const filesPayload=uploadedFiles.map(f=>({name:f.name,type:f.type,mimeType:f.mimeType||null,textContent:f.textContent?String(f.textContent).replace(/[\uD800-\uDFFF]/g,'?'):null,imageData:f.imageData||null,pageCount:f.pageCount||null,lowTextPages:f.lowTextPages||null,visualPages:f.visualPages||null}));
   const topicStr=topic;
   try{
     let resolvedTopic2=topic;let firstShown2=false;wzResultTabs={};
@@ -6162,7 +6357,7 @@ function renderFileList(){
   list.innerHTML=fileItems.map((f)=>{
     const i=uploadedFiles.indexOf(f);
     let statusLabel='';let barClass='';
-    if(f.reading){statusLabel='<span style="color:#f59e0b;font-size:10px;font-weight:700">⏳ reading…</span>';barClass='reading';}
+    if(f.reading){statusLabel='<span style="color:#f59e0b;font-size:10px;font-weight:700">⏳ '+escHtml(f.readingNote||'reading…')+'</span>';barClass='reading';}
     else if(f.readError){statusLabel=`<span style="color:#f87171;font-size:10px;font-weight:700" title="${escHtml(f.readError)}">⚠ error</span>`;barClass='error';}
     else if(f.textContent){statusLabel='<span style="color:#4ade80;font-size:10px;font-weight:700">✓ ready</span>';barClass='ready';}
     else if(f.imageData){statusLabel='<span style="color:#7c5cfc;font-size:10px;font-weight:700">✓ image</span>';barClass='image';}
@@ -7785,7 +7980,7 @@ async function wzGenerate() {
   const input = (document.getElementById('studyInput')?.value || '').trim();
   let topicStr = input || 'the uploaded content';
   if (lang !== 'English') topicStr += ' — Respond in ' + lang + '.';
-  const filesPayload = uploadedFiles.map(f => ({name:f.name,type:f.type,mimeType:f.mimeType||null,textContent:f.textContent?String(f.textContent).replace(/[\uD800-\uDFFF]/g,'?'):null,imageData:f.imageData||null}));
+  const filesPayload = uploadedFiles.map(f => ({name:f.name,type:f.type,mimeType:f.mimeType||null,textContent:f.textContent?String(f.textContent).replace(/[\uD800-\uDFFF]/g,'?'):null,imageData:f.imageData||null,pageCount:f.pageCount||null,lowTextPages:f.lowTextPages||null,visualPages:f.visualPages||null}));
   try {
     const topicArg = input || 'the uploaded content';
     const settingsDiff = (function(){try{return JSON.parse(localStorage.getItem('sl-prefs')||'{}').difficulty||'medium';}catch(e){return 'medium';}})();
@@ -7832,6 +8027,7 @@ async function wzGenerate() {
 
     await Promise.all(batches.map(batchModes =>
       fetchBatch(batchModes).then(data => {
+        if (data && !data.error && data.coverage) setTimeout(() => slAttachCoverage(data.coverage), 0);
         if (data && !data.error && data.topic && data.topic !== 'the uploaded content') {
           resolvedTopic = data.topic;
           document.getElementById('wzResultTitleEl').textContent = resolvedTopic;
@@ -7875,6 +8071,60 @@ async function wzGenerate() {
   } catch(err) {
     document.getElementById('wzResultMain').innerHTML = `<div class="error-card"><div class="error-card-label">⚠ Error</div><div class="error-card-body">${escHtml(err.message)}</div></div>`;
   }
+}
+
+/* ── Coverage report ──────────────────────────────────────────────────────
+   What the source check found, shown above notes, flashcards and the quiz:
+   how much of the file was read, how many points it holds, how many of them
+   this set teaches, and what is missing or could not be read. Coverage and
+   accuracy are separate numbers on purpose — a set can teach every point
+   and still have had items removed for not matching the file. The figure is
+   never rounded up, and pages that could not be read are listed, not hidden. */
+function slCoverageCardHTML(mode, cov){
+  if(!cov||!cov.modes||!cov.modes[mode])return'';
+  const m=cov.modes[mode];
+  const pg=cov.pages||{};
+  const unread=[].concat(pg.unprocessed||[],pg.visualMissed||[]);
+  const removed=((cov.verification||{})[mode]||{}).removed||0;
+  const ok=m.pct>=95&&!unread.length;
+  const noun=mode==='notes'?'these notes':mode==='flashcards'?'these '+m.items+' cards':'these '+m.items+' questions';
+  const what=mode==='quiz'?'key points tested by '+noun:'points covered by '+noun;
+  const pagesTxt=(pg.processed!=null&&pg.total)?pg.processed+' of '+pg.total:'—';
+  const missing=(m.missing||[]).map(x=>'<li>'+escHtml(x.name)+(x.page?' <span class="sl-cov-pg">'+escHtml(x.page)+'</span>':'')+'</li>').join('');
+  const more=(m.target-m.covered)>(m.missing||[]).length?'<li class="sl-cov-pg">…and '+((m.target-m.covered)-(m.missing||[]).length)+' more</li>':'';
+  const warn=(cov.warnings||[]).map(w=>'<li>'+escHtml(w)+'</li>').join('');
+  return '<details class="sl-coverage '+(ok?'ok':'warn')+'" data-mode="'+mode+'">'+
+    '<summary><span class="sl-cov-icon" aria-hidden="true">'+(ok?'✓':'!')+'</span>'+
+    '<span class="sl-cov-title">Checked against your file</span>'+
+    '<span class="sl-cov-stats">'+pagesTxt+' pages read · '+m.pct+'% of '+(mode==='quiz'?'key points':'points')+' covered'+(unread.length?' · '+unread.length+' not read':'')+'</span>'+
+    '<span class="sl-cov-more">Details</span></summary>'+
+    '<div class="sl-cov-body"><div class="sl-cov-grid">'+
+      '<div><b>'+pagesTxt+'</b><span>pages read</span></div>'+
+      '<div><b>'+(cov.concepts||0)+'</b><span>points found in your file</span></div>'+
+      '<div><b>'+m.covered+' / '+m.target+'</b><span>'+what+'</span></div>'+
+      '<div><b>'+removed+'</b><span>items removed for not matching your file</span></div>'+
+    '</div>'+
+    (missing?'<div class="sl-cov-sec"><div class="sl-cov-h">Not covered here</div><ul>'+missing+more+'</ul></div>':'')+
+    (warn?'<div class="sl-cov-sec"><div class="sl-cov-h">Couldn\'t read</div><ul>'+warn+'</ul></div>':'')+
+    '<p class="sl-cov-foot">Coverage counts how many of the points in your file this set teaches. Accuracy is checked separately: every item was compared with the page it cites, and anything that didn\'t match was removed.</p>'+
+    '</div></details>';
+}
+function slAttachCoverage(cov){
+  if(!cov||!cov.modes)return;
+  Object.keys(cov.modes).forEach(mode=>{
+    const card=slCoverageCardHTML(mode,cov);
+    if(!card||!wzResultTabs[mode])return;
+    const fresh=wzResultTabs[mode].replace(/^<details class="sl-coverage[\s\S]*?<\/details>/,'');
+    wzResultTabs[mode]=card+fresh;
+    // Already on screen: add the card without re-rendering, so a quiz in
+    // progress or a flipped flashcard is left as it is.
+    const active=document.querySelector('#wzResultSidebar .wz-sidebar-item.active');
+    const main=document.getElementById('wzResultMain');
+    if(active&&active.dataset.mode===mode&&main){
+      const old=main.querySelector(':scope > .sl-coverage');if(old)old.remove();
+      main.insertAdjacentHTML('afterbegin',card);
+    }
+  });
 }
 
 function wzBuildSidebar(methods) {

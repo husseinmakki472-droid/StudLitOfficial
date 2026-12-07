@@ -218,7 +218,13 @@ const handler = async (event) => {
     // mode hit the abort. This ceiling is derived from the deadline, not
     // guessed.
     const maxTokens = 2500;
-    return callOpenAI(apiKey, model, buildSystemPrompt(model, langInstr), userContent, maxTokens);
+    // Same source rule as the background pipeline: with an upload, the
+    // fallback path must not fill gaps from general knowledge either.
+    const grounding = filesArr.some(f => (f.textContent && String(f.textContent).trim()) || f.imageData)
+      ? '\n\nSOURCE RULES (override the quantities above): use ONLY the uploaded material. Keep its definitions, numbers and units exactly. ' +
+        'Add no outside examples, mechanisms or applications. If the material has fewer points than a target, produce fewer — never pad.'
+      : '';
+    return callOpenAI(apiKey, model, buildSystemPrompt(model, langInstr) + grounding, userContent, maxTokens);
   }
 
   try {

@@ -1,0 +1,83 @@
+// Reads pages that text extraction cannot: diagrams, labelled figures,
+// tables drawn as images, scanned pages. The browser renders those pages
+// (the ones with little or no text layer) to images and sends a few at a
+// time; this returns what is on them as text, which is merged into the
+// upload under each page's own number.
+//
+// Sync, and deliberately small per call (three pages): a vision reply for
+// three pages fits comfortably inside the 26-second function limit.
+
+const { guard } = require('./lib/guard');
+const { requirePlan } = require('./lib/auth');
+
+const MAX_PAGES_PER_CALL = 3;
+
+const SYSTEM = [
+  'You read pages from course material (lecture slides, textbook pages, scanned notes) for a study app.',
+  'For each page image, write down everything on it that a student might need, as plain text:',
+  '- all text in reading order, including text inside diagrams, charts and tables;',
+  '- every label on a diagram, with what it points to;',
+  '- tables as one line per row, cells separated by " | ";',
+  '- equations exactly;',
+  '- for diagrams, charts and maps: what they show — the parts, arrows, stages, axes, trends or relationships.',
+  'Some text from the page may already be known; it is given as KNOWN TEXT. Do not repeat it — add only what the image adds.',
+  'Describe only what is visible. Do not explain the topic, add background or guess at illegible text.',
+  'If the page adds nothing to learn (a decorative photo, a title with a background), return an empty text for it.',
+  'If part of the page is unreadable, say which part in "unreadable".',
+  'Return JSON {"pages":[{"n":12,"text":"...","unreadable":""}]} with one entry per page, n being the page number given.',
+].join('\n');
+
+const handler = async (event) => {
+  const g = guard(event, { name: 'read-pages', limit: 60, maxBytes: 4 * 1024 * 1024 });
+  if (g.response) return g.response;
+  const { headers: cors, body } = g;
+  // Signed-in only. Not charged: it is part of reading an upload, and the
+  // generation that follows is what the allowance pays for.
+  const gate = await requirePlan(event, cors, { charge: false });
+  if (gate.response) return gate.response;
+
+  const key = process.env.OPENAI_API_KEY;
+  if (!key) return { statusCode: 503, headers: cors, body: JSON.stringify({ error: 'Page reading is not configured.' }) };
+
+  const pages = Array.isArray(body.pages) ? body.pages.slice(0, MAX_PAGES_PER_CALL) : [];
+  const valid = pages.filter(p => Number.isInteger(p.n) && typeof p.data === 'string' && /^[A-Za-z0-9+/=]+$/.test(p.data.slice(0, 200)));
+  if (!valid.length) return { statusCode: 400, headers: cors, body: JSON.stringify({ error: 'No pages to read.' }) };
+
+  const content = [];
+  for (const p of valid) {
+    content.push({ type: 'text', text: 'Page ' + p.n + (p.known ? '\nKNOWN TEXT: ' + String(p.known).slice(0, 1500) : '') });
+    content.push({ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + p.data, detail: 'high' } });
+  }
+
+  const controller = new AbortController();
+  const tid = setTimeout(() => controller.abort(), 23000);
+  try {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST', signal: controller.signal,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+      body: JSON.stringify({
+        model: 'gpt-4o', max_tokens: 2200, temperature: 0,
+        response_format: { type: 'json_object' },
+        messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content }],
+      }),
+    });
+    clearTimeout(tid);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      return { statusCode: 502, headers: cors, body: JSON.stringify({ error: (err.error && err.error.message) || 'Could not read these pages.' }) };
+    }
+    const data = await res.json();
+    let parsed = {};
+    try { parsed = JSON.parse(data.choices[0].message.content || '{}'); } catch (e) { parsed = {}; }
+    const wanted = new Set(valid.map(p => p.n));
+    const out = (Array.isArray(parsed.pages) ? parsed.pages : [])
+      .filter(p => p && wanted.has(p.n))
+      .map(p => ({ n: p.n, text: String(p.text || '').trim(), unreadable: String(p.unreadable || '').trim() }));
+    return { statusCode: 200, headers: cors, body: JSON.stringify({ pages: out }) };
+  } catch (e) {
+    clearTimeout(tid);
+    return { statusCode: 504, headers: cors, body: JSON.stringify({ error: 'Reading these pages took too long.' }) };
+  }
+};
+
+module.exports = { handler };
