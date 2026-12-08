@@ -23,7 +23,7 @@ const seen = new Set(); // dedupe within a warm instance
 // Pasted tokens often pick up spaces, line breaks or a stray "bot" prefix.
 // Pull out just the "<digits>:<letters>" part so a messy paste still works.
 function cleanToken(raw) {
-  const m = String(raw || '').match(/\d{5,}:[A-Za-z0-9_-]{20,}/);
+  const m = String(raw || '').match(/\d{5,}:[A-Za-z0-9_-]{35}/);
   return m ? m[0] : String(raw || '').trim();
 }
 
