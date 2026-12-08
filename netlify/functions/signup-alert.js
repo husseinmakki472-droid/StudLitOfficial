@@ -20,10 +20,17 @@ const { admin, configured } = require('./lib/auth');
 const RECENT_MS = 10 * 60 * 1000;
 const seen = new Set(); // dedupe within a warm instance
 
+// Pasted tokens often pick up spaces, line breaks or a stray "bot" prefix.
+// Pull out just the "<digits>:<letters>" part so a messy paste still works.
+function cleanToken(raw) {
+  const m = String(raw || '').match(/\d{5,}:[A-Za-z0-9_-]{20,}/);
+  return m ? m[0] : String(raw || '').trim();
+}
+
 function botTokenFor(provider) {
   const fallback = process.env.TELEGRAM_BOT_TOKEN || '';
-  if (provider === 'google') return process.env.TELEGRAM_BOT_TOKEN_GOOGLE || fallback;
-  return process.env.TELEGRAM_BOT_TOKEN_EMAIL || fallback;
+  if (provider === 'google') return cleanToken(process.env.TELEGRAM_BOT_TOKEN_GOOGLE || fallback);
+  return cleanToken(process.env.TELEGRAM_BOT_TOKEN_EMAIL || fallback);
 }
 
 function messageFor(user, provider) {
@@ -37,7 +44,7 @@ async function sendTelegram(token, chatId, text) {
   const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }),
+    body: JSON.stringify({ chat_id: String(chatId).trim(), text, disable_web_page_preview: true }),
   });
   if (!res.ok) throw new Error(`Telegram ${res.status}: ${(await res.text()).slice(0, 300)}`);
 }
@@ -82,4 +89,4 @@ exports.handler = async (event) => {
   }
 };
 
-exports._test = { botTokenFor, messageFor };
+exports._test = { botTokenFor, messageFor, cleanToken };
