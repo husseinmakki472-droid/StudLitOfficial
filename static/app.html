@@ -2794,6 +2794,15 @@ body.light-mode .sl-user-info,[data-theme=”light”] .sl-user-info{border-top-
 #notesEditorBody{max-width:780px;margin:0 auto}
 .notes-editable-content{font-size:16px;line-height:1.75}
 .notes-editable-heading{letter-spacing:-.02em}
+
+/* ── Settings (redesign stage 7) ─────────────────────────────────────────── */
+.settings-usage{padding:14px 0 4px}
+.settings-usage-top{display:flex;justify-content:space-between;align-items:baseline;font-size:14px}
+.settings-usage-top b{font-weight:600}
+.settings-usage-bar{height:8px;border-radius:999px;background:rgba(255,255,255,.08);margin:10px 0 8px;overflow:hidden}
+.settings-usage-bar i{display:block;height:100%;width:0;border-radius:999px;background:#7C5CFC;transition:width .4s}
+.settings-usage-bar i.high{background:#F59E0B}
+[data-theme="light"] .settings-usage-bar{background:rgba(0,0,0,.08)}
 </style>
 
 </head>
@@ -4157,6 +4166,7 @@ document.addEventListener('DOMContentLoaded',function(){
     if(prefs.reduceMotion){var _rms=document.createElement('style');_rms.id='reduce-motion-style';_rms.textContent='*{animation-duration:.01ms!important;transition-duration:.01ms!important}';document.head.appendChild(_rms);}
     if(prefs.difficultyBadges===false) document.body.classList.add('hide-diff-badges');
     if(prefs.podcastScript===false) document.body.classList.add('hide-podcast-script');
+    if(prefs.podcastSpeed){var _sp=parseFloat(prefs.podcastSpeed);if(_sp>0)podcastSpeed=_sp;}
     if(prefs.podcastSpeed) podcastSpeed=parseFloat(prefs.podcastSpeed)||1;
   }catch(e){}
 });
@@ -7261,6 +7271,7 @@ try{renderSlSetsHome();}catch(e){}
 function openSettings() {
   document.getElementById('settingsOverlay').classList.add('open');
   loadSettingsFromStorage();
+  try{slRenderUsage();}catch(e){}
 }
 function closeSettings() {
   document.getElementById('settingsOverlay').classList.remove('open');
@@ -9567,9 +9578,7 @@ document.addEventListener('fullscreenchange', function() {
   <button class="settings-nav-item" onclick="switchSettingsPanel('study',this)">
     <span class="settings-nav-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></span> Study Prefs
   </button>
-  <button class="settings-nav-item" onclick="switchSettingsPanel('notifications',this)">
-    <span class="settings-nav-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></span> Notifications
-  </button>
+  
   <div class="settings-nav-divider"></div>
   <button class="settings-nav-item" onclick="switchSettingsPanel('account',this)">
     <span class="settings-nav-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span> Account
@@ -9827,101 +9836,13 @@ document.addEventListener('fullscreenchange', function() {
   </div>
 
   <!-- ── NOTIFICATIONS ── -->
-  <div class="settings-panel" id="sp-notifications">
-    <div class="settings-panel-title">Notifications</div>
-    <div class="settings-panel-sub">Control when and how StudLit reminds you to study.</div>
-
-    <div class="settings-section">
-      <div class="settings-section-label">Study Reminders</div>
-      <div class="settings-row">
-        <div class="settings-row-left">
-          <div class="settings-row-title">Daily Study Reminder</div>
-          <div class="settings-row-sub">Get a nudge to study every day at your chosen time</div>
-        </div>
-        <label class="settings-toggle">
-          <input type="checkbox" id="dailyReminderToggle" checked>
-          <div class="settings-toggle-track"></div>
-          <div class="settings-toggle-thumb"></div>
-        </label>
-      </div>
-      <div class="settings-row">
-        <div class="settings-row-left">
-          <div class="settings-row-title">Reminder Time</div>
-          <div class="settings-row-sub">When you'd like your daily reminder</div>
-        </div>
-        <input type="time" class="settings-input settings-input-sm" id="reminderTime" value="18:00">
-      </div>
-      <div class="settings-row">
-        <div class="settings-row-left">
-          <div class="settings-row-title">Study Streak Alerts</div>
-          <div class="settings-row-sub">Notify me if I'm about to break my streak</div>
-        </div>
-        <label class="settings-toggle">
-          <input type="checkbox" id="streakToggle" checked>
-          <div class="settings-toggle-track"></div>
-          <div class="settings-toggle-thumb"></div>
-        </label>
-      </div>
-      <div class="settings-row">
-        <div class="settings-row-left">
-          <div class="settings-row-title">Weekly Progress Report</div>
-          <div class="settings-row-sub">Receive a summary of your study activity each week</div>
-        </div>
-        <label class="settings-toggle">
-          <input type="checkbox" id="weeklyReportToggle">
-          <div class="settings-toggle-track"></div>
-          <div class="settings-toggle-thumb"></div>
-        </label>
-      </div>
-    </div>
-
-    <div class="settings-section">
-      <div class="settings-section-label">In-App Notifications</div>
-      <div class="settings-row">
-        <div class="settings-row-left">
-          <div class="settings-row-title">Generation Complete</div>
-          <div class="settings-row-sub">Alert when your study set finishes generating</div>
-        </div>
-        <label class="settings-toggle">
-          <input type="checkbox" id="genCompleteToggle" checked>
-          <div class="settings-toggle-track"></div>
-          <div class="settings-toggle-thumb"></div>
-        </label>
-      </div>
-      <div class="settings-row">
-        <div class="settings-row-left">
-          <div class="settings-row-title">Session Saved</div>
-          <div class="settings-row-sub">Confirm when a study session is saved to a folder</div>
-        </div>
-        <label class="settings-toggle">
-          <input type="checkbox" id="sessionSavedToggle" checked>
-          <div class="settings-toggle-track"></div>
-          <div class="settings-toggle-thumb"></div>
-        </label>
-      </div>
-      <div class="settings-row">
-        <div class="settings-row-left">
-          <div class="settings-row-title">Tips & Feature Updates</div>
-          <div class="settings-row-sub">Show helpful tips and new feature announcements</div>
-        </div>
-        <label class="settings-toggle">
-          <input type="checkbox" id="tipsToggle" checked>
-          <div class="settings-toggle-track"></div>
-          <div class="settings-toggle-thumb"></div>
-        </label>
-      </div>
-    </div>
-
-    <div class="settings-save-bar">
-      <button class="btn-settings-save" onclick="saveSettings()">Save Changes</button>
-      <span class="settings-saved-msg" id="notifSavedMsg">✓ Saved!</span>
-    </div>
-  </div>
+  
 
   <!-- ── ACCOUNT ── -->
   <div class="settings-panel" id="sp-account">
     <div class="settings-panel-title">Account</div>
     <div class="settings-panel-sub">Manage your plan, password, and account data.</div>
+    <div class="settings-section" id="settingsUsage" style="display:none"><div class="settings-section-label">Usage</div><div class="settings-usage"><div class="settings-usage-top"><span id="settingsUsageLabel">Study sets this month</span><b id="settingsUsageNum">0 of 0</b></div><div class="settings-usage-bar"><i id="settingsUsageBar"></i></div><div class="settings-row-sub" id="settingsUsageNote"></div></div></div>
 
     <div class="plan-card">
       <div class="plan-card-info">
@@ -9951,17 +9872,7 @@ document.addEventListener('fullscreenchange', function() {
         </div>
         <button class="btn-settings-change" onclick="slSendPasswordReset()">Change Password</button>
       </div>
-      <div class="settings-row">
-        <div class="settings-row-left">
-          <div class="settings-row-title">Two-Factor Authentication</div>
-          <div class="settings-row-sub">Add an extra layer of security to your account</div>
-        </div>
-        <label class="settings-toggle">
-          <input type="checkbox" id="twoFactorToggle">
-          <div class="settings-toggle-track"></div>
-          <div class="settings-toggle-thumb"></div>
-        </label>
-      </div>
+      
     </div>
 
     <div class="settings-section">
@@ -9995,9 +9906,9 @@ document.addEventListener('fullscreenchange', function() {
       <div class="settings-row">
         <div class="settings-row-left">
           <div class="settings-row-title">Delete Account</div>
-          <div class="settings-row-sub">Permanently remove your account and all data. This cannot be undone.</div>
+          <div class="settings-row-sub">Email us from the address you sign in with and we will permanently delete your account and all its data. This cannot be undone.</div>
         </div>
-        <button class="btn-settings-danger">Delete Account</button>
+        <a class="btn-settings-danger" style="text-decoration:none;display:inline-block" href="mailto:studlitofficial@gmail.com?subject=Delete%20my%20StudLit%20account&amp;body=Please%20delete%20my%20StudLit%20account%20and%20all%20its%20data.%20I%20am%20sending%20this%20from%20the%20email%20I%20sign%20in%20with.">Request deletion</a>
       </div>
     </div>
   </div>
@@ -10214,6 +10125,23 @@ document.addEventListener('DOMContentLoaded',function(){
   var m={'tab-home':'home','tab-workspace':'study','tab-writing':'writing','tab-leaderboard':'leaderboard'};
   slTabbarMark((a&&m[a.id])||'home');
 });
+</script>
+
+<script>
+/* Usage bar in Settings → Account (redesign stage 7), from /me's usage. */
+function slRenderUsage(){
+  var me=(typeof slAuth!=='undefined'&&slAuth.me)||null,box=document.getElementById('settingsUsage');
+  if(!box)return;
+  var u=me&&me.signedIn&&me.usage;
+  if(!u||!u.limit){box.style.display='none';return;}
+  box.style.display='';
+  var pro=!!me.isPro;
+  var pct=Math.min(100,Math.round(100*(u.used||0)/u.limit));
+  document.getElementById('settingsUsageLabel').textContent=pro?'Study sets this month':'Free study sets used';
+  document.getElementById('settingsUsageNum').textContent=(u.used||0)+' of '+u.limit;
+  var bar=document.getElementById('settingsUsageBar');bar.style.width=pct+'%';bar.classList.toggle('high',pct>=80);
+  document.getElementById('settingsUsageNote').textContent=pro?'Resets at the start of each month.':'Start a free trial of Pro for more.';
+}
 </script>
 </body>
 </html>
