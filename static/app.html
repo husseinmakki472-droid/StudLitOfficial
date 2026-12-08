@@ -2751,6 +2751,49 @@ body.light-mode .sl-user-info,[data-theme=”light”] .sl-user-info{border-top-
 .wz-drop-ic{font-size:28px;color:#A78BFA;margin-bottom:6px}
 .wz-drop b{font-size:15.5px;font-weight:600}
 .wz-drop>span:last-child{font-size:13px;opacity:.6}
+
+/* ── Study set screen, flashcards, quiz, notes (redesign stage 6) ────────── */
+/* Tab row across the top; content + resize handle + side panel below. */
+.wz-result-3panel{display:grid!important;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto minmax(0,1fr)}
+.wz-panel-sidebar{grid-column:1/-1;grid-row:1;width:auto!important;flex-direction:row!important;flex-wrap:nowrap;align-items:center;gap:4px!important;padding:8px 14px!important;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;border-right:none!important;border-bottom:1px solid rgba(255,255,255,.07)}
+.wz-panel-sidebar::-webkit-scrollbar{display:none}
+.wz-panel-sidebar .wz-sidebar-item{flex-shrink:0;white-space:nowrap;padding:8px 14px!important;border-radius:10px}
+.wz-panel-sidebar .wz-sidebar-divider,.wz-panel-sidebar .wz-timer-block,.wz-panel-sidebar .wz-sidebar-profile,.wz-panel-sidebar .wz-sidebar-circle{display:none!important}
+.wz-panel-sidebar .wz-sidebar-add{flex-shrink:0;white-space:nowrap;padding:8px 12px}
+#resizeLeft{display:none!important}
+.wz-panel-main{grid-column:1;grid-row:2;min-width:0}
+#resizeRight{grid-column:2;grid-row:2}
+.wz-panel-right{grid-column:3;grid-row:2}
+[data-theme="light"] .wz-panel-sidebar{border-bottom-color:rgba(0,0,0,.08)}
+@media(max-width:700px){.wz-result-3panel{display:flex!important;flex-direction:column}#resizeRight{display:none!important}}
+
+/* Flashcards */
+#fcContainer{max-width:720px;margin:0 auto}
+.fc-mastery-bar{justify-content:center}
+.fc-filter-bar{justify-content:center;opacity:.85}
+.flashcard{height:clamp(260px,44vh,380px);margin:18px 0 20px}
+.fc-face{border-radius:20px;padding:30px 34px;display:flex;flex-direction:column}
+.fc-text{font-family:'Poppins',sans-serif;font-size:clamp(18px,2.2vw,24px);font-weight:600;line-height:1.45;text-align:center;margin:auto 0}
+#fcBackText{font-size:clamp(16px,1.9vw,20px)!important;font-weight:500!important}
+.fc-hint,.fc-source{text-align:center}
+.fc-conf{gap:10px;margin:0 0 6px}
+.fc-conf-btn{flex:1;padding:15px 10px;border-radius:14px;font:600 15px 'Poppins',sans-serif}
+#flashcard:not(.flipped)~.fc-conf,#flashcard:not(.flipped)~.fc-next-due{display:none}
+.fc-keyhints{text-align:center;margin:10px 0 4px;opacity:.6}
+.fc-nav{justify-content:center;gap:18px;margin:18px 0 8px}
+.fc-count{font-weight:600}
+.fc-arrow{width:44px;height:44px;border-radius:14px;display:grid;place-items:center}
+
+/* Quiz */
+#quizBody{max-width:760px;margin:0 auto}
+.quiz-question{font-size:clamp(18px,2vw,22px);line-height:1.45;font-weight:600}
+.quiz-option{padding:16px 18px;font-size:15px;border-radius:14px}
+.quiz-next-btn{border-radius:14px;padding:14px 24px;font-weight:600}
+
+/* Notes */
+#notesEditorBody{max-width:780px;margin:0 auto}
+.notes-editable-content{font-size:16px;line-height:1.75}
+.notes-editable-heading{letter-spacing:-.02em}
 </style>
 
 </head>
@@ -5387,7 +5430,7 @@ function renderFlashcardsHTML(topic, d){
       <button class="fc-add-cancel-btn" onclick="fcToggleAddForm()">Cancel</button>
     </div>
   </div>`;
-  return`${resultHeader('flashcards',t,[{text:''+fcAllCards.length+' Cards',accent:true},{text:'Active Recall'}])}<div id="fcContainer">${masteryBar}${filterBar}<div class="fc-progress-bar-wrap"><div class="fc-progress-bar" id="fcBar" style="width:${100/fcCards.length}%"></div></div><div class="fc-nav"><div class="fc-count" id="fcCount">Card 1 of ${fcCards.length}</div><div class="fc-arrows"><div class="fc-arrow" onclick="fcPrev()">←</div><button onclick="fcSkip()" style="background:none;border:none;cursor:pointer;font-size:11px;color:rgba(240,239,255,0.3);padding:4px 8px;border-radius:10px;transition:color .15s" onmouseover="this.style.color='rgba(248,113,113,0.7)'" onmouseout="this.style.color='rgba(240,239,255,0.3)'" title="Remove this card">✕ skip</button><div class="fc-arrow" onclick="fcNext()">→</div></div></div><div class="flashcard" id="flashcard" onclick="fcFlip()"><div class="fc-face fc-front"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><div class="fc-indicator" style="margin-bottom:0">Question</div>${fd0?`<span id="fcDiffBadge" style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;padding:2px 8px;border-radius:999px;border:1px solid;${fcDiffStyle(fd0)}">${fd0}</span>`:'<span id="fcDiffBadge"></span>'}</div><div class="fc-text" id="fcFrontText">${escHtml(fcCards[0].q)}</div><div class="fc-hint">Tap to reveal <kbd class="fc-kbd">space</kbd></div></div><div class="fc-face fc-back"><div class="fc-indicator">Answer</div><div class="fc-text" id="fcBackText" style="font-size:15px;font-weight:600;font-family:var(--font-body)">${escHtml(fcCards[0].a)}</div><div class="fc-source" id="fcSource">${fcCards[0].src?''+escHtml(fcCards[0].src):''}</div></div></div><div class="fc-conf"><button class="fc-conf-btn fc-hard" onclick="fcConfidence('hard')">Hard</button><button class="fc-conf-btn fc-review" onclick="fcConfidence('review')">Review</button><button class="fc-conf-btn fc-easy" onclick="fcConfidence('easy')">Easy</button></div><div class="fc-next-due" id="fcNextDue"></div><div class="fc-keyhints"><kbd class="fc-kbd">1</kbd> Hard <kbd class="fc-kbd">2</kbd> Review <kbd class="fc-kbd">3</kbd> Easy</div>${addForm}</div>`;
+  return`${resultHeader('flashcards',t,[{text:''+fcAllCards.length+' Cards',accent:true},{text:'Active Recall'}])}<div id="fcContainer">${masteryBar}${filterBar}<div class="fc-progress-bar-wrap"><div class="fc-progress-bar" id="fcBar" style="width:${100/fcCards.length}%"></div></div><div class="flashcard" id="flashcard" onclick="fcFlip()"><div class="fc-face fc-front"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><div class="fc-indicator" style="margin-bottom:0">Question</div>${fd0?`<span id="fcDiffBadge" style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;padding:2px 8px;border-radius:999px;border:1px solid;${fcDiffStyle(fd0)}">${fd0}</span>`:'<span id="fcDiffBadge"></span>'}</div><div class="fc-text" id="fcFrontText">${escHtml(fcCards[0].q)}</div><div class="fc-hint">Tap to reveal <kbd class="fc-kbd">space</kbd></div></div><div class="fc-face fc-back"><div class="fc-indicator">Answer</div><div class="fc-text" id="fcBackText" style="font-size:15px;font-weight:600;font-family:var(--font-body)">${escHtml(fcCards[0].a)}</div><div class="fc-source" id="fcSource">${fcCards[0].src?''+escHtml(fcCards[0].src):''}</div></div></div><div class="fc-conf"><button class="fc-conf-btn fc-hard" onclick="fcConfidence('hard')">Still learning</button><button class="fc-conf-btn fc-review" onclick="fcConfidence('review')">Getting there</button><button class="fc-conf-btn fc-easy" onclick="fcConfidence('easy')">Knew it</button></div><div class="fc-next-due" id="fcNextDue"></div><div class="fc-keyhints"><kbd class="fc-kbd">space</kbd> flip <kbd class="fc-kbd">1</kbd> <kbd class="fc-kbd">2</kbd> <kbd class="fc-kbd">3</kbd> rate <kbd class="fc-kbd">←</kbd> <kbd class="fc-kbd">→</kbd> move</div><div class="fc-nav"><div class="fc-count" id="fcCount">Card 1 of ${fcCards.length}</div><div class="fc-arrows"><div class="fc-arrow" onclick="fcPrev()">←</div><button onclick="fcSkip()" style="background:none;border:none;cursor:pointer;font-size:11px;color:rgba(240,239,255,0.3);padding:4px 8px;border-radius:10px;transition:color .15s" onmouseover="this.style.color='rgba(248,113,113,0.7)'" onmouseout="this.style.color='rgba(240,239,255,0.3)'" title="Remove this card">✕ skip</button><div class="fc-arrow" onclick="fcNext()">→</div></div></div>${addForm}</div>`;
 }
 
 function renderQuizHTML(topic, d){
