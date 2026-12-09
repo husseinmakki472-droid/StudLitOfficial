@@ -4436,6 +4436,10 @@ let quizData=[],quizCurrent=0,quizScore=0,quizAnswers=[],quizQStart=0;
 let quizAllData=[],quizStars=new Set(),quizMode='all';
 let fitbData=[];
 let studySets=(function(){try{return JSON.parse(localStorage.getItem('sl-sets')||'[]')}catch(e){return []}})();
+/* Whose sets this tab is holding in memory. Another tab can switch accounts
+   and swap what's in storage; without this, this tab would still hold the
+   old account's sets and upload them to the new one. */
+let SL_MEM_OWNER=(function(){try{return JSON.parse(localStorage.getItem('sl-sync')||'{}').owner||null}catch(e){return null}})();
 let lastResult=null;
 let uploadedFiles=[];
 let uploadedUrls=[];
@@ -5204,7 +5208,11 @@ function toggleMode(btn){const m=btn.dataset.mode;if(selectedModes.has(m)){if(se
 function updateModesBar(){var bar=document.getElementById('selectedModesBar');if(!bar)return;var names={solve:'Solve',flashcards:'Flashcards',quiz:'Quiz',summary:'Summary',notes:'Notes',tutor:'Tutor',practicetest:'Test',fitb:'Fill',keyconcepts:'Concepts',studyplan:'Plan'};if(selectedModes.size>1){bar.style.display='flex';bar.innerHTML='<span style="font-size:11px;font-weight:700">Generating:</span>'+[...selectedModes].map(function(m){return '<span class="sel-mode-tag">'+(names[m]||m)+'</span>';}).join('');}else{bar.style.display='none';}}
 function selectMode(btn){document.querySelectorAll('.mode-btn').forEach(b=>b.classList.remove('selected'));btn.classList.add('selected');selectedModes=new Set([btn.dataset.mode]);updateModesBar()}
 
-function saveSets(){try{localStorage.setItem('sl-sets',JSON.stringify(studySets));}catch(e){console.warn('saveSets: localStorage full or unavailable',e);}slSyncSoon();}
+function saveSets(){
+  // This tab still holds another account's sets: don't write them anywhere.
+  // The sync below swaps in the right account's sets first.
+  try{const u=slSyncUid();if(u&&SL_MEM_OWNER&&SL_MEM_OWNER!==u){slSyncRun(true);return;}}catch(e){}
+  try{localStorage.setItem('sl-sets',JSON.stringify(studySets));}catch(e){console.warn('saveSets: localStorage full or unavailable',e);}slSyncSoon();}
 
 /* ── Account sync ───────────────────────────────────────────────────────────
    Study sets and flashcard progress used to live only in this browser, so a
@@ -5271,8 +5279,17 @@ async function slSyncRun(full){
   SL_SYNC.running=true;
   try{
     let st=slSyncState();
+    // This tab holds another account's sets, but another tab has already
+    // switched storage over: drop what's in memory and load from storage.
+    if(SL_MEM_OWNER&&SL_MEM_OWNER!==uid&&st.owner!==SL_MEM_OWNER){
+      const fromKey=st.owner===uid?'sl-sets':'sl-sets-'+uid;
+      const mine=(function(){try{return JSON.parse(localStorage.getItem(fromKey)||'[]')}catch(e){return []}})();
+      studySets=Array.isArray(mine)?mine:[];
+      if(st.owner!==uid){try{localStorage.setItem('sl-srs',localStorage.getItem('sl-srs-'+uid)||'{}');}catch(e){}st={owner:uid,hashes:{},times:{},deleted:{}};slSyncWriteLocal();}
+      else{try{renderSets();}catch(e){}try{renderSlSets();}catch(e){}}
+    }
     // A different account on this browser: set the old account's sets aside.
-    if(st.owner&&st.owner!==uid){
+    else if(st.owner&&st.owner!==uid){
       try{localStorage.setItem('sl-sets-'+st.owner,JSON.stringify(studySets));localStorage.setItem('sl-srs-'+st.owner,localStorage.getItem('sl-srs')||'{}');}catch(e){}
       const mine=(function(){try{return JSON.parse(localStorage.getItem('sl-sets-'+uid)||'[]')}catch(e){return []}})();
       studySets=Array.isArray(mine)?mine:[];
@@ -5280,7 +5297,7 @@ async function slSyncRun(full){
       st={owner:uid,hashes:{},times:{},deleted:{}};
       slSyncWriteLocal();
     }
-    st.owner=uid;st.hashes=st.hashes||{};st.times=st.times||{};st.deleted=st.deleted||{};
+    st.owner=uid;SL_MEM_OWNER=uid;st.hashes=st.hashes||{};st.times=st.times||{};st.deleted=st.deleted||{};
     let changed=false;
 
     if(full){
