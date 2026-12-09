@@ -1,210 +1,174 @@
+// Leaderboard points and rankings.
+//
+// Every point is worked out and saved here, on the student's account. The
+// browser only reports what happened ("finished a quiz") and shows what comes
+// back, so editing the browser cannot add points.
+//
+// Actions (POST JSON):
+//   { action:'event', type, data, state }  earn points for something
+//   { action:'me', state, local }           my points (and carry over old on-device points once)
+//   { action:'board', period, state }       top 50 for 'week' | 'month' | 'all', plus my rank
+//   { action:'profile', nick?, hidden?, state }
+//
+// Blobs reads here can be a little behind a write that just happened. So each
+// answer includes the student's own record, signed, and the browser sends it
+// back next time; the newer of the two (by `seq`) is used. That way two quick
+// events in a row never lose points. Boards are fixed up the same way: every
+// request puts the student's own row back in.
+
 const crypto = require('crypto');
+const { guard } = require('./lib/guard');
+const { requirePlan } = require('./lib/auth');
+const { blobStore } = require('./lib/blobs');
+const P = require('./lib/points');
 
-const SECRET = process.env.SCORE_SECRET || 'studlit-dev-secret-change-in-prod';
+const SECRET = process.env.SCORE_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || 'studlit-dev-only';
+const TOP = 50;
 
-// XP per correct answer by difficulty
-const DIFF_XP = { Easy: 5, Medium: 12, Hard: 20 };
-
-// Hard per-event XP caps
-const CAPS = { quiz_complete: 100, set_generate: 15, timer_complete: 8, save_set: 5, flashcard_complete: 3, daily_visit: 12, perfect_quiz: 8 };
-
-// In-memory rate bucket (resets on cold start; good enough for abuse deterrence)
-// Key: IP → { xp: number, windowStart: ms }
-const rateBuckets = new Map();
-const RATE_WINDOW_MS = 10 * 60 * 1000; // 10 min
-const RATE_CAP_XP = 150;               // max XP per IP per window
-
-function hmac(payload) {
-  return crypto
-    .createHmac('sha256', SECRET)
-    .update(JSON.stringify(payload))
-    .digest('hex')
-    .slice(0, 20);
+function store() { try { return blobStore('leaderboard'); } catch (e) { return null; } }
+function sign(s) { return crypto.createHmac('sha256', SECRET).update(s).digest('hex').slice(0, 32); }
+function seal(uid, rec) {
+  const body = Buffer.from(JSON.stringify({ uid, rec })).toString('base64');
+  return body + '.' + sign(body);
+}
+function unseal(uid, token) {
+  if (typeof token !== 'string' || token.length > 200000) return null;
+  const i = token.lastIndexOf('.');
+  if (i < 1) return null;
+  const body = token.slice(0, i);
+  const a = Buffer.from(sign(body)), b = Buffer.from(token.slice(i + 1));
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try { const o = JSON.parse(Buffer.from(body, 'base64').toString('utf8')); return o && o.uid === uid ? o.rec : null; }
+  catch (e) { return null; }
 }
 
-function getRateBucket(ip) {
-  const now = Date.now();
-  let b = rateBuckets.get(ip) || { xp: 0, windowStart: now };
-  if (now - b.windowStart > RATE_WINDOW_MS) b = { xp: 0, windowStart: now };
-  return b;
+async function getJSON(st, key) { try { return await st.get(key, { type: 'json' }); } catch (e) { return null; } }
+async function putJSON(st, key, val) { await st.setJSON(key, val); }
+
+async function loadRecord(st, uid, token) {
+  const saved = await getJSON(st, 'p/' + uid);
+  const sent = unseal(uid, token);
+  const pick = (sent && (!saved || (sent.seq || 0) > (saved.seq || 0))) ? sent : saved;
+  return P.roll(pick || P.blankRecord());
+}
+async function saveRecord(st, uid, rec) {
+  rec.seq = (rec.seq || 0) + 1;
+  await putJSON(st, 'p/' + uid, rec);
+  return rec;
 }
 
-function clamp(n, lo, hi) {
-  return Math.min(hi, Math.max(lo, n));
+function boardKeys(rec) { return { week: 'b/w/' + rec.weekKey, month: 'b/m/' + rec.monthKey, all: 'b/all' }; }
+function entryFor(uid, rec, period) {
+  const p = period === 'week' ? rec.week : period === 'month' ? rec.month : rec.total;
+  return { n: rec.nick || P.defaultNick(uid), p, s: rec.streak || 0, st: rec.sets || 0 };
 }
-
-// ----------------------------------------------------------------
-// Scoring functions per event type
-// ----------------------------------------------------------------
-
-function scoreQuiz(data) {
-  const { answers, streakDays = 0, topicSeenToday = 0 } = data;
-  if (!Array.isArray(answers) || answers.length === 0) {
-    return { error: 'answers array required' };
+/** Put this student's own row on each board (or take it off if hidden). */
+async function syncBoards(st, uid, rec, only) {
+  const keys = boardKeys(rec);
+  const periods = only ? [only] : ['week', 'month', 'all'];
+  const out = {};
+  for (const period of periods) {
+    const b = (await getJSON(st, keys[period])) || {};
+    const e = entryFor(uid, rec, period);
+    const cur = b[uid];
+    const want = !rec.hidden && e.p > 0;
+    let changed = false;
+    if (want && (!cur || cur.p !== e.p || cur.n !== e.n || cur.s !== e.s || cur.st !== e.st)) { b[uid] = e; changed = true; }
+    if (!want && cur) { delete b[uid]; changed = true; }
+    if (changed) await putJSON(st, keys[period], b);
+    out[period] = b;
   }
-
-  const flags = [];
-  let totalXP = 0;
-  let suspicious = 0;
-
-  for (const ans of answers) {
-    if (typeof ans.correct !== 'boolean') continue;
-    const diff = ['Easy', 'Medium', 'Hard'].includes(ans.difficulty) ? ans.difficulty : 'Medium';
-    const base = ans.correct ? DIFF_XP[diff] : 0;
-
-    const ms = typeof ans.timeMs === 'number' ? ans.timeMs : 5000;
-    // Flag if answered in under 1.2 seconds — physically impossible to read carefully
-    if (ms < 1200) suspicious++;
-
-    totalXP += base;
-  }
-
-  // Cheater penalty: >30% of answers suspiciously fast → 90% XP cut
-  if (answers.length > 0 && suspicious / answers.length > 0.3) {
-    flags.push('suspicious_speed');
-    totalXP = Math.floor(totalXP * 0.1);
-  }
-
-  // Low-accuracy penalty: <50% correct is guessing
-  const correctCount = answers.filter(a => a.correct).length;
-  if (correctCount / answers.length < 0.5) {
-    totalXP = Math.floor(totalXP * 0.6);
-  }
-
-  // Repetition penalty: same topic studied multiple times today
-  const seen = clamp(parseInt(topicSeenToday) || 0, 0, 10);
-  if (seen === 1) {
-    totalXP = Math.floor(totalXP * 0.5);
-  } else if (seen >= 2) {
-    totalXP = 0;
-    flags.push('repeated_content');
-  }
-
-  // Streak bonus: tiny, only kicks in at day 3+, capped at +10%
-  const streak = clamp(parseInt(streakDays) || 0, 0, 30);
-  if (streak >= 3 && totalXP > 0) {
-    totalXP = Math.floor(totalXP * 1.1);
-  }
-
-  const xp = clamp(totalXP, 0, CAPS.quiz_complete);
-  return { xp, flags, detail: `${correctCount}/${answers.length} correct` };
+  return out;
 }
 
-function scoreSetGenerate(data) {
-  const seen = clamp(parseInt(data.topicSeenToday) || 0, 0, 10);
-  // First time today: 15 XP. Second: 7. After that: 0.
-  const xp = seen === 0 ? 15 : seen === 1 ? 7 : 0;
-  const flags = seen >= 2 ? ['repeated_content'] : [];
-  return { xp, flags };
+function me(uid, rec) {
+  return {
+    total: rec.total, week: rec.week, month: rec.month, sets: rec.sets || 0, streak: rec.streak || 0,
+    nick: rec.nick || '', defaultNick: P.defaultNick(uid), hidden: !!rec.hidden, migrated: !!rec.migrated,
+  };
 }
 
-function scoreTimer(data) {
-  const minutes = clamp(parseInt(data.minutes) || 0, 1, 120);
-  // Only reward meaningful focus sessions (≥10 min)
-  const xp = minutes >= 25 ? 8 : minutes >= 10 ? 4 : 0;
-  return { xp, flags: [] };
+function ranking(board, uid, rec, period) {
+  const rows = Object.keys(board).map(id => Object.assign({ id }, board[id])).filter(r => r.p > 0);
+  rows.sort((a, b) => b.p - a.p || a.n.localeCompare(b.n));
+  const idx = rows.findIndex(r => r.id === uid);
+  const mine = entryFor(uid, rec, period);
+  return {
+    period,
+    players: rows.length,
+    top: rows.slice(0, TOP).map((r, i) => ({ rank: i + 1, name: r.n, points: r.p, streak: r.s, sets: r.st, me: r.id === uid })),
+    me: { rank: idx === -1 ? null : idx + 1, points: mine.p, name: mine.n, hidden: !!rec.hidden },
+  };
 }
-
-function scoreSaveSet(data) {
-  const seen = clamp(parseInt(data.savedToday) || 0, 0, 10);
-  // First save today: 5 pts. Second: 2 pts. After: 0.
-  const xp = seen === 0 ? 5 : seen === 1 ? 2 : 0;
-  return { xp, flags: seen >= 2 ? ['daily_cap'] : [] };
-}
-
-function scoreFlashcardComplete(data) {
-  const seen = clamp(parseInt(data.completedToday) || 0, 0, 10);
-  // Max 2 deck completions per day
-  const xp = seen < 2 ? 3 : 0;
-  return { xp, flags: seen >= 2 ? ['daily_cap'] : [] };
-}
-
-function scoreDailyVisit(data) {
-  const streak = clamp(parseInt(data.streak) || 0, 0, 365);
-  // Streak milestone bonus at day 3, 7, 14, 30 and every 30 after
-  const milestones = new Set([3, 7, 14, 30]);
-  if (milestones.has(streak) || (streak > 30 && streak % 30 === 0)) {
-    return { xp: 10, flags: ['streak_milestone'] };
-  }
-  return { xp: 2, flags: [] };
-}
-
-function scorePerfectQuiz(data) {
-  const q = clamp(parseInt(data.questions) || 0, 0, 100);
-  // Bonus only for real quizzes (3+ questions)
-  const xp = q >= 3 ? 8 : 0;
-  return { xp, flags: [] };
-}
-
-// ----------------------------------------------------------------
-// Handler
-// ----------------------------------------------------------------
 
 const handler = async (event) => {
-  if (event.httpMethod === 'OPTIONS') {
-    return {
-      statusCode: 204,
-      headers: {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type',
-      },
-      body: '',
-    };
+  const g = guard(event, { name: 'score', limit: 240, maxBytes: 300 * 1024 });
+  if (g.response) return g.response;
+  const { headers, body } = g;
+  const json = (status, obj) => ({ statusCode: status, headers, body: JSON.stringify(obj) });
+
+  const gate = await requirePlan(event, headers, { charge: false });
+  if (gate.response) return gate.response;
+  const uid = gate.user && gate.user.id;
+  const action = body.action || (body.type ? 'event' : '');
+
+  // Local development without accounts: score, but nothing to save to.
+  if (!uid) {
+    if (action !== 'event') return json(200, { ok: true, signedOut: true });
+    const r = P.award(P.blankRecord(), body.type, body.data);
+    return json(r.error ? 400 : 200, r.error ? { error: r.error } : { xp: r.xp, flags: r.flags, detail: r.detail || '' });
   }
 
-  if (event.httpMethod !== 'POST') {
-    return { statusCode: 405, body: JSON.stringify({ error: 'Method not allowed' }) };
+  const st = store();
+  if (!st) return json(503, { error: 'Points are not available right now.', code: 'storage' });
+
+  try {
+    if (action === 'event') {
+      let rec = await loadRecord(st, uid, body.state);
+      const r = P.award(rec, body.type, body.data);
+      if (r.error) return json(400, { error: r.error });
+      rec = await saveRecord(st, uid, r.rec);
+      if (r.xp > 0 || body.type === 'set_generate') await syncBoards(st, uid, rec);
+      return json(200, { xp: r.xp, flags: r.flags, detail: r.detail || '', me: me(uid, rec), state: seal(uid, rec) });
+    }
+
+    if (action === 'me') {
+      let rec = await loadRecord(st, uid, body.state);
+      let added = 0;
+      if (!rec.migrated) {
+        const m = P.migrate(rec, body.local);
+        rec = await saveRecord(st, uid, m.rec);
+        added = m.added;
+        await syncBoards(st, uid, rec);
+      }
+      return json(200, { me: me(uid, rec), carried: added, state: seal(uid, rec) });
+    }
+
+    if (action === 'board') {
+      const period = ['week', 'month', 'all'].indexOf(body.period) !== -1 ? body.period : 'week';
+      const rec = await loadRecord(st, uid, body.state);
+      const boards = await syncBoards(st, uid, rec, period);
+      return json(200, Object.assign(ranking(boards[period], uid, rec, period), { me2: me(uid, rec), state: seal(uid, rec) }));
+    }
+
+    if (action === 'profile') {
+      let rec = await loadRecord(st, uid, body.state);
+      if (body.nick !== undefined) {
+        const c = P.cleanNick(body.nick);
+        if (c.error) return json(400, { error: c.error, code: 'bad_nick' });
+        rec.nick = c.nick;
+      }
+      if (body.hidden !== undefined) rec.hidden = !!body.hidden;
+      rec = await saveRecord(st, uid, rec);
+      await syncBoards(st, uid, rec);
+      return json(200, { me: me(uid, rec), state: seal(uid, rec) });
+    }
+
+    return json(400, { error: 'Unknown action' });
+  } catch (e) {
+    console.error(JSON.stringify({ event: 'score_failed', action, error: String(e && e.message).slice(0, 200) }));
+    return json(500, { error: 'Points are not available right now.', code: 'storage' });
   }
-
-  let body;
-  try { body = JSON.parse(event.body || '{}'); }
-  catch (e) { return { statusCode: 400, body: JSON.stringify({ error: 'Invalid JSON' }) }; }
-
-  const { type, data } = body;
-  if (!type || !data || typeof data !== 'object') {
-    return { statusCode: 400, body: JSON.stringify({ error: 'type and data required' }) };
-  }
-
-  let result;
-  if (type === 'quiz_complete') result = scoreQuiz(data);
-  else if (type === 'set_generate') result = scoreSetGenerate(data);
-  else if (type === 'timer_complete') result = scoreTimer(data);
-  else if (type === 'save_set') result = scoreSaveSet(data);
-  else if (type === 'flashcard_complete') result = scoreFlashcardComplete(data);
-  else if (type === 'daily_visit') result = scoreDailyVisit(data);
-  else if (type === 'perfect_quiz') result = scorePerfectQuiz(data);
-  else return { statusCode: 400, body: JSON.stringify({ error: 'Unknown event type' }) };
-
-  if (result.error) {
-    return { statusCode: 400, body: JSON.stringify({ error: result.error }) };
-  }
-
-  // Rate limit by IP
-  const ip = (event.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
-  const bucket = getRateBucket(ip);
-  if (bucket.xp + result.xp > RATE_CAP_XP) {
-    result.xp = Math.max(0, RATE_CAP_XP - bucket.xp);
-    result.flags = [...(result.flags || []), 'rate_limited'];
-  }
-  bucket.xp += result.xp;
-  rateBuckets.set(ip, bucket);
-
-  const ts = Date.now();
-  const grant = { xp: result.xp, type, ts };
-  const sig = hmac(grant);
-
-  return {
-    statusCode: 200,
-    headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
-    body: JSON.stringify({
-      xp: result.xp,
-      sig,
-      ts,
-      flags: result.flags || [],
-      detail: result.detail || '',
-    }),
-  };
 };
 
-module.exports = { handler };
+module.exports = { handler, seal, unseal, ranking, entryFor };

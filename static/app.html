@@ -1954,6 +1954,25 @@ LEADERBOARD PAGE
 .lb-history-date{font-size:11px;color:var(--text-3)}
 .lb-history-xp{font-family:'Poppins',sans-serif;font-weight:700;color:#7c5cfc}
 .lb-empty{text-align:center;padding:40px 20px;color:var(--text-3)}
+.lb-periods{display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap}
+.lb-period{font-family:'Poppins',sans-serif;font-size:12.5px;font-weight:700;padding:7px 14px;border-radius:999px;border:1.5px solid var(--border);background:transparent;color:var(--text-3);cursor:pointer;transition:all .15s}
+.lb-period.active{border-color:#7c5cfc;background:rgba(124,92,252,0.14);color:#7c5cfc}
+.lb-period-note{font-size:12px;color:var(--text-3);margin:0 2px 12px}
+.lb-nick{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;margin-bottom:14px;padding:12px 14px;border:1px solid var(--border);border-radius:14px;font-size:13px;color:var(--text-2)}
+.lb-nick.ask{border-color:rgba(124,92,252,0.35);background:rgba(124,92,252,0.07)}
+.lb-nick-form{display:flex;gap:8px;flex:1 1 260px}
+.lb-nick-form input{flex:1;min-width:0;font-family:'Poppins',sans-serif;font-size:13px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--border);background:transparent;color:inherit;outline:none}
+.lb-nick-form input:focus{border-color:#7c5cfc}
+.lb-nick-btn{font-family:'Poppins',sans-serif;font-size:12.5px;font-weight:700;padding:8px 14px;border-radius:10px;border:none;background:linear-gradient(135deg,#7c5cfc,#b06ef3);color:#fff;cursor:pointer}
+.lb-nick-link{font:inherit;font-weight:700;color:#7c5cfc;background:none;border:none;cursor:pointer;padding:0}
+.lb-nick-sub{flex-basis:100%;font-size:12px;color:var(--text-3)}
+.lb-nick-err{flex-basis:100%;font-size:12px;color:#f87171;font-weight:600}
+.lb-nick-err:empty{display:none}
+.lb-hide{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-3);cursor:pointer}
+.lb-gap{text-align:center;color:var(--text-3);font-size:12px;padding:6px 0;border-bottom:1px solid var(--border)}
+.lb-earn-foot{font-size:11.5px;color:var(--text-3);margin-top:4px;line-height:1.5}
+[data-theme="light"] .lb-period.active{color:#6d3fc9!important;border-color:#7c5cfc!important}
+
 
 .theme-label{font-size:12px;font-weight:700;color:rgba(240,239,255,0.6);letter-spacing:.2px;user-select:none;white-space:nowrap}
 body.light-mode #themeLabel,[data-theme="light"] #themeLabel{color:rgba(15,14,26,0.5) !important}
@@ -3896,13 +3915,13 @@ async function slAuthInit() {
   slAuth.client.auth.onAuthStateChange(function (evt, session) {
     const _wasUid = slSyncUid();
     slAuth.session = session;
-    if (session && session.user && session.user.id !== _wasUid) setTimeout(function () { slSyncRun(true); }, 300);
+    if (session && session.user && session.user.id !== _wasUid) setTimeout(function () { slSyncRun(true); window._lbMe=null; lbSyncMe(); }, 300);
     if (evt === 'PASSWORD_RECOVERY') slBeginRecovery();
     slRefreshMe();
   });
 
   await slRefreshMe();
-  if (slSyncUid()) slSyncRun(true);
+  if (slSyncUid()) { slSyncRun(true); lbSyncMe(); }
   if (fromLink) {
     slBeginRecovery();
   } else if (linkErr) {
@@ -5807,7 +5826,7 @@ async function generate() {
     try{
       var _s=lbLoadStats(),_today=new Date().toDateString(),_tk=(topic||'').toLowerCase().slice(0,60);
       var _seen=((_s.topicHistory||{})[_tk]||[]).filter(function(d){return d===_today;}).length;
-      scoreEventServer('set_generate',{topicSeenToday:_seen}).then(function(g){if(g.xp>0)addXP(g.xp,'set',{topic:_tk});});
+      scoreEventServer('set_generate',{topicSeenToday:_seen,topic:_tk}).then(function(g){if(g.xp>0)addXP(g.xp,'set',{topic:_tk});});
     }catch(e){}
   } catch(err){showResult(slErrorHTML(err,{where:'generate',action:'generate()'}));}
   finally{if(btn){btn.disabled=false;btn.textContent='Generate Study Set';}}
@@ -8519,18 +8538,6 @@ var LB_BADGES = [
   {id:'timer1',  icon:'⏱', name:'Time Keeper',  req:1,    type:'timer',  desc:'Complete a focus timer session'},
   {id:'legend',  icon:'🏆', name:'Legend',       req:2200, type:'xp',     desc:'Reach 2,200 points — the top rank'}
 ];
-// Pace-setting targets, not real users — the rankings panel says so plainly.
-// Named for the tier they represent so nothing here reads as a real classmate.
-var LB_MOCK = [
-  {name:'Scholar tier',xp:1840,sets:72,streak:21,color:'#7c5cfc'},
-  {name:'Honours tier',xp:1420,sets:58,streak:14,color:'#ec4899'},
-  {name:'Dedicated tier',xp:1180,sets:45,streak:9,color:'#3b82f6'},
-  {name:'Consistent tier',xp:940,sets:38,streak:12,color:'#10b981'},
-  {name:'Steady tier',xp:780,sets:31,streak:6,color:'#f59e0b'},
-  {name:'Rising tier',xp:620,sets:24,streak:4,color:'#ef4444'},
-  {name:'Building tier',xp:440,sets:18,streak:8,color:'#06b6d4'},
-  {name:'Starter tier',xp:290,sets:12,streak:3,color:'#8b5cf6'}
-];
 
 function lbLoadStats() {
   try {
@@ -8544,18 +8551,44 @@ function lbSaveStats(s) { try { localStorage.setItem('sl-stats', JSON.stringify(
 // Badges worth notifying — only meaningful milestones
 var LB_NOTABLE_BADGES = new Set(['streak7','xp500','legend']);
 
-async function scoreEventServer(type, data) {
-  try {
-    const res = await fetch('/.netlify/functions/score', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type, data })
-    });
-    if (!res.ok) return { xp: 0, flags: [] };
-    return await res.json();
-  } catch(e) {
-    return { xp: 0, flags: [] };
+/* Points live on the student's account (score function). The browser keeps
+   the last signed record the server sent and hands it back with each call, so
+   two quick events never lose points while storage catches up. */
+function lbStateKey(){var u=slSyncUid();return u?'sl-lb-state-'+u:null;}
+function lbState(){var k=lbStateKey();try{return k?localStorage.getItem(k):null;}catch(e){return null;}}
+function lbKeep(j){
+  if(!j)return;
+  var k=lbStateKey();
+  if(j.state&&k){try{localStorage.setItem(k,j.state);}catch(e){}}
+  var m=j.me2||j.me;
+  if(m&&typeof m.total==='number'){
+    window._lbMe=m;
+    var s=lbLoadStats();s.xp=m.total;s.sets=m.sets;s.streak=m.streak;
+    lbCheckBadges(s);lbSaveStats(s);
   }
+}
+async function lbCall(payload){
+  var st=lbState();if(st)payload.state=st;
+  var res=await fetch('/.netlify/functions/score',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  var j=await res.json().catch(function(){return{};});
+  if(!res.ok){var e=new Error(j.error||'Points unavailable');e.status=res.status;e.data=j;throw e;}
+  lbKeep(j);return j;
+}
+var _lbQueue=Promise.resolve();
+function scoreEventServer(type, data) {
+  if(!slSyncUid())return Promise.resolve({xp:0,flags:[]});
+  // One at a time, so each call carries the record the last one returned.
+  var p=_lbQueue.then(function(){return lbCall({action:'event',type:type,data:data});}).catch(function(){return{xp:0,flags:[]};});
+  _lbQueue=p.then(function(){},function(){});
+  return p;
+}
+/* Once per sign-in: fetch my points, and carry over points earned on this
+   device before points were saved to accounts (once per device, capped by the server). */
+async function lbSyncMe(){
+  var uid=slSyncUid();if(!uid)return null;
+  var local={};
+  try{if(!localStorage.getItem('sl-lb-carried')){var s=lbLoadStats();local={xp:s.xp||0,sets:s.sets||0};}}catch(e){}
+  try{var j=await lbCall({action:'me',local:local});try{localStorage.setItem('sl-lb-carried',uid);}catch(e){}return j.me;}catch(e){return null;}
 }
 
 // Client-side daily event counter — extra anti-cheat layer on top of server rate limits
@@ -8575,7 +8608,8 @@ function addXP(amount, reason, meta) {
   if (!amount || amount <= 0) return;
   var s = lbLoadStats();
   var today = new Date().toDateString();
-  s.xp = (s.xp||0) + amount;
+  var srv = window._lbMe;
+  s.xp = srv ? srv.total : (s.xp||0) + amount;
 
   // Topic history tracking for repetition penalty
   if (meta && meta.topic) {
@@ -8589,8 +8623,9 @@ function addXP(amount, reason, meta) {
   var histLabels = {set:'Study Set', quiz:'Quiz', save:'Saved Set', flashcards:'Flashcards', perfect:'Perfect Score', visit:'Daily Visit', timer:'Focus Timer'};
   var studyReasons = new Set(['set','quiz','flashcards','save']);
 
-  if (reason === 'set') s.sets = (s.sets||0) + 1;
-  if (studyReasons.has(reason) && s.lastStudy !== today) {
+  if (reason === 'set' && !srv) s.sets = (s.sets||0) + 1;
+  if (srv) { s.sets = srv.sets; s.streak = srv.streak; s.lastStudy = today; }
+  else if (studyReasons.has(reason) && s.lastStudy !== today) {
     var yesterday = new Date(Date.now()-86400000).toDateString();
     s.streak = (s.lastStudy === yesterday) ? (s.streak||0)+1 : 1;
     s.lastStudy = today;
@@ -8631,44 +8666,95 @@ function switchLbTab(tab, btn) {
   if (el) el.classList.add('active');
 }
 
-function renderLb() {
-  var s = lbLoadStats();
-  var prefs = (function(){try{return JSON.parse(localStorage.getItem('sl-prefs')||'{}');}catch(e){return {};}}());
-  var meName = prefs.name || 'You';
-  var meInitial = (prefs.displayName || meName).charAt(0).toUpperCase();
-  var me = {name:meName,xp:s.xp||0,sets:s.sets||0,streak:s.streak||0,color:'#7c5cfc',isMe:true};
-  var board = LB_MOCK.concat([me]).sort(function(a,b){return b.xp-a.xp;});
-  var myRank = board.findIndex(function(u){return u.isMe;}) + 1;
-  var medals = ['🥇','🥈','🥉'];
-  var posClass = ['top1','top2','top3'];
-  var posLblClass = ['gold','silver','bronze'];
-
-  // Rankings
-  var rl = document.getElementById('lbRankList');
-  if (rl) {
-    rl.innerHTML = board.map(function(u,i) {
-      var pc = (i<3?posClass[i]:'') + (u.isMe?' is-me':'');
-      var pl = i<3 ? medals[i] : (i+1);
-      var plc = i<3 ? posLblClass[i] : 'other';
-      var lvl = lbGetLevel(u.xp);
-      return '<div class="lb-row '+pc+'">' +
-        '<div class="lb-pos '+plc+'">'+pl+'</div>' +
-        '<div class="lb-user"><div class="lb-av" style="background:'+u.color+'">'+u.name.charAt(0)+'</div>' +
-        '<div><div class="lb-uname">'+escHtml(u.name)+(u.isMe?'<span class="lb-you">You</span>':'')+'</div>' +
-        '<div class="lb-ulevel">'+slIco(lvl.icon)+' '+lvl.name+'</div></div></div>' +
-        '<div class="lb-xp-val">'+u.xp.toLocaleString()+' <span style="font-size:10px;font-weight:600;opacity:.55">pts</span></div>' +
-        '<div class="lb-sets-val">'+u.sets+'</div></div>';
-    }).join('');
+var LB_PERIOD='week';
+var LB_COLORS=['#7c5cfc','#ec4899','#3b82f6','#10b981','#f59e0b','#ef4444','#06b6d4','#8b5cf6'];
+function lbColor(name){var h=0;for(var i=0;i<name.length;i++)h=(h*31+name.charCodeAt(i))>>>0;return LB_COLORS[h%LB_COLORS.length];}
+function lbSetPeriod(p){
+  LB_PERIOD=p;
+  document.querySelectorAll('.lb-period').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-period')===p);});
+  var n=document.getElementById('lbPeriodNote');
+  if(n)n.textContent=p==='week'?'Starts over every Monday.':p==='month'?'Starts over on the 1st of every month.':'Every point since you joined.';
+  lbLoadBoard();
+}
+function lbRowHTML(u){
+  var i=u.rank-1,medals=['🥇','🥈','🥉'];
+  var pc=(i<3?['top1','top2','top3'][i]:'')+(u.me?' is-me':'');
+  var pl=i<3?medals[i]:u.rank, plc=i<3?['gold','silver','bronze'][i]:'other';
+  return '<div class="lb-row '+pc+'"><div class="lb-pos '+plc+'">'+pl+'</div>'+
+    '<div class="lb-user"><div class="lb-av" style="background:'+lbColor(u.name)+'">'+escHtml(u.name.charAt(0).toUpperCase())+'</div>'+
+    '<div><div class="lb-uname">'+escHtml(u.name)+(u.me?'<span class="lb-you">You</span>':'')+'</div></div></div>'+
+    '<div class="lb-xp-val">'+u.points.toLocaleString()+' <span style="font-size:10px;font-weight:600;opacity:.55">pts</span></div>'+
+    '<div class="lb-sets-val">'+(u.streak?u.streak+' 🔥':'–')+'</div></div>';
+}
+function lbNickCard(m){
+  var el=document.getElementById('lbNickCard');if(!el)return;
+  if(!m){el.innerHTML='';return;}
+  if(window._lbEditNick||!m.nick){
+    var asking=!m.nick&&!window._lbEditNick;
+    el.innerHTML='<div class="lb-nick'+(asking?' ask':'')+'">'+(asking?'<div><b>Pick a nickname</b> for the leaderboard</div>':'')+
+      '<form class="lb-nick-form" onsubmit="lbSaveNick(event)"><input id="lbNickInput" maxlength="20" value="'+escHtml(m.nick||'')+'" placeholder="Your nickname" autocomplete="off"><button class="lb-nick-btn">Save</button></form>'+
+      (asking?'':'<button class="lb-nick-link" onclick="window._lbEditNick=false;lbNickCard(window._lbMe)">Cancel</button>')+
+      (asking?'<div class="lb-nick-sub">Only your nickname is shown, never your real name or email. Until you pick one, you show as '+escHtml(m.defaultNick)+'.</div>':'')+
+      '<div class="lb-nick-err" id="lbNickErr"></div></div>';
+    return;
   }
-
+  el.innerHTML='<div class="lb-nick"><div>'+(m.hidden?'You\'re hidden from the leaderboard.':'You show as <b>'+escHtml(m.nick)+'</b>')+' &nbsp;<button class="lb-nick-link" onclick="window._lbEditNick=true;lbNickCard(window._lbMe)">Change</button></div>'+
+    '<label class="lb-hide"><input type="checkbox" '+(m.hidden?'checked':'')+' onchange="lbSetHidden(this.checked)"> Hide me</label></div>';
+}
+async function lbSaveNick(ev){
+  if(ev)ev.preventDefault();
+  var inp=document.getElementById('lbNickInput'),err=document.getElementById('lbNickErr');
+  try{await lbCall({action:'profile',nick:inp?inp.value:''});window._lbEditNick=false;lbNickCard(window._lbMe);lbLoadBoard();}
+  catch(e){if(err)err.textContent=(e.data&&e.data.error)||'Couldn\'t save that. Try again.';}
+}
+async function lbSetHidden(h){
+  try{await lbCall({action:'profile',hidden:!!h});}catch(e){try{showInfoToast('Couldn\'t change that. Try again.');}catch(_){}}
+  lbNickCard(window._lbMe);lbLoadBoard();
+}
+var _lbLoadSeq=0;
+async function lbLoadBoard(){
+  var rl=document.getElementById('lbRankList');if(!rl)return;
+  if(!slSyncUid()){
+    rl.innerHTML='<div class="lb-empty">Sign in to join the leaderboard and see how you rank.<br><br><button class="lb-nick-btn" onclick="slOpenAuth(\'signin\')">Sign in</button></div>';
+    lbNickCard(null);return;
+  }
+  var seq=++_lbLoadSeq;
+  rl.innerHTML='<div class="lb-empty">Loading rankings…</div>';
+  try{
+    if(!window._lbMe)await lbSyncMe();
+    var j=await lbCall({action:'board',period:LB_PERIOD});
+    if(seq!==_lbLoadSeq)return;
+    lbNickCard(window._lbMe);
+    lbRenderLocal();
+    var rk=document.getElementById('lbMyRank');if(rk)rk.textContent=j.me.rank?'#'+j.me.rank:'#—';
+    if(!j.top.length){rl.innerHTML='<div class="lb-empty">No points yet '+(LB_PERIOD==='week'?'this week':LB_PERIOD==='month'?'this month':'')+'. Finish a quiz to take first place!</div>';return;}
+    var html=j.top.map(lbRowHTML).join('');
+    if(j.me.rank&&j.me.rank>j.top.length)html+='<div class="lb-gap">⋯</div>'+lbRowHTML({rank:j.me.rank,name:j.me.name,points:j.me.points,streak:(window._lbMe||{}).streak||0,me:true});
+    else if(!j.me.rank&&!j.me.hidden)html+='<div class="lb-gap">You\'re not on this board yet. Earn a point to join.</div>';
+    rl.innerHTML=html;
+  }catch(e){
+    if(seq!==_lbLoadSeq)return;
+    rl.innerHTML='<div class="lb-empty">Couldn\'t load the leaderboard.<br><br><button class="lb-nick-btn" onclick="lbLoadBoard()">Try again</button></div>';
+  }
+}
+function lbUpdateHeader(s){
+  var prefs=(function(){try{return JSON.parse(localStorage.getItem('sl-prefs')||'{}');}catch(e){return {};}}());
+  var m=window._lbMe;
+  var meName=(m&&!m.hidden&&(m.nick||m.defaultNick))||prefs.name||'You';
+  var meInitial=meName.charAt(0).toUpperCase();
   // Header stats
   var av = document.getElementById('lbHeaderAvatar'); if(av){av.textContent=meInitial;}
   var nm = document.getElementById('lbHeaderName'); if(nm) nm.textContent=meName;
   var lvCur = lbGetLevel(s.xp||0);
   var hlv = document.getElementById('lbHeaderLevel'); if(hlv) hlv.innerHTML=slIco(lvCur.icon)+' '+escHtml(lvCur.name);
-  var upd = {lbMyXP:(s.xp||0).toLocaleString(), lbMyRank:'#'+myRank, lbMyStreak:(s.streak||0)+(s.streak>0?' days':''), lbMySets:s.sets||0};
+  var upd = {lbMyXP:(s.xp||0).toLocaleString(), lbMyStreak:(s.streak||0)+(s.streak===1?' day':s.streak>1?' days':''), lbMySets:s.sets||0};
   Object.keys(upd).forEach(function(id){ var el=document.getElementById(id); if(el) el.textContent=upd[id]; });
 
+}
+function renderLb() { lbRenderLocal(); lbLoadBoard(); }
+function lbRenderLocal() {
+  var s = lbLoadStats();
+  lbUpdateHeader(s);
   // Level progress
   var level = lbGetLevel(s.xp||0);
   var nextLevel = LB_LEVELS[LB_LEVELS.indexOf(level)+1];
@@ -9093,7 +9179,7 @@ async function wzGenerate() {
     try{
       var _s=lbLoadStats(),_today=new Date().toDateString(),_tk=(resolvedTopic||'').toLowerCase().slice(0,60);
       var _seen=((_s.topicHistory||{})[_tk]||[]).filter(function(d){return d===_today;}).length;
-      scoreEventServer('set_generate',{topicSeenToday:_seen}).then(function(g){if(g.xp>0)addXP(g.xp,'set',{topic:_tk});});
+      scoreEventServer('set_generate',{topicSeenToday:_seen,topic:_tk}).then(function(g){if(g.xp>0)addXP(g.xp,'set',{topic:_tk});});
     }catch(e){}
   } catch(err) {
     document.getElementById('wzResultMain').innerHTML = slErrorHTML(err, {where:'wzGenerate', action:'slRetryAll()'});
@@ -10984,12 +11070,15 @@ document.addEventListener('fullscreenchange', function() {
           <button class="lb-tab" onclick="switchLbTab('history',this)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/></svg> History</button>
         </div>
         <div class="lb-panel active" id="lbp-rankings">
-          <div class="lb-practice-note">
-            <span class="lb-practice-icon" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></span>
-            <span><strong>Practice board.</strong> These are pace-setting targets to beat, not other users. Live rankings against real students arrive with accounts.</span>
+          <div id="lbNickCard"></div>
+          <div class="lb-periods" role="tablist" aria-label="Leaderboard period">
+            <button class="lb-period active" data-period="week" onclick="lbSetPeriod('week')">This week</button>
+            <button class="lb-period" data-period="month" onclick="lbSetPeriod('month')">This month</button>
+            <button class="lb-period" data-period="all" onclick="lbSetPeriod('all')">All time</button>
           </div>
+          <div class="lb-period-note" id="lbPeriodNote">Starts over every Monday.</div>
           <div class="lb-table">
-            <div class="lb-thead"><div style="text-align:center">#</div><div>Target</div><div style="text-align:right">Points</div><div style="text-align:right">Sets</div></div>
+            <div class="lb-thead"><div style="text-align:center">#</div><div>Student</div><div style="text-align:right">Points</div><div style="text-align:right">Streak</div></div>
             <div id="lbRankList"></div>
           </div>
         </div>
@@ -11012,14 +11101,15 @@ document.addEventListener('fullscreenchange', function() {
         <div class="lb-earn-card">
           <div class="lb-earn-title"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg> Earn Points</div>
           <div class="lb-earn-list">
-            <div class="lb-earn-row"><span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg> Generate study set</span><span class="lb-earn-pts">+15 pts</span></div>
-            <div class="lb-earn-row"><span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg> Save to study set</span><span class="lb-earn-pts">+5 pts</span></div>
-            <div class="lb-earn-row"><span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></svg> Complete a quiz</span><span class="lb-earn-pts">+5–60 pts</span></div>
+            <div class="lb-earn-row"><span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg> Make a study set</span><span class="lb-earn-pts">+15 pts</span></div>
+            <div class="lb-earn-row"><span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg> Save a study set</span><span class="lb-earn-pts">+5 pts</span></div>
+            <div class="lb-earn-row"><span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></svg> Quiz: each right answer</span><span class="lb-earn-pts">+5–20 pts</span></div>
             <div class="lb-earn-row"><span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M6 4h12v5a6 6 0 0 1-12 0z"/><path d="M12 15v4M8 21h8"/></svg> Perfect quiz score</span><span class="lb-earn-pts">+8 bonus</span></div>
             <div class="lb-earn-row"><span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="14" height="15" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v13"/></svg> Finish flashcard deck</span><span class="lb-earn-pts">+3 pts</span></div>
             <div class="lb-earn-row"><span>⏱ Focus timer session</span><span class="lb-earn-pts">+4–8 pts</span></div>
             <div class="lb-earn-row"><span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Daily visit</span><span class="lb-earn-pts">+2 pts</span></div>
             <div class="lb-earn-row"><span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3.3.3 1.6 1.3 2.8 2.5 2.8z"/></svg> Streak milestone</span><span class="lb-earn-pts">+10 bonus</span></div>
+            <div class="lb-earn-foot">Repeating the same topic on the same day earns less.</div>
           </div>
         </div>
         <div class="lb-badges-card">
