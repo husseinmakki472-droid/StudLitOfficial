@@ -2364,6 +2364,14 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 .grader-textarea{width:100%;background:rgba(255,255,255,0.03);border:1.5px solid rgba(255,255,255,0.07);border-radius:20px;padding:16px 18px;font-family:'Poppins',sans-serif;font-size:14px;color:#f0efff;line-height:1.8;outline:none;resize:vertical;min-height:280px;transition:border-color .2s;box-sizing:border-box;margin-bottom:0}
 .grader-textarea:focus{border-color:rgba(124,92,252,0.45)}
 .grader-textarea::placeholder{color:rgba(240,239,255,0.18)}
+.grader-field-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;display:block}
+.grader-file-note{font-size:12px;font-weight:600;color:rgba(240,239,255,0.45);margin-top:6px;min-height:0}
+.grader-file-note:empty{display:none}
+.grader-file-note.err{color:#f87171}
+.grader-drop.dragover{border-color:rgba(124,92,252,0.7)!important;background:rgba(124,92,252,0.08)!important}
+[data-theme="light"] .grader-file-note{color:rgba(15,14,26,0.5)!important}
+[data-theme="light"] .grader-file-note.err{color:#dc2626!important}
 .grader-actions{display:flex;align-items:center;gap:14px;margin-top:14px}
 .btn-grade{background:linear-gradient(135deg,#7c5cfc,#b06ef3);color:#fff;border:none;border-radius:14px;padding:11px 30px;font-family:'Poppins',sans-serif;font-size:14px;font-weight:700;cursor:pointer;transition:all .2s;box-shadow:0 4px 16px rgba(124,92,252,0.25)}
 .btn-grade:hover{opacity:.88;transform:translateY(-1px)}
@@ -3662,16 +3670,18 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 <div class="grader-workspace">
   <div style="margin-bottom:24px">
     <div class="writing-heading"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/></svg> Paper Grader</div>
-    <div class="writing-sub">Paste your essay or paper and get an instant grade across 5 academic criteria — with detailed feedback and actionable improvements.</div>
+    <div class="writing-sub">Paste or upload your paper, add the rubric if you have one, and get a grade across 5 academic criteria with specific feedback on what to fix.</div>
   </div>
 
   <div class="grader-input-card">
-    <button class="grader-prompt-toggle" id="graderPromptToggle" onclick="togglePromptArea()">▼ Add assignment prompt / rubric (optional)</button>
+    <button class="grader-prompt-toggle" id="graderPromptToggle" onclick="togglePromptArea()">▼ Add assignment instructions or rubric (optional)</button>
     <div class="grader-prompt-area" id="graderPromptArea">
-      <div class="grader-label" style="margin-top:16px">Assignment Prompt or Instructions</div>
-      <input class="grader-prompt-input" id="graderPrompt" placeholder="e.g. Analyze the causes of World War I in 800 words, focusing on nationalism and militarism.">
-      <div class="grader-label" style="margin-top:12px">Grading Rubric (optional)</div>
-      <input class="grader-prompt-input" id="graderRubric" placeholder="e.g. 40% argument strength, 30% evidence quality, 20% structure, 10% grammar">
+<div class="grader-field-head" style="margin-top:16px"><div class="grader-label" style="margin-bottom:0">Assignment instructions</div><button type="button" class="grader-tool-btn" onclick="slGraderPick('graderPrompt')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></svg> Upload</button></div>
+      <textarea class="grader-prompt-input grader-drop" id="graderPrompt" rows="3" data-drop="graderPrompt" placeholder="Paste the assignment instructions, or upload the file. e.g. Analyze the causes of World War I in 800 words, focusing on nationalism and militarism."></textarea>
+      <div class="grader-file-note" id="graderPromptNote"></div>
+      <div class="grader-field-head" style="margin-top:14px"><div class="grader-label" style="margin-bottom:0">Grading rubric</div><button type="button" class="grader-tool-btn" onclick="slGraderPick('graderRubric')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></svg> Upload</button></div>
+      <textarea class="grader-prompt-input grader-drop" id="graderRubric" rows="3" data-drop="graderRubric" placeholder="Paste the rubric, or upload it as a PDF, Word file or photo."></textarea>
+      <div class="grader-file-note" id="graderRubricNote"></div>
     </div>
   </div>
 
@@ -3679,12 +3689,15 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px">
       <div class="grader-label" style="margin-bottom:0">Your Paper or Essay</div>
       <div style="display:flex;gap:6px">
-        <button class="grader-tool-btn danger" onclick="document.getElementById('graderInput').value='';updateGraderWordCount()" title="Clear">✕ Clear</button>
+        <button type="button" class="grader-tool-btn" onclick="slGraderPick('graderInput')" title="Upload a PDF, Word file or photo"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></svg> Upload</button>
+        <button class="grader-tool-btn danger" onclick="document.getElementById('graderInput').value='';document.getElementById('graderInputNote').textContent='';updateGraderWordCount()" title="Clear">✕ Clear</button>
         <button class="grader-tool-btn" onclick="navigator.clipboard.readText().then(t=>{document.getElementById('graderInput').value=t;updateGraderWordCount()})" title="Paste"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/></svg> Paste</button>
         <button class="grader-tool-btn" onclick="navigator.clipboard.writeText(document.getElementById('graderInput').value)" title="Copy">⎘ Copy</button>
       </div>
     </div>
-    <textarea class="grader-textarea" id="graderInput" placeholder="Paste your paper, essay, report, or any written assignment here…" oninput="updateGraderWordCount()"></textarea>
+    <textarea class="grader-textarea grader-drop" id="graderInput" data-drop="graderInput" placeholder="Paste your paper here, or upload it (PDF, Word, text file or photo). You can also drop a file here." oninput="updateGraderWordCount()"></textarea>
+    <div class="grader-file-note" id="graderInputNote"></div>
+    <input type="file" id="graderFile" hidden accept=".pdf,.docx,.txt,.md,.rtf,image/*" onchange="slGraderFile(this)">
     <div class="grader-actions">
       <button class="btn-grade" id="gradeBtn" onclick="runGrader()"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/></svg> Grade My Paper</button>
       <span class="grader-wc" id="graderWC">0 words</span>
@@ -7273,6 +7286,99 @@ function podFastForward(){podToggle();podToggle()}
 function podCycleSpeed(){const speeds=[0.75,1,1.25,1.5,2];const idx=speeds.indexOf(podcastSpeed);podcastSpeed=speeds[(idx+1)%speeds.length];const b=document.getElementById('podSpeedBtn');if(b)b.textContent=podcastSpeed+'x';if(podcastPlaying){speechSynthesis.cancel();podcastPlaying=false;podToggle()}}
 function podSeek(e){const pct=e.offsetX/e.currentTarget.offsetWidth;const remaining=podcastScript.slice(Math.floor(pct*podcastScript.length));speechSynthesis.cancel();podcastUtterance=new SpeechSynthesisUtterance(remaining);podcastUtterance.rate=podcastSpeed;const voices=speechSynthesis.getVoices();const pref=voices.find(v=>v.name.includes('Google')&&v.lang==='en-US')||voices.find(v=>v.lang==='en-US');if(pref)podcastUtterance.voice=pref;speechSynthesis.speak(podcastUtterance);podcastPlaying=true;const b=document.getElementById('podPlayBtn');if(b)b.textContent='⏸';const p=document.getElementById('podProgress');if(p)p.style.width=(pct*100)+'%'}
 
+
+/* ── Paper Grader uploads ──
+   The paper, the instructions and the rubric can each come from a file. Text
+   is read in the browser (PDF, Word, text); photos and scanned PDFs go to the
+   page reader, which reads them as images. The text lands in the box so the
+   student can see and fix it before grading. */
+var SL_GRADER_TARGET='graderInput';
+var SL_GRADER_SCAN_MAX=20; // pages read from images per file
+function slGraderPick(target){SL_GRADER_TARGET=target;var f=document.getElementById('graderFile');if(f){f.value='';f.click();}}
+function slGraderNote(target,text,err){var n=document.getElementById(target+'Note');if(!n)return;n.textContent=text||'';n.classList.toggle('err',!!err);}
+function slGraderFile(input){var f=input.files&&input.files[0];if(f)slGraderLoad(f,SL_GRADER_TARGET);}
+async function slGraderImageB64(src,w,h){
+  var scale=Math.min(1,1600/Math.max(w,1));var c=document.createElement('canvas');c.width=Math.round(w*scale);c.height=Math.round(h*scale);
+  var ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(src,0,0,c.width,c.height);
+  return c.toDataURL('image/jpeg',0.8).split(',')[1];
+}
+async function slGraderReadImages(pages,onStep){
+  var out=[];
+  for(var i=0;i<pages.length;i+=3){
+    var batch=pages.slice(i,i+3);
+    var res=await fetch('/.netlify/functions/read-pages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'grader',pages:batch})});
+    var j=await res.json().catch(function(){return{};});
+    if(!res.ok){var e=new Error(j.error||'read failed');e.status=res.status;e.data=j;throw e;}
+    (j.pages||[]).sort(function(a,b){return a.n-b.n;}).forEach(function(p){if(p&&p.text&&p.text.trim())out.push(p.text.trim());});
+    if(onStep)onStep(Math.min(i+3,pages.length),pages.length);
+  }
+  return out.join('\n\n');
+}
+async function slGraderExtract(file,onStep){
+  var name=(file.name||'').toLowerCase();var type=file.type||'';
+  if(type.indexOf('image/')===0||/\.(png|jpe?g|webp|gif|heic|heif)$/.test(name)){
+    var url=URL.createObjectURL(file);
+    try{
+      var img=await new Promise(function(res,rej){var im=new Image();im.onload=function(){res(im);};im.onerror=function(){rej(new Error('image'));};im.src=url;});
+      var data=await slGraderImageB64(img,img.naturalWidth,img.naturalHeight);
+      return await slGraderReadImages([{n:1,data:data,known:''}],onStep);
+    }finally{URL.revokeObjectURL(url);}
+  }
+  if(type==='application/pdf'||/\.pdf$/.test(name)){
+    var text=(await extractPdfClientSide(file)||'').replace(/^\[Page \d+\]\n?/gm,'').replace(/\n{3,}/g,'\n\n').trim();
+    var lib=await loadPdfJs();var pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+    if(text.replace(/\s+/g,'').length>=pdf.numPages*80)return text;
+    // Scanned or photographed pages: read them as images.
+    var pages=[];var count=Math.min(pdf.numPages,SL_GRADER_SCAN_MAX);
+    for(var n=1;n<=count;n++){
+      var page=await pdf.getPage(n);var base=page.getViewport({scale:1});var vp=page.getViewport({scale:Math.min(2,1400/base.width)});
+      var c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+      var ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
+      await page.render({canvasContext:ctx,viewport:vp}).promise;
+      pages.push({n:n,data:c.toDataURL('image/jpeg',0.75).split(',')[1],known:''});
+    }
+    var read=await slGraderReadImages(pages,onStep);
+    return read.length>text.length?read:text;
+  }
+  if(/\.docx$/.test(name)||type.indexOf('wordprocessingml')!==-1)return await extractDocxClientSide(file);
+  if(/\.rtf$/.test(name))return _stripRtf(await file.text());
+  if(/\.(txt|md|markdown|text)$/.test(name)||type.indexOf('text/')===0)return(await file.text()).trim();
+  var e=new Error('unsupported');e.unsupported=true;throw e;
+}
+async function slGraderLoad(file,target){
+  var box=document.getElementById(target);if(!box)return;
+  if(target!=='graderInput'){var area=document.getElementById('graderPromptArea');if(area&&!area.classList.contains('open'))togglePromptArea();}
+  if(file.size>25*1024*1024){slGraderNote(target,'That file is over 25 MB. Try a smaller file or paste the text.',true);return;}
+  var gradeBtn=document.getElementById('gradeBtn');if(gradeBtn)gradeBtn.disabled=true;
+  slGraderNote(target,'Reading '+file.name+'…');
+  try{
+    var text=await slGraderExtract(file,function(d,t){if(t>1)slGraderNote(target,'Reading '+file.name+' ('+d+' of '+t+' pages)…');});
+    text=(text||'').trim();
+    if(!text){slGraderNote(target,'No text found in '+file.name+'. Try another file or paste the text.',true);return;}
+    box.value=text;
+    if(target==='graderInput')updateGraderWordCount();
+    var words=text.split(/\s+/).length;
+    slGraderNote(target,'Loaded from '+file.name+' ('+words.toLocaleString()+' words). Check it over, then grade.');
+  }catch(e){
+    console.error('[StudLit] grader upload',e);
+    if(e&&e.data&&e.status&&slHandleGateError(e.data,e.status)){slGraderNote(target,'');return;}
+    if(e&&e.unsupported)slGraderNote(target,'That file type isn\'t supported. Use a PDF, Word (.docx), text file or photo.',true);
+    else if(e&&slIsNetworkError(e.message||''))slGraderNote(target,'Couldn\'t connect. Check your internet and try again.',true);
+    else slGraderNote(target,'Couldn\'t read '+file.name+'. Try another file or paste the text.',true);
+  }finally{if(gradeBtn)gradeBtn.disabled=false;}
+}
+(function(){
+  function wire(){
+    document.querySelectorAll('.grader-drop').forEach(function(el){
+      if(el._slDrop)return;el._slDrop=1;
+      el.addEventListener('dragover',function(ev){if(ev.dataTransfer&&Array.prototype.indexOf.call(ev.dataTransfer.types||[],'Files')!==-1){ev.preventDefault();el.classList.add('dragover');}});
+      el.addEventListener('dragleave',function(){el.classList.remove('dragover');});
+      el.addEventListener('drop',function(ev){var f=ev.dataTransfer&&ev.dataTransfer.files&&ev.dataTransfer.files[0];el.classList.remove('dragover');if(!f)return;ev.preventDefault();slGraderLoad(f,el.getAttribute('data-drop'));});
+    });
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',wire);else wire();
+})();
+
 function updateGraderWordCount() {
   var ta = document.getElementById('graderInput');
   var wc = document.getElementById('graderWC');
@@ -7286,7 +7392,7 @@ function togglePromptArea() {
   var btn = document.getElementById('graderPromptToggle');
   if (!area) return;
   var open = area.classList.toggle('open');
-  if (btn) btn.textContent = open ? '▲ Hide assignment prompt' : '▼ Add assignment prompt / rubric (optional)';
+  if (btn) btn.textContent = open ? '▲ Hide instructions and rubric' : '▼ Add assignment instructions or rubric (optional)';
 }
 
 async function runGrader() {
@@ -7309,10 +7415,10 @@ async function runGrader() {
     });
     var data = await resp.json();
     if (!resp.ok && slHandleGateError(data, resp.status)) { document.getElementById('graderResults').innerHTML = ''; return; }
-    if (!resp.ok || data.error) throw new Error(data.error || 'Grading failed');
+    if (!resp.ok || data.error) { var ge = new Error('Grading failed'); ge.refunded = !!data.refunded; throw ge; }
     renderGradeResult(data);
   } catch(e) {
-    document.getElementById('graderResults').innerHTML = slErrorHTML(e, {where:'grader', title:'Something went wrong grading your paper'});
+    document.getElementById('graderResults').innerHTML = slErrorHTML(e, {where:'grader', title:'Something went wrong grading your paper', action:'runGrader()', refunded: !!(e && e.refunded), refundNote:'You weren\'t charged for this one.'});
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = 'Grade My Paper'; }
   }
@@ -7342,6 +7448,7 @@ function renderGradeResult(data) {
   html += '<div class="grade-overall-pct">' + score + ' / 100</div>';
   html += '<div class="grade-score-bar"><div class="grade-score-fill" style="width:0%"></div></div>';
   if (o.summary) html += '<div class="grade-overall-summary">' + escHtml(o.summary) + '</div>';
+  if (data.truncated) html += '<div class="grade-overall-summary" style="opacity:.7">This paper is very long, so only the first 10,000 words or so were graded.</div>';
   html += '</div></div>';
   if (criteria.length) {
     html += '<div class="grade-criteria-grid">';
@@ -9154,7 +9261,7 @@ function slErrorHTML(err,opts){
   if(err&&err.code&&SL_FRIENDLY_CODES.indexOf(err.code)!==-1&&err.error){
     return '<div class="sl-fail"><div class="sl-fail-icon">'+SL_FAIL_ALERT+'</div><h3>'+escHtml(err.error)+'</h3><p></p></div>';
   }
-  return '<div class="sl-fail"><div class="sl-fail-icon">'+SL_FAIL_ALERT+'</div><h3>'+escHtml(o.title||'Something went wrong making your study set')+'</h3>'+(o.refunded?'<p>This didn\'t use a generation.</p>':'<p></p>')+retry+'</div>';
+  return '<div class="sl-fail"><div class="sl-fail-icon">'+SL_FAIL_ALERT+'</div><h3>'+escHtml(o.title||'Something went wrong making your study set')+'</h3>'+(o.refunded?'<p>'+escHtml(o.refundNote||'This didn\'t use a generation.')+'</p>':'<p></p>')+retry+'</div>';
 }
 function slFileFailHTML(names){
   return '<div class="sl-fail"><div class="sl-fail-icon">'+SL_FAIL_FILE+'</div><h3>We couldn\'t open '+escHtml(names)+'</h3><p>Try a PDF, PowerPoint or Word file.</p><button class="sl-fail-btn" onclick="document.getElementById(\'fileInputMain\').click()">Choose another file</button></div>';

@@ -1,22 +1,32 @@
 const { guard } = require('./lib/guard');
-const { requirePlan } = require('./lib/auth');
+const { requirePlan, refund } = require('./lib/auth');
+
+// Most papers fit easily; this keeps a 15-page paper whole (about 10,000 words).
+const PAPER_MAX = 60000;
+const RUBRIC_MAX = 15000;
+const FRIENDLY = 'Something went wrong grading your paper. You weren\'t charged — try again.';
 
 const handler = async (event) => {
   // Every call is a full gpt-4o pass over a whole paper — 10 per IP per hour.
   const g = guard(event, { name: 'grade', limit: 10, maxBytes: 1024 * 1024 });
   if (g.response) return g.response;
   const { headers: cors, body } = g;
+  const { paper, prompt, rubric } = body;
+  if (!paper || typeof paper !== 'string' || !paper.trim()) {
+    return { statusCode: 400, headers: cors, body: JSON.stringify({ error: 'Add your paper first.' }) };
+  }
   const gate = await requirePlan(event, cors, { units: 2 });
   if (gate.response) return gate.response;
-
-  const { paper, prompt, rubric } = body;
-  if (!paper || !paper.trim()) {
-    return { statusCode: 400, headers: cors, body: JSON.stringify({ error: 'Paper text is required' }) };
-  }
+  // Any failure after the charge gives the units back.
+  const fail = async (why, status) => {
+    console.error(JSON.stringify({ event: 'grade_failed', why: String(why).slice(0, 200), status: status || null }));
+    try { await refund(gate.user.id, gate.ent.isPro, gate.units || 2); } catch (e) { console.error('grade refund failed', e && e.message); }
+    return { statusCode: 502, headers: cors, body: JSON.stringify({ error: FRIENDLY, refunded: true }) };
+  };
 
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
-    return { statusCode: 500, headers: cors, body: JSON.stringify({ error: 'OPENAI_API_KEY not set' }) };
+    return fail('OPENAI_API_KEY not set');
   }
 
   const systemMsg = `You are an expert academic paper grader with deep knowledge across all subjects. Analyze the paper thoroughly and return ONLY valid JSON (no markdown, no backticks, no extra text).
@@ -27,7 +37,8 @@ CRITICAL GRADING RULES — YOU MUST FOLLOW THESE:
 3. Average writing receives C+ to B-. Good writing receives B to B+. Only excellent writing receives A range. Exceptional, near-perfect work receives A+.
 4. Each criterion score must reflect ACTUAL quality found in the paper — score low when problems exist.
 5. Your scores must vary meaningfully across criteria based on what the paper actually does well or poorly.
-6. If there is no assignment prompt, judge the paper on its own merits as standalone academic writing.
+6. If an assignment prompt or rubric is given, grade against it: follow the rubric's own criteria, weights and point scale wherever it states them, judge how well the paper does what the prompt asks, and say in the feedback where the paper misses a requirement. Still return the 5 criteria below, with feedback that refers to the rubric.
+6b. If there is no assignment prompt, judge the paper on its own merits as standalone academic writing.
 7. Be honest and direct — a student getting an inflated grade helps nobody.
 
 Grade on a 0-100 scale across 5 criteria. Return this exact JSON structure:
@@ -36,9 +47,9 @@ Grade on a 0-100 scale across 5 criteria. Return this exact JSON structure:
 Grade scale: 97+=A+, 93-96=A, 90-92=A-, 87-89=B+, 83-86=B, 80-82=B-, 77-79=C+, 73-76=C, 70-72=C-, 67-69=D+, 63-66=D, 60-62=D-, 0-59=F`;
 
   let userMsg = '';
-  if (prompt) userMsg += `Assignment Prompt:\n${prompt}\n\n`;
-  if (rubric) userMsg += `Grading Rubric:\n${rubric}\n\n`;
-  userMsg += `Paper to grade:\n\n${paper.slice(0, 20000)}`;
+  if (prompt && typeof prompt === 'string') userMsg += `Assignment Prompt:\n${prompt.slice(0, RUBRIC_MAX)}\n\n`;
+  if (rubric && typeof rubric === 'string') userMsg += `Grading Rubric:\n${rubric.slice(0, RUBRIC_MAX)}\n\n`;
+  userMsg += `Paper to grade:\n\n${paper.slice(0, PAPER_MAX)}`;
 
   try {
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -58,16 +69,18 @@ Grade scale: 97+=A+, 93-96=A, 90-92=A-, 87-89=B+, 83-86=B, 80-82=B-, 77-79=C+, 7
 
     if (!response.ok) {
       const err = await response.json().catch(() => ({}));
-      return { statusCode: response.status, headers: cors, body: JSON.stringify({ error: (err.error && err.error.message) || 'OpenAI API error' }) };
+      return fail((err.error && err.error.message) || 'OpenAI API error', response.status);
     }
 
     const data = await response.json();
     const content = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
-    if (!content) return { statusCode: 500, headers: cors, body: JSON.stringify({ error: 'No content returned from OpenAI' }) };
+    if (!content) return fail('No content returned from OpenAI');
 
     let parsed;
     try { parsed = JSON.parse(content); }
-    catch (e) { return { statusCode: 500, headers: cors, body: JSON.stringify({ error: 'Failed to parse grading response' }) }; }
+    catch (e) { return fail('Failed to parse grading response'); }
+    if (!parsed || !parsed.overall) return fail('Grading response missing overall grade');
+    if (paper.length > PAPER_MAX) parsed.truncated = true;
 
     return {
       statusCode: 200,
@@ -75,7 +88,7 @@ Grade scale: 97+=A+, 93-96=A, 90-92=A-, 87-89=B+, 83-86=B, 80-82=B-, 77-79=C+, 7
       body: JSON.stringify(parsed),
     };
   } catch (err) {
-    return { statusCode: 500, headers: cors, body: JSON.stringify({ error: err.message }) };
+    return fail(err && err.message);
   }
 };
 
