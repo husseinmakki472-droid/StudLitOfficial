@@ -2958,6 +2958,30 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 [data-theme="light"] #timerWidget .slt-preset.active{background:rgba(109,74,240,.10);border-color:#6D4AF0;color:#16151F}
 [data-theme="light"] #timerWidget .timer-w-close{color:rgba(19,18,30,.45)}
 @media(max-width:700px){#timerWidget.timer-widget{left:10px!important;right:10px!important;width:auto}}
+
+/* Timer chip in the study set's top bar */
+.slt-chip{display:inline-flex;align-items:center;height:34px;border-radius:10px;border:1px solid var(--border);background:var(--surface);overflow:hidden}
+.slt-chip[hidden]{display:none}
+.slt-chip button{background:none;border:none;color:var(--text-2);cursor:pointer;height:100%;font:600 13px 'Poppins',sans-serif;font-variant-numeric:tabular-nums}
+.slt-chip-play{width:32px;display:grid;place-items:center;border-right:1px solid var(--border)!important}
+.slt-chip-time{padding:0 11px}
+.slt-chip button:hover{color:var(--text);background:rgba(139,92,246,.10)}
+.slt-chip.live{border-color:rgba(139,92,246,.45);background:rgba(139,92,246,.10)}
+.slt-chip.live button{color:#c4b5fd}
+.slt-chip.live.is-break{border-color:rgba(52,211,153,.45);background:rgba(52,211,153,.08)}
+.slt-chip.live.is-break button{color:#34d399}
+[data-theme="light"] .slt-chip.live button{color:#6D4AF0}
+[data-theme="light"] .slt-chip.live.is-break button{color:#047857}
+#timerWidget .slt-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:2px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08);font-size:12.5px;color:rgba(240,239,255,.7);cursor:pointer}
+#timerWidget .slt-toggle input{position:absolute;opacity:0;pointer-events:none}
+#timerWidget .slt-toggle i{position:relative;width:34px;height:20px;border-radius:999px;background:rgba(255,255,255,.15);flex:none;transition:background .15s}
+#timerWidget .slt-toggle i::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s}
+#timerWidget .slt-toggle input:checked+i{background:#8b5cf6}
+#timerWidget .slt-toggle input:checked+i::after{transform:translateX(14px)}
+#timerWidget .slt-toggle input:focus-visible+i{outline:2px solid #a78bfa;outline-offset:2px}
+[data-theme="light"] #timerWidget .slt-toggle{color:rgba(19,18,30,.7);border-top-color:rgba(19,18,30,.08)}
+[data-theme="light"] #timerWidget .slt-toggle i{background:rgba(19,18,30,.18)}
+@media(max-width:700px){.slt-chip-time{padding:0 8px}}
 </style>
 
 </head>
@@ -3411,6 +3435,10 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
     <div class="wz-result-topbar-title" id="wzResultTitleEl">Study Set</div>
     <div class="wz-result-topbar-save" style="display:flex;align-items:center;gap:10px">
       <span class="wz-autosave-badge" id="wzAutoSaveIndicator"></span>
+      <div class="slt-chip" id="sltStudyChip" hidden>
+        <button class="slt-chip-play" onclick="sltToggle()" aria-label="Start or pause the focus timer"></button>
+        <button class="slt-chip-time" onclick="toggleTimer(true)" title="Focus timer"></button>
+      </div>
       <button class="sl-btn-save" id="wzSaveBtn" onclick="openSaveModal()"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg> Save</button>
     </div>
   </div>
@@ -9767,6 +9795,7 @@ function wzChatKeydown2(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault(
           '<span class="slt-cx">min</span>' +
           '<button class="slt-cset" onclick="sltCustomFrom(this)">Set</button>' +
         '</div>' +
+        '<label class="slt-toggle"><span>Show timer while studying</span><input type="checkbox" class="slt-showbar" onchange="sltSetShowBar(this.checked)"><i></i></label>' +
       '</div>';
   }
 
@@ -9835,6 +9864,20 @@ function wzChatKeydown2(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault(
         : '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg>';
       pill.title = S.running ? fmt(left) + ' left — ' + (S.phase === 'work' ? 'focus' : 'break') : 'Focus timer';
     }
+    const chip = document.getElementById('sltStudyChip');
+    if (chip) {
+      const show = sltShowBar();
+      chip.hidden = !show;
+      if (show) {
+        chip.classList.toggle('live', S.running);
+        chip.classList.toggle('is-break', S.phase === 'break');
+        chip.querySelector('.slt-chip-time').textContent = fmt(secsLeft());
+        chip.querySelector('.slt-chip-play').innerHTML = S.running
+          ? '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>'
+          : '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg>';
+      }
+    }
+    document.querySelectorAll('.slt-showbar').forEach(cb => { cb.checked = sltShowBar(); });
     document.title = S.running ? fmt(secsLeft()) + ' · ' + (S.phase === 'work' ? 'Focus' : 'Break') : _baseTitle;
   }
 
@@ -9865,6 +9908,13 @@ function wzChatKeydown2(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault(
   };
   /* Custom length: hours and minutes of focus. The break follows from it
      (5 minutes, or 10 for an hour or more) so there is one thing to set. */
+  /* "Show timer while studying": a small timer in the study set's top bar.
+     On by default; the switch in the timer menu turns it off. */
+  function sltShowBar() { try { return localStorage.getItem('sl-timer-bar') !== 'off'; } catch (e) { return true; } }
+  window.sltSetShowBar = function (on) {
+    try { localStorage.setItem('sl-timer-bar', on ? 'on' : 'off'); } catch (e) {}
+    render();
+  };
   window.sltShowCustom = function (btn) {
     const row = btn && btn.closest ? btn.closest('.slt').querySelector('.slt-custom') : null;
     if (!row) return;
