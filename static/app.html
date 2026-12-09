@@ -2907,6 +2907,55 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 [data-theme="light"] #fcContainer .fc-review{background:rgba(217,119,6,.07);color:#b45309}
 [data-theme="light"] #fcContainer .fc-easy{background:rgba(5,150,105,.07);color:#047857}
 @media(max-width:700px){#wzResultMain #fcContainer .flashcard,#fcContainer .flashcard{height:clamp(240px,44vh,300px)}#fcContainer .fc-face{padding:24px 18px 16px}#fcContainer .fc-conf-btn{font-size:13px}#fcContainer .fc-conf-btn .fc-kbd{display:none}}
+
+/* ── Study sets: back button ── */
+#ws-sets .ws-header{display:flex;align-items:center;gap:14px}
+.ws-back{display:inline-flex;align-items:center;gap:4px;font:500 13px 'Poppins',sans-serif;color:var(--text-2);background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:7px 12px 7px 8px;cursor:pointer}
+.ws-back:hover{color:var(--text);border-color:var(--border-2)}
+
+/* ── Focus timer: a small menu under its top-bar button ──────────────────
+   Same surface as the account menu. Big readable time, one main button,
+   a thin progress line, and lengths as simple chips. */
+#timerWidget.timer-widget{position:fixed;width:264px;padding:14px 16px 16px;border-radius:14px;background:#15132A;border:1px solid rgba(255,255,255,.10);box-shadow:0 18px 50px rgba(0,0,0,.45);cursor:default;user-select:none;z-index:500}
+#timerWidget.timer-widget.open{display:block;animation:fadeUp .18s ease both}
+#timerWidget .timer-w-header{margin-bottom:6px}
+#timerWidget .timer-w-label{font:600 13px 'Poppins',sans-serif;text-transform:none;letter-spacing:0;color:var(--text,#ece9f7)}
+#timerWidget .timer-w-close{font-size:13px;color:rgba(240,239,255,.4);width:26px;height:26px;border-radius:8px}
+#timerWidget .timer-w-close:hover{background:rgba(255,255,255,.07);color:#fff}
+#timerWidget .slt{display:flex;flex-direction:column;gap:10px;align-items:stretch}
+#timerWidget .slt-top{display:flex;justify-content:space-between;align-items:center}
+#timerWidget .slt-phase{font:600 11px 'Poppins',sans-serif;letter-spacing:.02em;text-transform:none;color:#b9a4ff;background:rgba(139,92,246,.14);padding:3px 9px;border-radius:999px}
+#timerWidget .slt.is-break .slt-phase{color:#34d399;background:rgba(52,211,153,.12)}
+#timerWidget .slt-stat{font-size:11.5px;color:rgba(240,239,255,.45);text-align:right}
+#timerWidget .slt-time{font:600 44px/1 'Poppins',sans-serif;letter-spacing:-1px;text-align:center;color:#f5f5f7;font-variant-numeric:tabular-nums;margin:4px 0 2px}
+#timerWidget .slt.is-danger .slt-time{color:#f87171}
+#timerWidget .slt-bar{height:4px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+#timerWidget .slt-prog{display:block;height:100%;width:0;background:#8b5cf6;border-radius:999px;transition:width .5s linear}
+#timerWidget .slt.is-break .slt-prog{background:#34d399}
+#timerWidget .slt-btns{display:flex;gap:8px}
+#timerWidget .slt-btn{border-radius:10px;font:600 14px 'Poppins',sans-serif;padding:10px 0;cursor:pointer}
+#timerWidget .slt-go{flex:1;background:#8b5cf6;color:#fff;border:none}
+#timerWidget .slt-go:hover{background:#7c4ef0;opacity:1}
+#timerWidget .slt-rst{width:42px;display:grid;place-items:center;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.10);color:rgba(240,239,255,.65)}
+#timerWidget .slt-rst:hover{color:#fff;background:rgba(255,255,255,.09)}
+#timerWidget .slt-label{font-size:11px;font-weight:600;color:rgba(240,239,255,.45);margin:2px 0 -4px}
+#timerWidget .slt-presets{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#timerWidget .slt-preset{font:500 12px 'Poppins',sans-serif;padding:7px 0;border-radius:9px;border:1px solid rgba(255,255,255,.10);background:none;color:rgba(240,239,255,.7)}
+#timerWidget .slt-preset:hover{border-color:rgba(255,255,255,.22);color:#fff}
+#timerWidget .slt-preset.active{border-color:#8b5cf6;background:rgba(139,92,246,.16);color:#fff}
+#timerWidget .slt-custom{display:flex;align-items:center;gap:5px;font-size:11.5px;min-width:0}
+#timerWidget .slt-cx{font-size:11.5px;font-weight:500;color:rgba(240,239,255,.45);white-space:nowrap}
+#timerWidget .slt-cin{width:36px;flex:none;padding:5px 4px;border-radius:8px;font:500 12px 'Poppins',sans-serif;text-align:center;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);color:#f5f5f7}
+#timerWidget .slt-cset{margin-left:auto;flex:none;font:600 12px 'Poppins',sans-serif;padding:5px 10px;border-radius:8px}
+[data-theme="light"] #timerWidget.timer-widget{background:#fff!important;border:1px solid rgba(19,18,30,.10)!important;box-shadow:0 18px 50px rgba(40,30,90,.14)}
+[data-theme="light"] #timerWidget .timer-w-label,[data-theme="light"] #timerWidget .slt-time{color:#16151F!important}
+[data-theme="light"] #timerWidget .slt-stat,[data-theme="light"] #timerWidget .slt-label,[data-theme="light"] #timerWidget .slt-cx{color:rgba(19,18,30,.5)!important}
+[data-theme="light"] #timerWidget .slt-phase{color:#6D4AF0!important;background:rgba(109,74,240,.10)}
+[data-theme="light"] #timerWidget .slt-bar{background:rgba(19,18,30,.08)}
+[data-theme="light"] #timerWidget .slt-rst,[data-theme="light"] #timerWidget .slt-preset,[data-theme="light"] #timerWidget .slt-cin{background:#fff;border-color:rgba(19,18,30,.14);color:#3b3763}
+[data-theme="light"] #timerWidget .slt-preset.active{background:rgba(109,74,240,.10);border-color:#6D4AF0;color:#16151F}
+[data-theme="light"] #timerWidget .timer-w-close{color:rgba(19,18,30,.45)}
+@media(max-width:700px){#timerWidget.timer-widget{left:10px!important;right:10px!important;width:auto}}
 </style>
 
 </head>
@@ -3102,6 +3151,7 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 <!-- ===== STUDY SETS TAB ===== -->
 <div class="ws-section" id="ws-sets">
   <div class="ws-header">
+    <button class="ws-back" onclick="slGo('study')" aria-label="Back to Study"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg> Back</button>
     <div class="ws-title">Your Study Sets</div>
   </div>
   <div id="slSetsGrid" class="sl-sets-grid">
@@ -8519,6 +8569,9 @@ function renderLb() {
   function init() {
     w = document.getElementById('timerWidget');
     if (!w) return;
+    // The timer is now a menu anchored to the top bar; it no longer drags.
+    try { localStorage.removeItem(POS_KEY); } catch (e) {}
+    return;
 
     w.addEventListener('mousedown', e => { if (startDrag(e.clientX, e.clientY, e.target)) e.preventDefault(); });
     document.addEventListener('mousemove', e => moveDrag(e.clientX, e.clientY));
@@ -9690,32 +9743,27 @@ function wzChatKeydown2(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault(
   function skeleton() {
     return '' +
       '<div class="slt">' +
-        '<div class="slt-ring-wrap">' +
-          '<svg class="slt-ring" viewBox="0 0 80 80" aria-hidden="true">' +
-            '<circle class="slt-track" cx="40" cy="40" r="36"></circle>' +
-            '<circle class="slt-prog" cx="40" cy="40" r="36" stroke-dasharray="' + RING_C.toFixed(2) + '" stroke-dashoffset="0"></circle>' +
-          '</svg>' +
-          '<div class="slt-centre">' +
-            '<div class="slt-time">--:--</div>' +
-            '<div class="slt-phase">Focus</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="slt-dots"></div>' +
+        '<div class="slt-top"><span class="slt-phase">Focus</span><span class="slt-stat"></span></div>' +
+        '<div class="slt-time">--:--</div>' +
+        '<div class="slt-bar"><i class="slt-prog"></i></div>' +
         '<div class="slt-btns">' +
           '<button class="slt-btn slt-go" onclick="sltToggle()">Start</button>' +
-          '<button class="slt-btn slt-rst" onclick="sltReset()" title="Reset this block">↺</button>' +
-          '<button class="slt-btn slt-rst slt-skip" onclick="sltSkip()" title="Skip ahead">⇥</button>' +
+          '<button class="slt-btn slt-rst" onclick="sltReset()" title="Restart this block" aria-label="Restart">' +
+            '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>' +
+          '<button class="slt-btn slt-rst slt-skip" onclick="sltSkip()" title="Skip ahead" aria-label="Skip">' +
+            '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l9 7-9 7z"/><path d="M19 5v14"/></svg></button>' +
         '</div>' +
+        '<div class="slt-label">Length</div>' +
         '<div class="slt-presets">' +
-          PRESETS.map(pr => '<button class="slt-preset" data-w="' + pr[0] + '" data-b="' + pr[1] + '" onclick="sltPreset(' + pr[0] + ',' + pr[1] + ')">' + pr[0] + '/' + pr[1] + '</button>').join('') +
+          PRESETS.map(pr => '<button class="slt-preset" data-w="' + pr[0] + '" data-b="' + pr[1] + '" onclick="sltPreset(' + pr[0] + ',' + pr[1] + ')" title="' + pr[0] + ' min focus, ' + pr[1] + ' min break">' + pr[0] + ' min</button>').join('') +
         '</div>' +
         '<div class="slt-custom">' +
+          '<span class="slt-cx">Custom</span>' +
           '<input class="slt-cin slt-cw" type="number" min="1" max="600" inputmode="numeric" aria-label="Focus minutes" title="Focus minutes">' +
-          '<span class="slt-cx">/</span>' +
+          '<span class="slt-cx">min ·</span>' +
           '<input class="slt-cin slt-cb" type="number" min="1" max="120" inputmode="numeric" aria-label="Break minutes" title="Break minutes">' +
-          '<button class="slt-cset" onclick="sltCustomFrom(this)">Set</button>' +
+          '<span class="slt-cx">break</span><button class="slt-cset" onclick="sltCustomFrom(this)">Set</button>' +
         '</div>' +
-        '<div class="slt-stat"></div>' +
       '</div>';
   }
 
@@ -9732,7 +9780,7 @@ function wzChatKeydown2(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault(
     el.classList.toggle('is-danger', S.phase === 'work' && left <= 60 && left > 0);
 
     const prog = el.querySelector('.slt-prog');
-    if (prog) prog.setAttribute('stroke-dashoffset', (RING_C * (1 - Math.min(1, Math.max(0, left / total)))).toFixed(2));
+    if (prog) prog.style.width = (100 * (1 - Math.min(1, Math.max(0, left / total)))).toFixed(1) + '%';
 
     const t = el.querySelector('.slt-time'); if (t) t.textContent = fmt(left);
     const ph = el.querySelector('.slt-phase'); if (ph) ph.textContent = S.phase === 'work' ? 'Focus' : 'Break';
@@ -9759,7 +9807,7 @@ function wzChatKeydown2(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault(
     if (cb && (_synced.b !== S.breakMins || cb.value === '')) cb.value = S.breakMins;
 
     const stat = el.querySelector('.slt-stat');
-    if (stat) stat.innerHTML = statHTML();
+    if (stat) stat.textContent = focusedToday() + ' min today';
   }
 
   function render() {
@@ -9828,11 +9876,39 @@ function wzChatKeydown2(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault(
     save(); render();
   };
   // The floating widget's only way in and out.
-  window.toggleTimer = function () {
+  /* The timer opens as a small menu under its button in the top bar, like
+     the account menu, and closes on a click outside or Escape. */
+  function placeTimer(w) {
+    const pill = document.getElementById('sltNavPill');
+    if (!pill || !w) return;
+    const r = pill.getBoundingClientRect();
+    w.style.top = Math.round(r.bottom + 10) + 'px';
+    w.style.right = Math.max(10, Math.round(window.innerWidth - r.right - 60)) + 'px';
+    w.style.left = 'auto'; w.style.bottom = 'auto';
+  }
+  window.toggleTimer = function (force) {
     const w = document.getElementById('timerWidget');
-    if (w) w.classList.toggle('open');
+    if (!w) return;
+    const open = typeof force === 'boolean' ? force : !w.classList.contains('open');
+    w.classList.toggle('open', open);
+    if (open) placeTimer(w);
     render();
   };
+  document.addEventListener('mousedown', function (e) {
+    const w = document.getElementById('timerWidget');
+    if (!w || !w.classList.contains('open')) return;
+    if (w.contains(e.target) || e.target.closest('#sltNavPill')) return;
+    w.classList.remove('open');
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    const w = document.getElementById('timerWidget');
+    if (w && w.classList.contains('open')) w.classList.remove('open');
+  });
+  window.addEventListener('resize', function () {
+    const w = document.getElementById('timerWidget');
+    if (w && w.classList.contains('open')) placeTimer(w);
+  });
   // Kept because the workspace sidebar is rebuilt from a template string and
   // calls this after re-inserting its mount point.
   window.wzTimerRefresh = function () { render(); };
@@ -10401,13 +10477,10 @@ document.addEventListener('fullscreenchange', function() {
   </div>
 </div>
 
-<div class="timer-widget" id="timerWidget">
+<div class="timer-widget" id="timerWidget" role="dialog" aria-label="Focus timer">
   <div class="timer-w-header">
-    <div style="display:flex;align-items:center;gap:6px">
-      <span class="timer-w-grip" title="Drag to move"><i></i><i></i><i></i></span>
-      <div class="timer-w-label" ondblclick="sltResetTimerPos()" title="Drag to move · double-click to snap back">⏱ Focus</div>
-    </div>
-    <button class="timer-w-close" onclick="toggleTimer()">✕</button>
+    <div class="timer-w-label">Focus timer</div>
+    <button class="timer-w-close" onclick="toggleTimer(false)" aria-label="Close">✕</button>
   </div>
   <div data-slt-mount="widget"></div>
 </div>
