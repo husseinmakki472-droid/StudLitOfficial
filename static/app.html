@@ -1174,6 +1174,7 @@ SETTINGS MODAL
 .slider-labels{display:flex;justify-content:space-between;font-size:11px;color:rgba(240,239,255,0.35);margin-top:6px}
 
 /* Mode checkboxes */
+.settings-autosave-note{font-size:12px;color:var(--text-3);font-weight:600}
 .mode-check-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .mode-check-item{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:20px;padding:10px 13px;cursor:pointer;transition:all .18s}
 .mode-check-item:hover{background:rgba(255,255,255,0.04)}
@@ -1203,7 +1204,7 @@ body.compact-mode .settings-row{padding:6px 0}
 body.compact-mode .settings-section{padding:14px 18px}
 body.hide-diff-badges .quiz-difficulty{display:none!important}
 body.hide-diff-badges #fcDiffBadge{display:none!important}
-body.hide-podcast-script .podcast-script{display:none!important}
+body.hide-podcast-script .podcast-script,body.hide-podcast-script .pod-transcript{display:none!important}
 
 /* ================================================================
 LIGHT MODE — complete override, !important on all visuals
@@ -7832,6 +7833,14 @@ try{renderSlSetsHome();}catch(e){}
 // ============================================================
 // SETTINGS
 // ============================================================
+(function(){
+  function hook(){
+    var ov=document.getElementById('settingsOverlay');if(!ov||ov._slAuto)return;ov._slAuto=1;
+    ov.addEventListener('change',function(e){var t=e.target;if(t&&t.id!=='importFileInput'&&!t.closest('#sp-account'))saveSettings();});
+    ov.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('.mode-check-item'))setTimeout(saveSettings,0);});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hook);else hook();
+})();
 function openSettings() {
   document.getElementById('settingsOverlay').classList.add('open');
   loadSettingsFromStorage();
@@ -7863,6 +7872,8 @@ function applyDisplayName(name) {
   if (wzAv) wzAv.textContent = initial;
   var displayName = document.getElementById('settingsDisplayName');
   if (displayName) displayName.textContent = name;
+  var setAv = document.getElementById('settingsAvatar');
+  if (setAv) setAv.textContent = initial;
   var greeting = document.getElementById('heroGreeting');
   if (greeting) greeting.textContent = 'Hey ' + name + ', what do you want to master today?';
   var chatWelcome = document.getElementById('chatWelcomeName');
@@ -7921,13 +7932,14 @@ function saveSettings() {
     };
     localStorage.setItem('sl-prefs', JSON.stringify(prefs));
     var de = document.getElementById('settingsDisplayEmail');
-    if (de) de.textContent = prefs.email || '';
+    if (de) de.textContent = (typeof slAuth!=='undefined'&&slAuth.me&&slAuth.me.email)||'';
 
     // Apply live effects
     document.body.classList.toggle('compact-mode', prefs.compact);
     applyDiffBadgePref(prefs.difficultyBadges);
     applyPodcastScriptPref(prefs.podcastScript);
     podcastSpeed = parseFloat(prefs.podcastSpeed) || 1;
+    try{if(SL_POD.audio){SL_POD.audio.defaultPlaybackRate=podcastSpeed;}}catch(e){}
     if (prefs.reduceMotion) {
       if (!document.getElementById('reduce-motion-style')) { var _rms=document.createElement('style');_rms.id='reduce-motion-style';_rms.textContent='*{animation-duration:.01ms!important;transition-duration:.01ms!important}';document.head.appendChild(_rms); }
     } else { var _rmse=document.getElementById('reduce-motion-style'); if(_rmse) _rmse.remove(); }
@@ -7936,6 +7948,7 @@ function saveSettings() {
     var defaultModes = [];
     document.querySelectorAll('.mode-check-item.checked').forEach(function(el){ if(el.dataset.mode) defaultModes.push(el.dataset.mode); });
     if (defaultModes.length) localStorage.setItem('sl-default-modes', JSON.stringify(defaultModes));
+    try{slApplyDefaultModes();}catch(e){}
 
     // Flash saved messages
     document.querySelectorAll('.settings-saved-msg').forEach(function(m){
@@ -7956,7 +7969,7 @@ function loadSettingsFromStorage() {
     }
     applyDisplayName(displayName || 'Student');
     if (prefs.username) { var el2=document.getElementById('settingsUsername'); if(el2) el2.value=prefs.username; }
-    if (prefs.email) { var el3=document.getElementById('settingsEmail'); if(el3) el3.value=prefs.email; var de=document.getElementById('settingsDisplayEmail'); if(de) de.textContent=prefs.email; }
+    { var de=document.getElementById('settingsDisplayEmail'); if(de) de.textContent=(typeof slAuth!=='undefined'&&slAuth.me&&slAuth.me.email)||'Not signed in'; }
     if (prefs.school) { var el4=document.getElementById('settingsSchool'); if(el4) el4.value=prefs.school; }
     if (prefs.language) { var el4b=document.getElementById('langSelect'); if(el4b) el4b.value=prefs.language; }
     if (prefs.difficulty) { var el5=document.getElementById('difficultySelect'); if(el5) el5.value=prefs.difficulty; }
@@ -8924,6 +8937,18 @@ function lbRenderLocal() {
 
 // ====== WIZARD ======
 let wzSelectedMethods = new Set(['notes','quiz','flashcards']);
+/* Settings → Default study modes: tick these in the study set picker. */
+function slApplyDefaultModes(){
+  var ok=['notes','quiz','flashcards','tutor','practicetest','fitb','summary'];
+  var dm=[];try{dm=JSON.parse(localStorage.getItem('sl-default-modes')||'[]').filter(function(m){return ok.indexOf(m)!==-1;});}catch(e){}
+  if(!dm.length)return;
+  wzSelectedMethods=new Set(dm);
+  document.querySelectorAll('.wz-method-card').forEach(function(c){
+    var m=c.dataset.mode||((c.getAttribute('onclick')||'').match(/'([a-z]+)'\)/)||[])[1];
+    if(m&&ok.indexOf(m)!==-1)c.classList.toggle('selected',wzSelectedMethods.has(m));
+  });
+}
+try{if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',slApplyDefaultModes);else setTimeout(slApplyDefaultModes,0);}catch(e){}
 let wzResultTabs = {};
 let wzChatHistory = [];
 let wzChatContext = '';
@@ -9441,6 +9466,7 @@ async function slPodcastMount(){
   let meta;try{meta=JSON.parse(root.dataset.pod);}catch(e){return;}
   if(!SL_POD.audio){
     SL_POD.audio=new Audio();SL_POD.audio.preload='auto';
+    try{const _ps=parseFloat(JSON.parse(localStorage.getItem('sl-prefs')||'{}').podcastSpeed)||1;SL_POD.audio.defaultPlaybackRate=_ps;SL_POD.audio.playbackRate=_ps;}catch(e){}
     ['timeupdate','play','pause','loadedmetadata','ended','ratechange'].forEach(ev=>SL_POD.audio.addEventListener(ev,slPodPaint));
   }
   const total=meta.bytes||meta.lines.reduce((n,l)=>n+(l.b||0),0)||1;
@@ -10673,7 +10699,6 @@ document.addEventListener('fullscreenchange', function() {
   <div class="settings-modal settings-modal-wrap">
     <button class="settings-close" onclick="closeSettings()">✕</button>
 
-```
 <!-- Nav -->
 <div class="settings-nav">
   <div class="settings-nav-title"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</div>
@@ -10708,40 +10733,18 @@ document.addEventListener('fullscreenchange', function() {
           <div class="settings-avatar-name" id="settingsDisplayName">Student</div>
           <div class="settings-avatar-email" id="settingsDisplayEmail"></div>
         </div>
-        <button class="btn-settings-change">Change Photo</button>
       </div>
       <div class="settings-row">
         <div class="settings-row-left">
           <div class="settings-row-title">Full Name</div>
-          <div class="settings-row-sub">Shown in your profile and study sets</div>
+          <div class="settings-row-sub">Used to greet you around StudLit. Your leaderboard nickname is set separately.</div>
         </div>
         <input class="settings-input settings-input-sm" id="settingsName" value="" placeholder="Your name">
-      </div>
-      <div class="settings-row">
-        <div class="settings-row-left">
-          <div class="settings-row-title">Username</div>
-          <div class="settings-row-sub">Your unique @handle on StudLit</div>
-        </div>
-        <input class="settings-input settings-input-sm" id="settingsUsername" value="" placeholder="@username">
-      </div>
-      <div class="settings-row">
-        <div class="settings-row-left">
-          <div class="settings-row-title">Email</div>
-          <div class="settings-row-sub">Used for login and notifications</div>
-        </div>
-        <input class="settings-input settings-input-sm" id="settingsEmail" value="" placeholder="email@example.com">
-      </div>
-      <div class="settings-row">
-        <div class="settings-row-left">
-          <div class="settings-row-title">School / Institution</div>
-          <div class="settings-row-sub">Optional — helps personalise your study content</div>
-        </div>
-        <input class="settings-input settings-input-sm" id="settingsSchool" value="" placeholder="e.g. University of...">
       </div>
     </div>
 
     <div class="settings-save-bar">
-      <button class="btn-settings-save" onclick="saveSettings()">Save Changes</button>
+      <span class="settings-autosave-note">Changes save automatically</span>
       <span class="settings-saved-msg" id="profileSavedMsg">✓ Saved!</span>
     </div>
   </div>
@@ -10815,7 +10818,7 @@ document.addEventListener('fullscreenchange', function() {
     </div>
 
     <div class="settings-save-bar">
-      <button class="btn-settings-save" onclick="saveSettings()">Save Changes</button>
+      <span class="settings-autosave-note">Changes save automatically</span>
       <span class="settings-saved-msg" id="appearanceSavedMsg">✓ Saved!</span>
     </div>
   </div>
@@ -10842,39 +10845,35 @@ document.addEventListener('fullscreenchange', function() {
 
     <div class="settings-section">
       <div class="settings-section-label">Default Study Modes</div>
-      <div style="padding:4px 0 8px;font-size:12.5px;color:var(--text-3);margin-bottom:10px">These modes will be pre-selected every time you open the workspace.</div>
+      <div style="padding:4px 0 8px;font-size:12.5px;color:var(--text-3);margin-bottom:10px">These are ticked for you each time you make a new study set.</div>
       <div class="mode-check-grid" id="defaultModeChecks">
-        <div class="mode-check-item checked" data-mode="solve" onclick="toggleDefaultMode(this)">
+        <div class="mode-check-item checked" data-mode="notes" onclick="toggleDefaultMode(this)">
           <div class="mode-check-box"><span class="mode-check-tick">✓</span></div>
-          <div class="mode-check-label"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg> Solve</div>
+          <div class="mode-check-label">Notes</div>
+        </div>
+        <div class="mode-check-item checked" data-mode="quiz" onclick="toggleDefaultMode(this)">
+          <div class="mode-check-box"><span class="mode-check-tick">✓</span></div>
+          <div class="mode-check-label">Multiple Choice</div>
         </div>
         <div class="mode-check-item checked" data-mode="flashcards" onclick="toggleDefaultMode(this)">
           <div class="mode-check-box"><span class="mode-check-tick">✓</span></div>
-          <div class="mode-check-label"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="14" height="15" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v13"/></svg> Flashcards</div>
-        </div>
-        <div class="mode-check-item" data-mode="quiz" onclick="toggleDefaultMode(this)">
-          <div class="mode-check-box"><span class="mode-check-tick">✓</span></div>
-          <div class="mode-check-label"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></svg> Quiz</div>
-        </div>
-        <div class="mode-check-item" data-mode="summary" onclick="toggleDefaultMode(this)">
-          <div class="mode-check-box"><span class="mode-check-tick">✓</span></div>
-          <div class="mode-check-label"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/></svg> Summary</div>
-        </div>
-        <div class="mode-check-item" data-mode="notes" onclick="toggleDefaultMode(this)">
-          <div class="mode-check-box"><span class="mode-check-tick">✓</span></div>
-          <div class="mode-check-label"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 2v20M12 7h4M12 11h4"/></svg> Notes</div>
+          <div class="mode-check-label">Flashcards</div>
         </div>
         <div class="mode-check-item" data-mode="tutor" onclick="toggleDefaultMode(this)">
           <div class="mode-check-box"><span class="mode-check-tick">✓</span></div>
-          <div class="mode-check-label"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg> Tutor</div>
+          <div class="mode-check-label">Tutor Lesson</div>
         </div>
         <div class="mode-check-item" data-mode="practicetest" onclick="toggleDefaultMode(this)">
           <div class="mode-check-box"><span class="mode-check-tick">✓</span></div>
-          <div class="mode-check-label"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg> Practice Test</div>
+          <div class="mode-check-label">Written Tests</div>
         </div>
-        <div class="mode-check-item" data-mode="studyplan" onclick="toggleDefaultMode(this)">
+        <div class="mode-check-item" data-mode="fitb" onclick="toggleDefaultMode(this)">
           <div class="mode-check-box"><span class="mode-check-tick">✓</span></div>
-          <div class="mode-check-label"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 16v-5M13 16V8M18 16v-9"/></svg> Study Plan</div>
+          <div class="mode-check-label">Fill in the Blanks</div>
+        </div>
+        <div class="mode-check-item" data-mode="summary" onclick="toggleDefaultMode(this)">
+          <div class="mode-check-box"><span class="mode-check-tick">✓</span></div>
+          <div class="mode-check-label">Summary</div>
         </div>
       </div>
     </div>
@@ -10908,7 +10907,7 @@ document.addEventListener('fullscreenchange', function() {
           <option value="easy">Easy</option>
           <option value="medium" selected>Medium</option>
           <option value="hard">Hard</option>
-          <option value="adaptive">Adaptive (AI picks)</option>
+          <option value="adaptive">Mixed (easy to hard)</option>
         </select>
       </div>
       <div class="settings-row">
@@ -10953,7 +10952,7 @@ document.addEventListener('fullscreenchange', function() {
     </div>
 
     <div class="settings-save-bar">
-      <button class="btn-settings-save" onclick="saveSettings()">Save Changes</button>
+      <span class="settings-autosave-note">Changes save automatically</span>
       <span class="settings-saved-msg" id="studySavedMsg">✓ Saved!</span>
     </div>
   </div>
@@ -11037,7 +11036,6 @@ document.addEventListener('fullscreenchange', function() {
   </div>
 
 </div><!-- /settings-content -->
-```
 
   </div><!-- /settings-modal -->
 </div><!-- /settings-overlay -->

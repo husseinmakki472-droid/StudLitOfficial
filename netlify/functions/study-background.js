@@ -699,7 +699,13 @@ const handler = async (event) => {
       return;
     }
 
-    const diffInstr = '\n\nDIFFICULTY: ' + difficultyLevel.toUpperCase() + '.';
+    const DIFF_GUIDE = {
+      easy: 'EASY — test core definitions and key facts; clear wording; distractors that are clearly wrong to a student who studied.',
+      medium: 'MEDIUM — mix recall with applying ideas to examples; distractors are common misunderstandings.',
+      hard: 'HARD — mostly application, analysis and multi-step reasoning; distractors are plausible and close to the right answer.',
+      adaptive: 'MIXED — about a third easy, a third medium and a third hard, ordered from easiest to hardest.',
+    };
+    const diffInstr = '\n\nDIFFICULTY: ' + (DIFF_GUIDE[difficultyLevel] || difficultyLevel.toUpperCase()) + ' Tag each item with its own difficulty.';
 
     // ── NOTES, FLASHCARDS, QUIZ from an upload — the grounded pipeline ────
     // Maps the whole document, generates from that map, checks every item
