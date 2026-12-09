@@ -4,22 +4,23 @@
 // Storage is a private Netlify Blobs store, keyed by the Supabase user id the
 // request's token proves. Nothing here trusts an id from the body.
 //
-//   u/<uid>/set/<setId>/<t>   the set as the page packed it (opaque string),
-//                             t = when it last changed
-//   u/<uid>/del/<setId>/<t>   a deleted set's marker
-//   u/<uid>/srs               flashcard progress: { <cardKey>: { ..., last } }
+//   u/<uid>/set/<setId>   the set as the page packed it (opaque string)
+//   u/<uid>/index         { sets: { <setId>: { t } }, deleted: { <setId>: t } }
+//   u/<uid>/srs           flashcard progress: { <cardKey>: { ..., last } }
 //
-// The timestamp lives in the key so there is no shared index to read, change
-// and write back. Blobs reads are only eventually consistent here, and an
-// index rewritten by two uploads a second apart lost sets (seen in testing:
-// 4 sets uploaded, 2 in the index). With one key per version, a late read can
-// only be out of date for a moment, never drop anything.
+// Why every request carries the device's own list: reads from Blobs here are
+// only eventually consistent (and listing keys isn't available to these
+// functions), so two uploads a second apart can each read an index missing
+// the other's set and the later write drops it. Each device therefore sends
+// what it has uploaded (`have`) and deleted (`gone`) with every request, and
+// the server merges that in. A dropped entry comes back on that device's next
+// sync instead of being lost.
 //
-// Sets are last-write-wins by t; a delete beats any older copy. Flashcard
-// progress merges card by card, newest review wins.
+// Sets are last-write-wins by the time the page stamps on a change; a delete
+// beats any older copy. Flashcard progress merges card by card.
 //
-// Actions (POST { action, ... }):
-//   index                     -> { sets: { id: { t } }, deleted: { id: t }, srs }
+// Actions (POST { action, have?, gone?, ... }):
+//   index                     -> { sets, deleted, srs }
 //   get    { ids: [...] }     -> { sets: { id: packed }, more: [...] }
 //   put    { sets: [{ id, t, data }], deletes: [{ id, t }], srs }
 //                             -> { ok, skipped, srs }
@@ -51,6 +52,29 @@ function mergeSrs(a, b) {
   return out;
 }
 
+// Folds a device's own record of what it uploaded and deleted into the index.
+// Returns true if anything changed.
+function mergeDevice(idx, have, gone) {
+  let changed = false;
+  for (const h of (Array.isArray(gone) ? gone : [])) {
+    const id = String(h && h.id || ''), t = Number(h && h.t) || 0;
+    if (!ID_RE.test(id) || !t) continue;
+    if ((idx.deleted[id] || 0) < t && !((idx.sets[id] && idx.sets[id].t) > t)) {
+      idx.deleted[id] = t; delete idx.sets[id]; changed = true;
+    }
+  }
+  for (const h of (Array.isArray(have) ? have : [])) {
+    const id = String(h && h.id || ''), t = Number(h && h.t) || 0;
+    if (!ID_RE.test(id) || !t) continue;
+    if ((idx.deleted[id] || 0) >= t) continue;
+    if (!idx.sets[id] || idx.sets[id].t < t) {
+      if (!idx.sets[id] && Object.keys(idx.sets).length >= MAX_SETS) continue;
+      idx.sets[id] = { t }; changed = true;
+    }
+  }
+  return changed;
+}
+
 const handler = async (event) => {
   connectBlobs(event);
   const g = guard(event, { name: 'sync', limit: 600, maxBytes: 5.5 * 1024 * 1024 });
@@ -74,48 +98,25 @@ const handler = async (event) => {
   }
 
   const action = body && body.action;
-  const prefix = k(uid, '');
-
-  // Every version and marker this user has, as { sets: id -> [t...], dels: id -> [t...] }.
-  async function scan() {
-    const out = { sets: {}, dels: {} };
-    const res = await s.list({ prefix });
-    for (const b of (res.blobs || [])) {
-      const parts = b.key.slice(prefix.length).split('/');
-      if (parts.length !== 3) continue;
-      const [kind, id, t] = parts;
-      const bucket = kind === 'set' ? out.sets : kind === 'del' ? out.dels : null;
-      if (!bucket || !ID_RE.test(id)) continue;
-      (bucket[id] = bucket[id] || []).push(Number(t) || 0);
-    }
-    return out;
-  }
-  const newest = (arr) => (arr && arr.length ? Math.max.apply(null, arr) : 0);
-
   try {
+    const idx = await readJSON(s, k(uid, 'index'), { sets: {}, deleted: {} });
+    idx.sets = idx.sets || {}; idx.deleted = idx.deleted || {};
+    let dirty = mergeDevice(idx, body.have, body.gone);
+
     if (action === 'index') {
-      const sc = await scan();
-      const sets = {}, deleted = {};
-      Object.keys(sc.sets).forEach((id) => {
-        const t = newest(sc.sets[id]);
-        if (newest(sc.dels[id]) >= t) return;
-        sets[id] = { t };
-      });
-      Object.keys(sc.dels).forEach((id) => { if (!sets[id]) deleted[id] = newest(sc.dels[id]); });
+      if (dirty) await s.setJSON(k(uid, 'index'), idx);
       const srs = await readJSON(s, k(uid, 'srs'), {});
-      return reply(200, { sets, deleted, srs });
+      return reply(200, { sets: idx.sets, deleted: idx.deleted, srs });
     }
 
     if (action === 'get') {
+      if (dirty) await s.setJSON(k(uid, 'index'), idx);
       const ids = (Array.isArray(body.ids) ? body.ids : []).filter((id) => ID_RE.test(String(id)));
-      const sc = await scan();
       const out = {}, more = [];
       let bytes = 0;
       for (const id of ids) {
-        const t = newest(sc.sets[id]);
-        if (!t || newest(sc.dels[id]) >= t) continue;
         if (bytes >= MAX_GET_BYTES) { more.push(id); continue; }
-        const v = await s.get(k(uid, 'set/' + id + '/' + t), { type: 'text' }).catch(() => null);
+        const v = await s.get(k(uid, 'set/' + id), { type: 'text' }).catch(() => null);
         if (v == null) continue;
         if (bytes && bytes + v.length > MAX_GET_BYTES) { more.push(id); continue; }
         out[id] = v; bytes += v.length;
@@ -124,33 +125,31 @@ const handler = async (event) => {
     }
 
     if (action === 'put') {
-      const sc = await scan();
       const skipped = [];
-
       for (const item of (Array.isArray(body.sets) ? body.sets : [])) {
         const id = String(item && item.id || '');
-        const t = Math.floor(Number(item && item.t) || 0);
+        const t = Number(item && item.t) || 0;
         const data = item && typeof item.data === 'string' ? item.data : '';
         if (!ID_RE.test(id) || !data || !t) continue;
         if (data.length > MAX_SET_BYTES) { skipped.push({ id, reason: 'too_large' }); continue; }
-        if (!sc.sets[id] && Object.keys(sc.sets).length >= MAX_SETS) { skipped.push({ id, reason: 'limit' }); continue; }
-        if (newest(sc.sets[id]) > t) { skipped.push({ id, reason: 'stale' }); continue; }
-        if (newest(sc.dels[id]) >= t) { skipped.push({ id, reason: 'deleted' }); continue; }
-        await s.set(k(uid, 'set/' + id + '/' + t), data);
-        for (const old of (sc.sets[id] || [])) {
-          if (old !== t) await s.delete(k(uid, 'set/' + id + '/' + old)).catch(() => {});
-        }
-        sc.sets[id] = [t];
+        if (!idx.sets[id] && Object.keys(idx.sets).length >= MAX_SETS) { skipped.push({ id, reason: 'limit' }); continue; }
+        if (idx.sets[id] && idx.sets[id].t > t) { skipped.push({ id, reason: 'stale' }); continue; }
+        if (idx.deleted[id] && idx.deleted[id] >= t) { skipped.push({ id, reason: 'deleted' }); continue; }
+        await s.set(k(uid, 'set/' + id), data);
+        idx.sets[id] = { t };
+        delete idx.deleted[id];
+        dirty = true;
       }
 
       for (const d of (Array.isArray(body.deletes) ? body.deletes : [])) {
         const id = String(d && d.id || '');
-        const t = Math.floor(Number(d && d.t) || Date.now());
+        const t = Number(d && d.t) || Date.now();
         if (!ID_RE.test(id)) continue;
-        if (newest(sc.sets[id]) > t) continue;   // edited elsewhere after the delete
-        await s.set(k(uid, 'del/' + id + '/' + t), '1');
-        for (const old of (sc.sets[id] || [])) await s.delete(k(uid, 'set/' + id + '/' + old)).catch(() => {});
-        delete sc.sets[id];
+        if (idx.sets[id] && idx.sets[id].t > t) continue;   // edited elsewhere after the delete
+        delete idx.sets[id];
+        idx.deleted[id] = t;
+        dirty = true;
+        await s.delete(k(uid, 'set/' + id)).catch(() => {});
       }
 
       let srs;
@@ -159,6 +158,7 @@ const handler = async (event) => {
         await s.setJSON(k(uid, 'srs'), srs);
       }
 
+      if (dirty) await s.setJSON(k(uid, 'index'), idx);
       return reply(200, { ok: true, skipped, srs });
     }
 
@@ -169,4 +169,4 @@ const handler = async (event) => {
   }
 };
 
-module.exports = { handler, mergeSrs };
+module.exports = { handler, mergeSrs, mergeDevice };

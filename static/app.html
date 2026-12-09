@@ -2987,6 +2987,13 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 .wz-chat-sugs{display:flex;flex-direction:column;gap:8px;margin-top:16px;width:100%;max-width:280px}
 .wz-chat-sugs button{font:500 12.5px 'Poppins',sans-serif;text-align:left;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text-2);cursor:pointer}
 .wz-chat-sugs button:hover{color:var(--text);border-color:rgba(139,92,246,.45)}
+
+.sl-dupe{display:flex;align-items:center;gap:14px;justify-content:space-between;max-width:760px;margin:0 auto 18px;padding:14px 16px;border-radius:14px;border:1px solid rgba(139,92,246,.35);background:rgba(139,92,246,.08);text-align:left}
+.sl-dupe[hidden]{display:none}
+.sl-dupe b{display:block;font-size:14px;font-weight:600;color:var(--text)}
+.sl-dupe span{font-size:12.5px;color:var(--text-2)}
+.sl-dupe button{flex:none;font:600 13px 'Poppins',sans-serif;padding:9px 16px;border-radius:10px;border:none;background:#8b5cf6;color:#fff;cursor:pointer}
+.sl-dupe button:hover{background:#7c4ef0}
 </style>
 
 </head>
@@ -3356,6 +3363,7 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 <div id="slStep2View" style="display:none">
   <div class="sl-hero wz-view" style="padding-top:16px;padding-bottom:40px">
     <button onclick="slShowHome()" style="display:flex;align-items:center;gap:6px;background:none;border:none;color:var(--text-3);font-size:14px;cursor:pointer;padding:0;margin-bottom:16px;transition:color .2s" onmouseover="this.style.color='var(--text)'" onmouseout="this.style.color='var(--text-3)'">← Back</button>
+    <div class="sl-dupe" id="slDupeBanner" hidden></div>
     <div class="wz-step2-title">What would you like to include?</div>
     <div class="wz-step2-sub">Choose all the methods you want included in your study set:</div>
     <div class="wz-methods-grid">
@@ -5121,6 +5129,14 @@ async function slUnpack(str){
   }
   return null;
 }
+/* Uploads carry this device's record of what it has uploaded and deleted, so
+   the server can restore an entry a near-simultaneous write dropped. */
+function slSyncDevice(st,body){
+  const present=new Set(studySets.map(x=>x&&x.id));
+  body.have=Object.keys(st.hashes||{}).filter(id=>present.has(id)&&st.times&&st.times[id]).map(id=>({id,t:st.times[id]}));
+  body.gone=Object.keys(st.deleted||{}).map(id=>({id,t:st.deleted[id]}));
+  return body;
+}
 async function slSyncCall(body){
   const r=await fetch('/.netlify/functions/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const d=await r.json().catch(()=>({}));
@@ -5216,13 +5232,13 @@ async function slSyncRun(full){
     // One set per request keeps every upload under the size limit.
     for(const p of put){
       const data=await slPack(p.set);
-      const r=await slSyncCall({action:'put',sets:[{id:p.set.id,t:st.times[p.set.id],data}]});
+      const r=await slSyncCall(slSyncDevice(st,{action:'put',sets:[{id:p.set.id,t:st.times[p.set.id],data}]}));
       const sk=(r.skipped||[])[0];
       if(sk&&sk.reason==='too_large')console.warn('[StudLit] sync: set too large to back up',p.set.id);
       st.hashes[p.set.id]=p.h;slSyncSaveState(st);
     }
-    if(deletes.length||srsChanged){
-      const body={action:'put',deletes};
+    if(deletes.length||srsChanged||full){
+      const body=slSyncDevice(st,{action:'put',deletes});
       if(srsChanged){try{body.srs=JSON.parse(srsNow);}catch(e){}}
       await slSyncCall(body);
       st.srsHash=srsHash;
@@ -5322,6 +5338,7 @@ function buildSessionData() {
     html: lastResult.html,
     tabs: isWizard ? Object.assign({}, wzResultTabs) : null,
     sourceContent: wzFullContent || '',
+    srcKey: slSourceKey(),
     date: new Date().toLocaleDateString()
   };
 }
@@ -7149,6 +7166,9 @@ async function pasteGenerate(){
     });
     if(!firstShown2){document.getElementById('wzResultMain').innerHTML=slErrorHTML({},{where:'wizard',action:'slRetryAll()'});return;}
     document.getElementById('wzResultTitleEl').textContent=resolvedTopic2;
+    lastResult={topic:resolvedTopic2,modes:modes.join('+'),html:wzResultTabs[modes[0]]||''};
+    try{wzFullContent=uploadedFiles.filter(f=>f.textContent).map(f=>f.textContent).join('\n\n')||topic||'';wzInitChat(wzFullContent);}catch(e){}
+    slAutoSaveNewSet(resolvedTopic2);
   }catch(err){document.getElementById('wzResultMain').innerHTML=slErrorHTML(err,{where:'wizard',action:'slRetryAll()'});}
   finally{if(btn){btn.disabled=false;btn.textContent='Generate';}}
 }
@@ -7527,6 +7547,27 @@ function wzLeaveSet() {
   switchWsTab('sets');
 }
 
+/* ── Auto-save ─────────────────────────────────────────────────────────────
+   A new study set is saved on its own as soon as it is made, named after its
+   topic, and every later change (an added method, a regenerated tab) saves
+   into it. Settings → Study Prefs → "Auto-save study sets" turns this off;
+   then the Save button works as before. On by default. */
+function slAutoSaveOn(){try{return localStorage.getItem('sl-autosave')!=='off';}catch(e){return true;}}
+document.addEventListener('DOMContentLoaded',()=>{const t=document.getElementById('autoSaveToggle');if(t)t.checked=slAutoSaveOn();});
+function slSetAutoSave(on){try{localStorage.setItem('sl-autosave',on?'on':'off');}catch(e){}showInfoToast(on?'New study sets will save automatically':'Auto-save is off. Use Save to keep a set');}
+function slAutoSaveNewSet(name){
+  if(!slAutoSaveOn()||activeSetContext||!lastResult)return;
+  if(!Object.keys(wzResultTabs||{}).some(m=>m.indexOf('__')!==0&&!/sl-fail/.test(String(wzResultTabs[m]).slice(0,200))))return;
+  const sess=buildSessionData();
+  const set={id:Date.now().toString(),name:(name||lastResult.topic||'Study set').slice(0,80),desc:'',sessions:[sess]};
+  studySets.unshift(set);
+  activeSetContext={setId:set.id,sessionId:sess.id,setName:set.name};
+  saveSets();
+  try{renderSets();}catch(e){}try{renderSlSets();}catch(e){}
+  wzApplySetContext();
+  const ind=document.getElementById('wzAutoSaveIndicator');
+  if(ind){ind.textContent='✓ Saved to your sets';ind.style.opacity='1';clearTimeout(ind._t);ind._t=setTimeout(()=>{ind.style.opacity='0';},2500);}
+}
 function autoSaveSetContext() {
   if (!activeSetContext) return;
   const set = studySets.find(s => s.id === activeSetContext.setId);
@@ -8718,8 +8759,29 @@ function wzUpdateModalNext() {
 }
 
 // ---- Step 2 ----
+/* "You already made a set from this file." Uploads are fingerprinted by
+   file name and content; if a saved set came from the same file, the step
+   before Generate offers to open it, which costs nothing, instead of making
+   it again. */
+function slSourceKey(){
+  try{
+    const fs=(uploadedFiles||[]).filter(f=>f.textContent||f.imageData);
+    if(!fs.length)return '';
+    return fs.map(f=>String(f.name||'').toLowerCase()+'#'+slSyncHash(String(f.textContent||'').slice(0,200000)+'|'+String(f.imageData||'').length)).sort().join('+');
+  }catch(e){return '';}
+}
+function slCheckDupe(){
+  const el=document.getElementById('slDupeBanner');if(!el)return;
+  const key=slSourceKey();let hit=null;
+  if(key)for(const set of studySets){const ss=(set.sessions||[]).find(x=>x.srcKey===key);if(ss){hit={set,ss};break;}}
+  if(!hit){el.hidden=true;el.innerHTML='';return;}
+  el.hidden=false;
+  el.innerHTML='<div><b>You already made a study set from this file</b><span>“'+escHtml(hit.set.name)+'”. Opening it is instant and doesn\'t use a generation.</span></div>'+
+    '<button onclick="loadSession(\''+hit.set.id+'\',\''+hit.ss.id+'\')">Open it</button>';
+}
 function wzGoStep2() {
   wzCloseModal();
+  slCheckDupe();setTimeout(slCheckDupe,1500);setTimeout(slCheckDupe,5000);
   document.getElementById('slHomeView').style.display = 'none';
   const s2 = document.getElementById('slStep2View');
   s2.style.display = 'block';
@@ -8874,6 +8936,7 @@ async function wzGenerate() {
     const fileCtx = uploadedFiles.filter(f=>f.textContent).map(f=>f.textContent).join('\n\n');
     wzFullContent = fileCtx || input || '';
     wzInitChat(wzFullContent);
+    slAutoSaveNewSet(resolvedTopic);
     try{
       var _s=lbLoadStats(),_today=new Date().toDateString(),_tk=(resolvedTopic||'').toLowerCase().slice(0,60);
       var _seen=((_s.topicHistory||{})[_tk]||[]).filter(function(d){return d===_today;}).length;
@@ -10285,6 +10348,21 @@ document.addEventListener('fullscreenchange', function() {
   <div class="settings-panel" id="sp-study">
     <div class="settings-panel-title">Study Preferences</div>
     <div class="settings-panel-sub">Set your defaults so StudLit knows exactly how you like to study.</div>
+
+    <div class="settings-section">
+      <div class="settings-section-label">Saving</div>
+      <div class="settings-row">
+        <div class="settings-row-left">
+          <div class="settings-row-title">Auto-save study sets</div>
+          <div class="settings-row-sub">Every new set is saved to your study sets as soon as it's made</div>
+        </div>
+        <label class="settings-toggle">
+          <input type="checkbox" id="autoSaveToggle" checked onchange="slSetAutoSave(this.checked)">
+          <div class="settings-toggle-track"></div>
+          <div class="settings-toggle-thumb"></div>
+        </label>
+      </div>
+    </div>
 
     <div class="settings-section">
       <div class="settings-section-label">Default Study Modes</div>

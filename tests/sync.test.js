@@ -37,13 +37,20 @@ const call = async (body) => { const r = await handler({ body: JSON.stringify(bo
   await call({ action: 'put', deletes: [{ id: '100', t: 30 }] });
   r = await call({ action: 'index' });
   assert.ok(!r.sets['100'] && r.deleted['100'] === 30);
-  // many quick uploads all land (no shared index to lose them)
-  for (let i = 0; i < 6; i++) await call({ action: 'put', sets: [{ id: 'q' + i, t: 100 + i, data: 'j:{}' }] });
+  // a stale index read drops an entry; the device's next request restores it
+  await call({ action: 'put', sets: [{ id: 'q1', t: 200, data: 'j:{}' }] });
+  const before = mem.get('u/user-a/index');
+  await call({ action: 'put', sets: [{ id: 'q2', t: 201, data: 'j:{}' }] });
+  mem.set('u/user-a/index', before);           // simulate the lost write
   r = await call({ action: 'index' });
-  assert.strictEqual(Object.keys(r.sets).filter((x) => x[0] === 'q').length, 6);
-  // only the newest version is kept
-  await call({ action: 'put', sets: [{ id: 'q0', t: 500, data: 'j:{"v":2}' }] });
-  assert.strictEqual([...mem.keys()].filter((x) => x.includes('/set/q0/')).length, 1);
+  assert.ok(!r.sets.q2);
+  await call({ action: 'put', have: [{ id: 'q1', t: 200 }, { id: 'q2', t: 201 }] });
+  r = await call({ action: 'index' });
+  assert.ok(r.sets.q1 && r.sets.q2);
+  // a lost delete marker is restored the same way
+  await call({ action: 'put', gone: [{ id: '100', t: 30 }] });
+  r = await call({ action: 'index' });
+  assert.strictEqual(r.deleted['100'], 30);
   r = await call({ action: 'put', sets: [{ id: '100', t: 25, data: 'j:{}' }] });
   assert.strictEqual(r.skipped[0].reason, 'deleted');
   // another user sees nothing of user-a

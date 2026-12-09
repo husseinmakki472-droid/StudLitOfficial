@@ -10,6 +10,20 @@
 const { guard } = require('./lib/guard');
 const { requirePlan } = require('./lib/auth');
 const { usageCost } = require('./lib/grounded');
+const { connectBlobs, blobStore } = require('./lib/blobs');
+const crypto = require('crypto');
+
+// Saved readings. The same slide image (same pixels, same known text) is read
+// once; uploading the same lecture again reuses what was read, which was about
+// $0.14 of a $0.37 set. Keyed by a hash of the image, so it is shared only
+// between identical pages and holds no account information. 30 days, and the
+// version is in the key so a change to the reading prompt starts fresh.
+const READ_VERSION = 'v1';
+const READ_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+function readKey(p) {
+  return READ_VERSION + '/' + crypto.createHash('sha256').update(p.data).update('|' + String(p.known || '').slice(0, 1500)).digest('hex');
+}
+function readStore() { try { return blobStore('page-reads'); } catch (e) { return null; } }
 
 const MAX_PAGES_PER_CALL = 3;
 
@@ -29,6 +43,7 @@ const SYSTEM = [
 ].join('\n');
 
 const handler = async (event) => {
+  connectBlobs(event);
   const g = guard(event, { name: 'read-pages', limit: 60, maxBytes: 4 * 1024 * 1024 });
   if (g.response) return g.response;
   const { headers: cors, body } = g;
@@ -44,8 +59,26 @@ const handler = async (event) => {
   const valid = pages.filter(p => Number.isInteger(p.n) && typeof p.data === 'string' && /^[A-Za-z0-9+/=]+$/.test(p.data.slice(0, 200)));
   if (!valid.length) return { statusCode: 400, headers: cors, body: JSON.stringify({ error: 'No pages to read.' }) };
 
+  // Pages already read before come straight from the saved readings.
+  const cache = readStore();
+  const cached = [];
+  let todo = valid;
+  if (cache) {
+    todo = [];
+    for (const p of valid) {
+      let hit = null;
+      try { hit = await cache.get(readKey(p), { type: 'json' }); } catch (e) { hit = null; }
+      if (hit && hit.at && Date.now() - hit.at < READ_TTL_MS) cached.push({ n: p.n, text: hit.text || '', unreadable: hit.unreadable || '' });
+      else todo.push(p);
+    }
+    if (!todo.length) {
+      console.log(JSON.stringify({ event: 'read_pages_cache', pages: valid.length, hits: cached.length }));
+      return { statusCode: 200, headers: cors, body: JSON.stringify({ pages: cached, cost: 0, cached: cached.length }) };
+    }
+  }
+
   const content = [];
-  for (const p of valid) {
+  for (const p of todo) {
     content.push({ type: 'text', text: 'Page ' + p.n + (p.known ? '\nKNOWN TEXT: ' + String(p.known).slice(0, 1500) : '') });
     content.push({ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + p.data, detail: 'high' } });
   }
@@ -78,11 +111,19 @@ const handler = async (event) => {
     console.log(JSON.stringify({ event: 'read_pages_cost', pages: valid.length, cost }));
     let parsed = {};
     try { parsed = JSON.parse(data.choices[0].message.content || '{}'); } catch (e) { parsed = {}; }
-    const wanted = new Set(valid.map(p => p.n));
+    const wanted = new Set(todo.map(p => p.n));
     const out = (Array.isArray(parsed.pages) ? parsed.pages : [])
       .filter(p => p && wanted.has(p.n))
       .map(p => ({ n: p.n, text: String(p.text || '').trim(), unreadable: String(p.unreadable || '').trim() }));
-    return { statusCode: 200, headers: cors, body: JSON.stringify({ pages: out, cost }) };
+    if (cache) {
+      for (const o of out) {
+        const src = todo.find(p => p.n === o.n);
+        if (!src) continue;
+        try { await cache.setJSON(readKey(src), { text: o.text, unreadable: o.unreadable, at: Date.now() }); } catch (e) { /* best effort */ }
+      }
+    }
+    if (cached.length) console.log(JSON.stringify({ event: 'read_pages_cache', pages: valid.length, hits: cached.length }));
+    return { statusCode: 200, headers: cors, body: JSON.stringify({ pages: cached.concat(out), cost, cached: cached.length }) };
   } catch (e) {
     clearTimeout(tid);
     return { statusCode: 504, headers: cors, body: JSON.stringify({ error: 'Reading these pages took too long.' }) };
