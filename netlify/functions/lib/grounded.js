@@ -684,6 +684,8 @@ async function runGrounded(o) {
             '- Mix levels: recall of definitions and facts, conceptual understanding, application to a scenario, comparison, cause and effect, analysis.\n' +
             '- Exactly one option is correct according to the source. The three distractors are plausible — drawn from related terms in the material — but clearly wrong by the source.\n' +
             '- Plain, direct wording. No trick phrasing, no "all of the above".\n' +
+            '- Each question is one clear sentence a professor would actually ask. Name the thing being asked about once, and never repeat the same phrase within a question (write "What separates r-selected from K-selected species?", not "What type of life histories are r- and K-selected life histories distinguished by?").\n' +
+            '- Every core item gets at least one question that tests its specific details (its traits, steps, numbers or examples), not only its name.\n' +
             '- explanation: why the answer is right according to the source, and why the tempting wrong options are wrong.\n' +
             'Return JSON {"questions":[{"question":"...","options":["A) ...","B) ...","C) ...","D) ..."],"correct":0,"explanation":"...","conceptIds":["C3"],"page":"p12","difficulty":"Easy|Medium|Hard","bloom":"remember|understand|apply|analyze|evaluate|create","topic":"source heading","subtopic":"..."}]}' });
         out[gi] = ((r && r.questions) || []).filter(q => Array.isArray(q.options) && q.options.length >= 2 && Number.isInteger(q.correct) && q.correct >= 0 && q.correct < q.options.length);
