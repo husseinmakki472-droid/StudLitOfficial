@@ -2487,6 +2487,9 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 [data-theme="light"] .wz-gen-item.ready{background:#e9faf1;border-color:#9fe3c0;color:#14653d}
 [data-theme="light"] .wz-gen-item.failed{background:#fff0f2;border-color:#f6b3bf;color:#9b1c33}
 [data-theme="light"] .wz-gen-hint{color:#7a7592}
+.notes-topic{font-size:24px;font-weight:800;letter-spacing:-.01em;color:#f0efff;margin:34px 0 14px;padding-bottom:10px;border-bottom:1px solid rgba(124,92,252,0.35)}
+.notes-topic:first-child{margin-top:6px}
+[data-theme="light"] .notes-topic{color:#15122a;border-bottom-color:#d8ccfb}
 .grader-field-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;display:block}
 .grader-file-note{font-size:12px;font-weight:600;color:rgba(240,239,255,0.45);margin-top:6px;min-height:0}
@@ -6106,6 +6109,8 @@ function notesCopyAll(){
   const body=document.getElementById('notesEditorBody');if(!body)return;
   const lines=[];
   body.querySelectorAll('.notes-editor-section').forEach(sec=>{
+    const tp=sec.previousElementSibling;
+    if(tp&&tp.classList.contains('notes-topic'))lines.push('\n'+tp.innerText.trim().toUpperCase()+'\n');
     const h=sec.querySelector('.notes-editable-heading').innerText.trim();
     if(h)lines.push(h+'\n');
     const ov=sec.querySelector('.notes-overview');
@@ -6156,7 +6161,7 @@ async function runStudyJob(...args){
   try{window.slLastTiming={steps:(data&&data.coverage&&data.coverage.timing)||null,serverSeconds:data&&data.costs&&data.costs.seconds,waitSeconds:Math.round((tServer-tStart)/100)/10,figureSeconds:Math.round((Date.now()-tServer)/100)/10,pages:files.reduce((n,f)=>n+(f&&f.pageCount||0),0),at:new Date().toISOString()};}catch(_){}
   return data;
 }
-const SL_FIG_MAX=10, SL_FIG_W=760;
+const SL_FIG_MAX=40, SL_FIG_W=720;
 let _slFigDb=null;
 function slFigDb(){
   if(_slFigDb)return _slFigDb;
@@ -6379,11 +6384,15 @@ function renderNotesHTML(topic, d){
     formulas: Array.isArray(s.formulas) ? s.formulas : [],
     table: s.table || null,
     figure: s.figure || null,
+    topic: s.topic || '',
   }));
 
+  // Topic headings: a new one wherever the topic changes, so 200 slides read
+  // as a handful of chapters with their sections underneath.
   const sHtml=sections.map((s,i)=>{
     const innerHtml=notesEditableHTML(s);
-    return`<div class="notes-editor-section" data-idx="${i}" style="animation-delay:${i*.05}s"><button class="notes-section-del" onclick="notesDeleteSection(this)" title="Delete section">✕</button><div class="notes-editable-heading" contenteditable="true" spellcheck="true" data-placeholder="Section heading…">${escHtml(s.heading||'')}</div>${notesOverviewHTML(s)}${notesFigureHTML(s)}<div class="notes-editable-content" contenteditable="true" spellcheck="true" data-placeholder="Write your notes here…">${innerHtml}</div>${notesFormulasHTML(s)}${notesTableHTML(s)}${notesExtrasHTML(s)}</div>`;
+    const topicHead=(s.topic&&(i===0||s.topic!==(sections[i-1]||{}).topic))?'<h2 class="notes-topic">'+escHtml(s.topic)+'</h2>':'';
+    return topicHead+`<div class="notes-editor-section" data-idx="${i}" style="animation-delay:${i*.05}s"><button class="notes-section-del" onclick="notesDeleteSection(this)" title="Delete section">✕</button><div class="notes-editable-heading" contenteditable="true" spellcheck="true" data-placeholder="Section heading…">${escHtml(s.heading||'')}</div>${notesOverviewHTML(s)}${notesFigureHTML(s)}<div class="notes-editable-content" contenteditable="true" spellcheck="true" data-placeholder="Write your notes here…">${innerHtml}</div>${notesFormulasHTML(s)}${notesTableHTML(s)}${notesExtrasHTML(s)}</div>`;
   }).join('');
   const toolbar=`<div class="notes-toolbar"><button class="notes-toolbar-btn" onclick="notesFormat('bold')" title="Bold"><b>B</b></button><button class="notes-toolbar-btn" onclick="notesFormat('italic')" title="Italic"><i>I</i></button><button class="notes-toolbar-btn" onclick="notesFormat('underline')" title="Underline"><u>U</u></button><button class="notes-toolbar-btn" onclick="notesFormat('strikeThrough')" title="Strikethrough"><s>S</s></button><div class="notes-toolbar-sep"></div><button class="notes-toolbar-btn" onclick="notesFormat('insertUnorderedList')" title="Bullet list">• List</button><button class="notes-toolbar-btn" onclick="notesFormat('insertOrderedList')" title="Numbered list">1. List</button><div class="notes-toolbar-sep"></div><button class="notes-toolbar-btn" onclick="notesFormat('removeFormat')" title="Clear formatting">✕ Format</button><div class="notes-toolbar-sep" style="margin-left:auto"></div><button class="notes-toolbar-btn" onclick="notesCopyAll()" title="Copy all notes">⎘ Copy</button></div>`;
   return`${resultHeader('notes',t,[{text:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 2v20M12 7h4M12 11h4"/></svg> Study Notes',accent:true},{text:'Editable'}])}<div id="notesEditorBody" data-topic="${escHtml(t)}">${toolbar}${sHtml}<button class="notes-add-section-btn" onclick="notesAddSection()">＋ Add Section</button></div>`;
@@ -6870,7 +6879,7 @@ function renderQuizQuestion(){
   if(quizCurrent>=quizData.length)return renderQuizScore();
   quizQStart=Date.now();
   const q=quizData[quizCurrent];const letters=['A','B','C','D'];
-  return`<div><div class="quiz-q-header"><div class="quiz-progress-num">Question ${quizCurrent+1} of ${quizData.length}</div><div style="display:flex;align-items:center;gap:8px"><div class="quiz-difficulty">${q.difficulty}</div><button class="quiz-star-btn${quizIsStarred(q)?' starred':''}" id="quizStarBtn" aria-pressed="${quizIsStarred(q)?'true':'false'}" title="Save this question to review later" onclick="quizToggleStar()">${quizIsStarred(q)?'★ Starred':'☆ Star'}</button><button onclick="quizSkip()" style="background:none;border:1px solid rgba(248,113,113,0.3);cursor:pointer;font-size:11px;color:rgba(248,113,113,0.5);padding:3px 8px;border-radius:10px;transition:all .15s" onmouseover="this.style.color='rgba(248,113,113,0.9)';this.style.borderColor='rgba(248,113,113,0.6)'" onmouseout="this.style.color='rgba(248,113,113,0.5)';this.style.borderColor='rgba(248,113,113,0.3)'" title="Skip this question">Skip →</button></div></div><div class="fc-progress-bar-wrap"><div class="fc-progress-bar" style="width:${quizCurrent/quizData.length*100}%"></div></div><div class="quiz-question" style="margin-top:16px">${escHtml(q.q)}</div><div class="quiz-options">${q.opts.map((o,i)=>`<div class="quiz-option" onclick="quizSelect(this,${i},${q.correct})"><div class="quiz-opt-letter">${letters[i]}</div><span>${escHtml(o)}</span></div>`).join('')}</div><div class="quiz-feedback" id="quizFeedback"></div></div>`;
+  return`<div><div class="quiz-q-header"><div class="quiz-progress-num">Question ${quizCurrent+1} of ${quizData.length}</div><div style="display:flex;align-items:center;gap:8px"><div class="quiz-difficulty">${q.difficulty}</div><button class="quiz-star-btn${quizIsStarred(q)?' starred':''}" id="quizStarBtn" aria-pressed="${quizIsStarred(q)?'true':'false'}" title="Save this question to review later" onclick="quizToggleStar()">${quizIsStarred(q)?'★ Starred':'☆ Star'}</button><button onclick="quizSkip()" style="background:none;border:1px solid rgba(248,113,113,0.3);cursor:pointer;font-size:11px;color:rgba(248,113,113,0.5);padding:3px 8px;border-radius:10px;transition:all .15s" onmouseover="this.style.color='rgba(248,113,113,0.9)';this.style.borderColor='rgba(248,113,113,0.6)'" onmouseout="this.style.color='rgba(248,113,113,0.5)';this.style.borderColor='rgba(248,113,113,0.3)'" title="Skip this question">Skip →</button></div></div><div class="fc-progress-bar-wrap"><div class="fc-progress-bar" style="width:${quizCurrent/quizData.length*100}%"></div></div><div class="quiz-question" style="margin-top:16px">${escHtml(q.q)}</div><div class="quiz-options">${q.opts.map((o,i)=>`<div class="quiz-option" onclick="quizSelect(this,${i},${q.correct})"><div class="quiz-opt-letter">${letters[i]}</div><span>${escHtml(String(o).replace(/^\s*\(?[A-Da-d][).:]\s+/,''))}</span></div>`).join('')}</div><div class="quiz-feedback" id="quizFeedback"></div></div>`;
 }
 function quizSelect(el,picked,correct){
   const timeMs=Date.now()-quizQStart;

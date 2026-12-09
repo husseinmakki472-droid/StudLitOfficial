@@ -673,14 +673,20 @@ async function runGrounded(o) {
     genJobs.push(Promise.all(groups.map((g, gi) => limit(async () => {
       if (Date.now() > deadline) return;
       const ids = pagesOfGroup(g);
+      // A deck a student can actually finish: a card for each key idea, with
+      // its related details inside the answer rather than on cards of their
+      // own. 266 slides used to give 1,051 cards.
+      const core = g.filter(c => c.importance === 'core').length;
+      const supporting = g.filter(c => c.importance === 'supporting').length;
+      const n = Math.max(2, Math.min(10, core + Math.ceil(supporting / 3)));
       try {
         const r = await call({ tag: 'flashcards', model: MODEL_FAST, maxTokens: 9000, timeoutMs: 170000, temperature: 0.3,
           system: 'You write flashcards that each test exactly one thing from the course material.\n' + GROUND_RULES + lang,
           user: 'SOURCE PAGES:\n' + pageText.contextFor(ids, 0, 12000) + '\n\nINVENTORY:\n' + conceptLines(g) +
-            '\n\nWrite flashcards so that EVERY inventory item is tested by at least one card.\n' +
-            '- One fact per card. An item that holds a list, several numbers or several steps becomes several cards.\n' +
-            '- front: a precise question with one correct answer. Vary the form: definition, why, how, compare, which-example, what-number.\n' +
-            '- back: the answer from the source in one or two sentences, detailed enough to learn from.\n' +
+            '\n\nWrite about ' + n + ' flashcards: one for each key idea in this material.\n' +
+            '- Every core item gets its own card. Supporting items go into the answer of the card they belong to (its traits, steps, numbers or examples). Minor details only when they are something a test would ask.\n' +
+            '- front: one clear question with one correct answer. Vary the form: definition, why, how, compare, which-example, what-number.\n' +
+            '- back: explain the answer in plain words a student understands, in one to three short sentences. Keep every term, name and number exactly as the source has it, but do not just copy the slide sentence.\n' +
             '- No two cards may test the same thing.\n' +
             'Return JSON {"cards":[{"front":"...","back":"...","conceptIds":["C3"],"page":"p12","difficulty":"easy|medium|hard","bloom":"remember|understand|apply|analyze|evaluate|create","topic":"source heading","subtopic":"..."}]}' });
         out[gi] = (r && r.cards) || [];
@@ -699,14 +705,17 @@ async function runGrounded(o) {
     genJobs.push(Promise.all(groups.map((g, gi) => limit(async () => {
       if (Date.now() > deadline) return;
       const ids = pagesOfGroup(g);
-      const weighty = g.filter(c => c.importance !== 'detail').length;
-      const n = Math.max(3, Math.min(15, Math.round(weighty * 0.7 + (g.length - weighty) * 0.25)));
+      // A question for each core idea and some supporting ones: enough to test
+      // the material, few enough to finish (it used to be 982 for 266 slides).
+      const core = g.filter(c => c.importance === 'core').length;
+      const supporting = g.filter(c => c.importance === 'supporting').length;
+      const n = Math.max(2, Math.min(8, Math.round(core * 0.8 + supporting * 0.25)));
       try {
         const r = await call({ tag: 'quiz', model: MODEL_FAST, maxTokens: 9000, timeoutMs: 170000, temperature: 0.4,
           system: 'You write fair, unambiguous multiple-choice questions from course material.\n' + GROUND_RULES + lang,
           user: 'SOURCE PAGES:\n' + pageText.contextFor(ids, 0, 12000) + '\n\nINVENTORY:\n' + conceptLines(g) +
             '\n\nWrite ' + n + ' multiple-choice questions on this material. Overall difficulty: ' + diff + '.\n' +
-            '- Cover the core and supporting items first; spread the questions across the items rather than repeating one.\n' +
+            '- Cover the core items first, then the most testable supporting items; spread the questions across the items rather than repeating one.\n' +
             '- Mix levels: recall of definitions and facts, conceptual understanding, application to a scenario, comparison, cause and effect, analysis.\n' +
             '- Exactly one option is correct according to the source. The three distractors are plausible — drawn from related terms in the material — but clearly wrong by the source.\n' +
             '- Plain, direct wording. No trick phrasing, no "all of the above".\n' +
@@ -816,7 +825,9 @@ async function runGrounded(o) {
   };
   // The quiz is held to the core and supporting items: a question per minor
   // aside would bury the important ones.
-  const targetFor = mode => mode === 'quiz' ? concepts.filter(c => c.importance !== 'detail') : concepts;
+  // Notes cover every item; cards and quiz must test every core idea (their
+  // details live inside those cards and questions, and in the notes).
+  const targetFor = mode => (mode === 'quiz' || mode === 'flashcards') ? concepts.filter(c => c.importance === 'core') : concepts;
   const translated = !!lang;
   const missingFor = mode => { const items = itemsFor(mode); return targetFor(mode).filter(c => !coveredBy(c, items, translated)); };
 
@@ -869,7 +880,7 @@ async function runGrounded(o) {
             const r = await call({ tag: 'flashcards', model: MODEL_FAST, maxTokens: 6000, temperature: 0.2,
               system: 'You write flashcards that each test exactly one thing.\n' + GROUND_RULES + lang,
               user: 'SOURCE PAGES:\n' + pageText.contextFor(ids, 0, 10000) + '\n\nINVENTORY (each needs a card):\n' + conceptLines(g) +
-                '\n\nWrite one card per item (more if an item holds several facts). Return JSON {"cards":[{"front":"...","back":"...","conceptIds":["C3"],"page":"p12","difficulty":"easy|medium|hard","bloom":"remember|understand|apply|analyze","topic":"...","subtopic":"..."}]}' });
+                '\n\nWrite one card per item. The back explains it in plain words in one to three short sentences, keeping terms and numbers exact. Return JSON {"cards":[{"front":"...","back":"...","conceptIds":["C3"],"page":"p12","difficulty":"easy|medium|hard","bloom":"remember|understand|apply|analyze","topic":"...","subtopic":"..."}]}' });
             extra.push(...((r && r.cards) || []));
           } else {
             const r = await call({ tag: 'quiz', model: MODEL_FAST, maxTokens: 6000, temperature: 0.3,
@@ -956,6 +967,11 @@ async function runGrounded(o) {
       .sort((a, b) => (firstOrder(a) - firstOrder(b)) || (a._i - b._i))
       .map(s => { delete s._i; delete s._g; s.pages = pagesOf(s); return s; });
     results.notes.sections = mergeNoteSections(results.notes.sections).map(withLabel);
+    results.notes.sections.forEach(tidyOverview);
+    if (Date.now() < hardStop - 45 * 1000) {
+      try { await groupNoteTopics(call, results.notes.sections, lang); }
+      catch (e) { warnings.push('Notes were not grouped into topics (' + e.message + ').'); }
+    }
   }
   if (results.flashcards) {
     const seen = new Set();
@@ -1162,6 +1178,44 @@ function uniqueBy(list, text) {
   return out;
 }
 
+
+/* "In short, this section discusses natural hazards." says nothing: drop it.
+   A real summary keeps its words, minus a leading "In short," (the label
+   already says it). */
+function tidyOverview(s) {
+  if (!s || !s.overview) return;
+  let o = String(s.overview).replace(/^\s*in short[,:]?\s*/i, '').trim();
+  if (/^(this|the) (section|slide|part|page)s? (discuss|cover|describ|explain|introduc|present|outline|focus|look|talk)/i.test(o)) o = '';
+  s.overview = o ? o.charAt(0).toUpperCase() + o.slice(1) : '';
+}
+
+/* Long notes read like a slide dump when every slide is its own section.
+   One cheap call sees only the headings and splits them into topics, the way
+   a textbook chapter is laid out. It can't change a fact: it only names runs
+   of consecutive sections, using the material's own wording. */
+async function groupNoteTopics(call, sections, lang) {
+  if (!Array.isArray(sections) || sections.length < 8) return;
+  const lines = sections.map((s, i) => i + '. ' + String(s.heading || '').slice(0, 90) + (s.pageLabel ? ' [' + s.pageLabel + ']' : '')).join('\n');
+  const want = Math.max(3, Math.min(24, Math.round(sections.length / 7)));
+  const r = await call({ tag: 'notes', model: MODEL_FAST, maxTokens: 2500, timeoutMs: 60000, temperature: 0,
+    system: 'You organise study notes into topics. You only group and name; you never add content.' + (lang || ''),
+    user: 'These are the section headings of a set of study notes, in order:\n' + lines +
+      '\n\nSplit them into about ' + want + ' topics, the way a textbook chapter is divided. Each topic is a run of consecutive sections. ' +
+      'Name each topic with a short title taken from the material\'s own wording (a chapter title or a heading that covers the run). ' +
+      'Return JSON {"topics":[{"title":"...","start":0}]} with start = the number of the first section in that topic, in increasing order, the first start being 0.' });
+  const topics = ((r && r.topics) || [])
+    .map(t => ({ title: String((t && t.title) || '').trim().slice(0, 80), start: Number(t && t.start) }))
+    .filter(t => t.title && Number.isInteger(t.start) && t.start >= 0 && t.start < sections.length)
+    .sort((a, b) => a.start - b.start)
+    .filter((t, i, arr) => i === 0 || t.start !== arr[i - 1].start);
+  if (topics.length < 2) return;
+  topics[0].start = 0;
+  topics.forEach((t, i) => {
+    const end = i + 1 < topics.length ? topics[i + 1].start : sections.length;
+    for (let k = t.start; k < end; k++) sections[k].topic = t.title;
+  });
+}
+
 function mergeNoteSections(sections) {
   const out = [];
   const pageSet = s => new Set(Array.isArray(s.pages) ? s.pages : []);
@@ -1169,7 +1223,10 @@ function mergeNoteSections(sections) {
   for (const s of sections) {
     const prev = out[out.length - 1];
     const a = prev && pageSet(prev), b = pageSet(s);
-    if (!prev || !(subset(a, b) || subset(b, a))) { out.push(s); continue; }
+    // Same pages, or the same heading on the next slides ("Atoms and
+    // Elements" over three slides is one section, not three).
+    const sameHeading = prev && norm(prev.heading || '') && norm(prev.heading || '') === norm(s.heading || '');
+    if (!prev || !(subset(a, b) || subset(b, a) || sameHeading)) { out.push(s); continue; }
     // Keep the first section's heading unless the other's covers more pages.
     const wider = b.size > a.size ? s : prev;
     const merged = Object.assign({}, prev);
@@ -1338,7 +1395,7 @@ async function checkAgainstSource({ apiKey, files, claims, hardStop, langInstr, 
   return verdicts;
 }
 
-module.exports = { splitSentences,
+module.exports = { splitSentences, tidyOverview, groupNoteTopics,
   AI_ERRORS, noteAiError, isFatalAiError,
   runGrounded, toPages, chunkPages, coveredBy, norm, fragmentsOf, contentWords,
   balanceAnswers, mergeNoteSections, checkAgainstSource, pagesForClaims, remapLetters,
