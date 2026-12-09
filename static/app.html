@@ -8057,8 +8057,21 @@ function wzLeaveSet() {
 function slAutoSaveOn(){try{return localStorage.getItem('sl-autosave')!=='off';}catch(e){return true;}}
 document.addEventListener('DOMContentLoaded',()=>{const t=document.getElementById('autoSaveToggle');if(t)t.checked=slAutoSaveOn();});
 function slSetAutoSave(on){try{localStorage.setItem('sl-autosave',on?'on':'off');}catch(e){}showInfoToast(on?'New study sets will save automatically':'Auto-save is off. Use Save to keep a set');}
+/* An auto-saved set is named after the student's file: "Lecture 7 - Population
+   Ecology.pdf" becomes "Lecture 7 - Population Ecology". Several files add
+   "+ 2 more". Pasted text and links have no file name, so those keep the
+   topic the AI found. The student can rename the set at any time. */
+function slFileSetName(){
+  const files=(uploadedFiles||[]).filter(f=>f&&f.name&&f.type!=='URL'&&f.type!=='Text');
+  if(!files.length)return '';
+  let n=String(files[0].name).replace(/\.[a-z0-9]{1,5}$/i,'').replace(/[_]+/g,' ').replace(/\s+/g,' ').trim();
+  if(!n)return '';
+  if(files.length>1)n+=' + '+(files.length-1)+' more';
+  return n.slice(0,80);
+}
 function slAutoSaveNewSet(name){
   if(!slAutoSaveOn()||activeSetContext||!lastResult)return;
+  name=slFileSetName()||name;
   if(!Object.keys(wzResultTabs||{}).some(m=>m.indexOf('__')!==0&&!/sl-fail/.test(String(wzResultTabs[m]).slice(0,200))))return;
   const sess=buildSessionData();
   const set={id:Date.now().toString(),name:(name||lastResult.topic||'Study set').slice(0,80),desc:'',sessions:[sess]};
