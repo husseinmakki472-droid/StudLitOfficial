@@ -2395,6 +2395,14 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 .grader-textarea{width:100%;background:rgba(255,255,255,0.03);border:1.5px solid rgba(255,255,255,0.07);border-radius:20px;padding:16px 18px;font-family:'Poppins',sans-serif;font-size:14px;color:#f0efff;line-height:1.8;outline:none;resize:vertical;min-height:280px;transition:border-color .2s;box-sizing:border-box;margin-bottom:0}
 .grader-textarea:focus{border-color:rgba(124,92,252,0.45)}
 .grader-textarea::placeholder{color:rgba(240,239,255,0.18)}
+.grade-rubric{margin:14px 0 16px;padding:14px 16px;border:1px solid rgba(124,92,252,0.3);border-radius:14px;background:rgba(124,92,252,0.06)}
+.grade-rubric-head{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:14px;margin-bottom:10px}
+.grade-rubric-head b{font-size:18px;color:#7c5cfc}
+.grade-rubric-row{padding:8px 0;border-top:1px solid rgba(124,92,252,0.15)}
+.grade-rubric-top{display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:600}
+.grade-rubric-bar{height:5px;border-radius:5px;background:rgba(124,92,252,0.15);margin:6px 0 5px;overflow:hidden}
+.grade-rubric-bar i{display:block;height:100%;background:#7c5cfc;border-radius:5px}
+.grade-rubric-note{font-size:12.5px;line-height:1.5;opacity:.75}
 .grader-field-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;display:block}
 .grader-file-note{font-size:12px;font-weight:600;color:rgba(240,239,255,0.45);margin-top:6px;min-height:0}
@@ -7163,7 +7171,7 @@ async function handleFileUpload(input){
   const typeLabel=slFileTypeLabel(lname,file.type);
   const fileObj={name:file.name,type:typeLabel,icon,mimeType:file.type,reading:true};
   uploadedFiles.push(fileObj);renderFileList();
-  if(!document.getElementById('studyInput')?.value){const si=document.getElementById('studyInput');if(si){si.value=`Lesson from: ${file.name}`;updateCharCount();}}
+  if(!document.getElementById('studyInput')?.value){const si=document.getElementById('studyInput');if(si){si.value=file.name.replace(/\.[a-z0-9]{1,5}$/i,'').replace(/[_]+/g,' ').replace(/\s+/g,' ').trim()||file.name;updateCharCount();}}
   try{await slReadFileContent(file,fileObj);}catch(e){fileObj.readError=e.message||'Read failed';console.warn('File read error:',e);}
   fileObj.reading=false;renderFileList();
 }
@@ -7493,6 +7501,16 @@ function renderGradeResult(data) {
   if (o.summary) html += '<div class="grade-overall-summary">' + escHtml(o.summary) + '</div>';
   if (data.truncated) html += '<div class="grade-overall-summary" style="opacity:.7">This paper is very long, so only the first 10,000 words or so were graded.</div>';
   html += '</div></div>';
+  if (data.rubric && Array.isArray(data.rubric.items) && data.rubric.items.length) {
+    var rb = data.rubric;
+    html += '<div class="grade-rubric"><div class="grade-rubric-head"><span>Rubric score</span><b>' + escHtml(String(rb.earned)) + ' / ' + escHtml(String(rb.total)) + '</b></div>';
+    rb.items.forEach(function (it) {
+      var pct = it.max ? Math.round(100 * it.earned / it.max) : 0;
+      html += '<div class="grade-rubric-row"><div class="grade-rubric-top"><span>' + escHtml(it.criterion) + '</span><b>' + escHtml(String(it.earned)) + ' / ' + escHtml(String(it.max)) + '</b></div>' +
+        '<div class="grade-rubric-bar"><i style="width:' + pct + '%"></i></div>' + (it.comment ? '<div class="grade-rubric-note">' + escHtml(it.comment) + '</div>' : '') + '</div>';
+    });
+    html += '</div>';
+  }
   if (criteria.length) {
     html += '<div class="grade-criteria-grid">';
     criteria.forEach(function(c) {
@@ -9167,7 +9185,7 @@ async function wzHandleModalFiles(input) {
     uploadedFiles.push(fileObj);
     wzRenderModalFiles();
     if (!document.getElementById('studyInput')?.value) {
-      const _si = document.getElementById('studyInput'); if (_si) { _si.value = 'Lesson from: ' + file.name; updateCharCount(); }
+      const _si = document.getElementById('studyInput'); if (_si) { _si.value = file.name.replace(/\.[a-z0-9]{1,5}$/i,'').replace(/[_]+/g,' ').replace(/\s+/g,' ').trim() || file.name; updateCharCount(); }
     }
     try { await slReadFileContent(file, fileObj); } catch(e) { fileObj.readError = e.message || 'Read failed'; }
     fileObj.reading = false;
@@ -9933,7 +9951,7 @@ function wzShowTab(mode) {
   }
 }
 
-const WZ_MODE_DESCS = {podcast:'Two hosts talk through your material, about 10 minutes',notes:'Organized section-by-section notes',quiz:'Multiple choice questions & answers',flashcards:'Active recall flip cards',tutor:'In-depth guided lesson',practicetest:'Written short-answer assessment',fitb:'Fill-in-the-blank sentences',summary:'Overview, key points & takeaway',keyconcepts:'Glossary of important terms',studyplan:'Day-by-day study roadmap',solve:'Step-by-step problem breakdown'};
+const WZ_MODE_DESCS = {podcast:'Two hosts talk through your material, about 5 to 10 minutes',notes:'Organized section-by-section notes',quiz:'Multiple choice questions & answers',flashcards:'Active recall flip cards',tutor:'In-depth guided lesson',practicetest:'Written short-answer assessment',fitb:'Fill-in-the-blank sentences',summary:'Overview, key points & takeaway',keyconcepts:'Glossary of important terms',studyplan:'Day-by-day study roadmap',solve:'Step-by-step problem breakdown'};
 
 function wzAddMethod() {
   const available = Object.keys(WZ_MODE_NAMES).filter(m => !wzResultTabs[m]);

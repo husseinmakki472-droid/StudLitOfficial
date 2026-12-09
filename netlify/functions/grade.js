@@ -6,6 +6,10 @@ const PAPER_MAX = 60000;
 const RUBRIC_MAX = 15000;
 const FRIENDLY = 'Something went wrong grading your paper. You weren\'t charged — try again.';
 
+function letterFor(n) {
+  return n >= 97 ? 'A+' : n >= 93 ? 'A' : n >= 90 ? 'A-' : n >= 87 ? 'B+' : n >= 83 ? 'B' : n >= 80 ? 'B-' : n >= 77 ? 'C+' : n >= 73 ? 'C' : n >= 70 ? 'C-' : n >= 67 ? 'D+' : n >= 63 ? 'D' : n >= 60 ? 'D-' : 'F';
+}
+
 const handler = async (event) => {
   // Every call is a full gpt-4o pass over a whole paper — 10 per IP per hour.
   const g = guard(event, { name: 'grade', limit: 10, maxBytes: 1024 * 1024 });
@@ -44,6 +48,12 @@ CRITICAL GRADING RULES — YOU MUST FOLLOW THESE:
 Grade on a 0-100 scale across 5 criteria. Return this exact JSON structure:
 {"overall":{"grade":"B+","score":87,"summary":"2-3 sentences summarising the overall quality and main strengths/weaknesses"},"criteria":[{"name":"Thesis & Argument","score":88,"grade":"B+","feedback":"3-4 specific sentences about how well the main argument or thesis is developed, supported, and communicated"},{"name":"Evidence & Support","score":85,"grade":"B","feedback":"3-4 sentences on use of evidence, examples, citations, or data to support claims"},{"name":"Structure & Organization","score":90,"grade":"A-","feedback":"3-4 sentences on logical flow, paragraph transitions, introduction, body, and conclusion"},{"name":"Writing Style & Grammar","score":86,"grade":"B+","feedback":"3-4 sentences on clarity, word choice, grammar, punctuation, and academic tone"},{"name":"Critical Thinking","score":82,"grade":"B","feedback":"3-4 sentences on depth of analysis, original insights, and engagement with complexity"}],"strengths":["Specific strength 1","Specific strength 2","Specific strength 3","Specific strength 4","Specific strength 5"],"improvements":["Specific actionable improvement 1","Specific actionable improvement 2","Specific actionable improvement 3","Specific actionable improvement 4","Specific actionable improvement 5"],"comments":"4-6 sentences of detailed overall commentary. Synthesise the evaluation, highlight the most important things to address, and give concrete actionable guidance the student can apply immediately."}
 
+When a GRADING RUBRIC is given, ALSO include a "rubric" object scored on the rubric's own scale:
+"rubric":{"items":[{"criterion":"name from the rubric","earned":3,"max":5,"comment":"1-2 sentences: what earned or lost points, naming any requirement the paper misses"}]}
+- One item per rubric criterion, using the rubric's names and point values. If the rubric gives percentages instead of points, use max = the percentage.
+- Score strictly against what the rubric asks for. A requirement the paper does not meet (for example "cite sources" with no sources) must lose most of that criterion's points.
+- The overall score must equal the rubric total as a percentage.
+
 Grade scale: 97+=A+, 93-96=A, 90-92=A-, 87-89=B+, 83-86=B, 80-82=B-, 77-79=C+, 73-76=C, 70-72=C-, 67-69=D+, 63-66=D, 60-62=D-, 0-59=F`;
 
   let userMsg = '';
@@ -80,6 +90,23 @@ Grade scale: 97+=A+, 93-96=A, 90-92=A-, 87-89=B+, 83-86=B, 80-82=B-, 77-79=C+, 7
     try { parsed = JSON.parse(content); }
     catch (e) { return fail('Failed to parse grading response'); }
     if (!parsed || !parsed.overall) return fail('Grading response missing overall grade');
+    // Rubric scores: keep only sane items, and make the overall grade match them.
+    if (rubric && parsed.rubric && Array.isArray(parsed.rubric.items)) {
+      const items = parsed.rubric.items.map(it => ({
+        criterion: String(it && it.criterion || '').slice(0, 120),
+        max: Math.max(0, Number(it && it.max) || 0),
+        earned: Math.max(0, Number(it && it.earned) || 0),
+        comment: String(it && it.comment || '').slice(0, 600),
+      })).filter(it => it.criterion && it.max > 0).map(it => Object.assign(it, { earned: Math.min(it.earned, it.max) }));
+      if (items.length) {
+        const total = items.reduce((a, it) => a + it.max, 0);
+        const earned = items.reduce((a, it) => a + it.earned, 0);
+        const pct = Math.round((earned / total) * 100);
+        parsed.rubric = { items, total: Math.round(total * 10) / 10, earned: Math.round(earned * 10) / 10 };
+        parsed.overall.score = pct;
+        parsed.overall.grade = letterFor(pct);
+      } else delete parsed.rubric;
+    } else delete parsed.rubric;
     if (paper.length > PAPER_MAX) parsed.truncated = true;
 
     return {
