@@ -72,7 +72,8 @@ const handler = async (event) => {
 
     // The trial is offered once. Without this check, cancelling and
     // resubscribing would hand out a fresh free trial every time.
-    if (TRIAL_DAYS > 0 && !ent.trialStart) {
+    const trialElsewhere = await require('./lib/identity').trialUsedByEmail(user);
+    if (TRIAL_DAYS > 0 && !ent.trialStart && !trialElsewhere) {
       params.subscription_data.trial_period_days = TRIAL_DAYS;
     }
 

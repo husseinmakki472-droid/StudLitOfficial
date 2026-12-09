@@ -4270,6 +4270,7 @@ async function slSubmitAuth(e) {
     }
 
     if (slAuthMode === 'signup') {
+      if (slIsThrowaway(email)) { slAuthMsg(SL_THROWAWAY_MSG); return; }
       const { data, error } = await slAuth.client.auth.signUp({
         email: email.trim(), password: password,
       });
@@ -9610,7 +9611,7 @@ const SL_FAIL_FILE='<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none
 /* Every error in the app goes through here. Students get plain words; the
    technical detail goes to the console for debugging. Messages the server
    wrote for people (sign in, plan limits) are shown as they are. */
-const SL_FRIENDLY_CODES=['signin_required','upgrade_required','pro_cap','usage_unavailable'];
+const SL_FRIENDLY_CODES=['signin_required','upgrade_required','pro_cap','usage_unavailable','email_not_allowed'];
 function slIsNetworkError(msg){return /failed to fetch|networkerror|load failed|network request failed|internet connection/i.test(String(msg||''));}
 function slErrorHTML(err,opts){
   const o=opts||{};
@@ -11597,10 +11598,16 @@ async function slOAuth(provider){
     if(b)b.disabled=false;
   }
 }
+/* Throwaway inboxes get no free generations (the server enforces it); say so
+   before the student signs up with one rather than after. */
+const SL_THROWAWAY=['mailinator.com','guerrillamail.com','sharklasers.com','grr.la','temp-mail.org','temp-mail.io','tempmail.com','tempmail.net','10minutemail.com','yopmail.com','yopmail.net','trashmail.com','throwawaymail.com','dispostable.com','getnada.com','maildrop.cc','fakeinbox.com','emailondeck.com','mohmal.com','1secmail.com','burnermail.io','mailnesia.com','tempinbox.com','minuteinbox.com','dropmail.me','discard.email','moakt.com','tmpmail.org','emailfake.com'];
+function slIsThrowaway(em){var d=String(em||'').toLowerCase().split('@')[1]||'';return SL_THROWAWAY.some(function(x){return d===x||d.endsWith('.'+x);});}
+const SL_THROWAWAY_MSG='Please use your real email (school or personal). Temporary email addresses can\'t get free generations.';
 async function slMagicLink(){
   if(!slAuth.client){slAuthMsg('Accounts are not available right now.');return;}
   var em=(document.getElementById('authEmail').value||'').trim();
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){slAuthMsg('Type your email above first, then tap the link option.');document.getElementById('authEmail').focus();return;}
+  if(slIsThrowaway(em)){slAuthMsg(SL_THROWAWAY_MSG);return;}
   try{
     var r=await slAuth.client.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+'/app.html'}});
     if(r&&r.error)throw r.error;

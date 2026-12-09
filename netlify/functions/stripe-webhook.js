@@ -52,7 +52,30 @@ function userIdOf(obj) {
 // Anything that still entitles the holder to use the product.
 const LIVE = ['trialing', 'active', 'past_due'];
 
-async function syncSubscription(sub) {
+// One free trial per card. When a trial starts, remember the card's
+// fingerprint (Stripe's id for the physical card, the same across accounts).
+// If that card already had a trial on another account, end this trial now so
+// the normal price is charged immediately.
+async function enforceOneTrialPerCard(stripe, sub, userId) {
+  if (sub.status !== 'trialing') return false;
+  let fingerprint = null;
+  try {
+    const pmId = typeof sub.default_payment_method === 'string' ? sub.default_payment_method : sub.default_payment_method && sub.default_payment_method.id;
+    if (pmId) {
+      const pm = await stripe.paymentMethods.retrieve(pmId);
+      fingerprint = pm && pm.card && pm.card.fingerprint;
+    }
+  } catch (e) { console.error('trial_card_lookup_failed', e.message); }
+  let email = null;
+  try { const { data } = await admin().auth.admin.getUserById(userId); email = data && data.user && data.user.email; } catch (e) { /* optional */ }
+  const reused = await require('./lib/identity').recordTrial(userId, email, fingerprint);
+  if (!reused) return false;
+  const ended = await stripe.subscriptions.update(sub.id, { trial_end: 'now', proration_behavior: 'none' });
+  console.log(JSON.stringify({ event: 'trial_ended_card_reused', userId, sub: sub.id, status: ended.status }));
+  return ended;
+}
+
+async function syncSubscription(sub, stripe) {
   const userId = userIdOf(sub);
   if (!userId) {
     console.error('webhook_no_user_id', sub.id);
@@ -69,6 +92,13 @@ async function syncSubscription(sub) {
     stripe_customer_id: typeof sub.customer === 'string' ? sub.customer : (sub.customer && sub.customer.id) || null,
     stripe_subscription_id: sub.id,
   };
+
+  if (stripe && sub.trial_start) {
+    try {
+      const ended = await enforceOneTrialPerCard(stripe, sub, userId);
+      if (ended) { sub = ended; patch.plan_status = sub.status; patch.plan = LIVE.indexOf(sub.status) !== -1 ? 'pro' : 'free'; patch.current_period_end = periodEnd(sub); }
+    } catch (e) { console.error('trial_card_check_failed', e.message); }
+  }
 
   // Stamped once and never cleared, so the one free trial cannot be claimed
   // again by cancelling and signing back up.
@@ -125,7 +155,7 @@ const handler = async (event) => {
             typeof session.subscription === 'string' ? session.subscription : session.subscription.id
           );
           if (!userIdOf(sub)) sub.metadata = Object.assign({}, sub.metadata, { user_id: userId });
-          await syncSubscription(sub);
+          await syncSubscription(sub, stripe);
         } else {
           await patchUser(userId, { plan: 'pro', plan_status: 'active' });
         }
@@ -135,7 +165,7 @@ const handler = async (event) => {
       case 'customer.subscription.created':
       case 'customer.subscription.updated':
       case 'customer.subscription.deleted':
-        await syncSubscription(stripeEvent.data.object);
+        await syncSubscription(stripeEvent.data.object, stripe);
         break;
 
       case 'invoice.payment_failed':

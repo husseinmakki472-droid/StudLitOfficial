@@ -35,6 +35,8 @@ const handler = async (event) => {
   }
 
   const ent = entitlement(user);
+  // Link this account to others sharing its inbox before reading the count.
+  if (!ent.isPro) { try { await require('./lib/identity').registerUser(user); } catch (e) { /* fails open */ } }
   const usage = await peekUsage(user.id, ent.isPro);
 
   return {

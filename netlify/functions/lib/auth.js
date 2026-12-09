@@ -11,6 +11,7 @@
 // that, so a user could grant themselves Pro from the console.
 
 const { createClient } = require('@supabase/supabase-js');
+const identity = require('./identity');
 const { blobStore } = require('./blobs');
 
 // ── Configuration ──────────────────────────────────────────────────────────
@@ -323,6 +324,7 @@ async function dbSeed(userId) {
 
 async function consume(userId, isPro, units, idemKey) {
   const u = typeof units === 'number' && units > 0 ? units : 1;
+  if (!isPro) userId = await identity.usageOwner(userId);
   if (dbOk()) {
     try {
       const args = { p_user: userId, p_units: u, p_is_pro: !!isPro, p_free_limit: FREE_GENERATIONS,
@@ -339,6 +341,7 @@ async function consume(userId, isPro, units, idemKey) {
 
 async function refund(userId, isPro, units, idemKey) {
   const u = typeof units === 'number' && units > 0 ? units : 1;
+  if (!isPro) userId = await identity.usageOwner(userId);
   if (dbOk()) {
     try {
       return !!(await dbRpc('sl_refund', { p_user: userId, p_units: u, p_month: monthKey(), p_key: idemKey ? userId + ':' + idemKey : null }));
@@ -372,6 +375,7 @@ async function recordPodcast(userId) {
 }
 
 async function peekUsage(userId, isPro) {
+  if (!isPro) userId = await identity.usageOwner(userId);
   if (dbOk()) {
     try {
       const row = await dbRow(userId);
@@ -442,6 +446,19 @@ async function requirePlan(event, headers, opts) {
   }
 
   const units = o.units || unitsFor(o.modes);
+  if (!ent.isPro) {
+    // Free generations are per person: throwaway inboxes get none, and
+    // accounts that share one Gmail inbox (dots, +tags) share one allowance.
+    if (identity.isDisposable(user.email)) {
+      return {
+        response: payload(headers, 403, {
+          error: 'Please sign up with your real email (school or personal) to use your free generations.',
+          code: 'email_not_allowed',
+        }),
+      };
+    }
+    await identity.registerUser(user);
+  }
   const usage = await consume(user.id, ent.isPro, units, o.idemKey);
 
   if (!usage.allowed) {
