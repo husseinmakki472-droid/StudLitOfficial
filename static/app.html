@@ -2451,6 +2451,42 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 [data-theme="light"] .notes-table tbody th{color:#15122a}
 [data-theme="light"] .notes-table td{color:#2c2840}
 [data-theme="light"] .notes-table th,[data-theme="light"] .notes-table td{border-bottom-color:#eeebf5}
+
+/* ── Generating: per-tab spinner + status card ── */
+#wzResultSidebar .wz-sidebar-item[data-mode]:not([data-mode^="__"]):not(.loaded) .wz-sidebar-circle{display:inline-block!important;order:-1;width:13px;height:13px;border-radius:50%;background:none!important;border:2px solid rgba(169,139,255,0.3);border-top-color:#a98bff;animation:spin .8s linear infinite!important;flex-shrink:0}
+#wzResultSidebar .wz-sidebar-item[data-mode]:not([data-mode^="__"]):not(.loaded) .wz-sidebar-icon{display:none}
+#wzResultSidebar .wz-sidebar-item[data-mode]:not([data-mode^="__"]):not(.loaded){opacity:.72}
+#wzResultSidebar .wz-sidebar-item.failed .wz-sidebar-icon{color:#ff6b81}
+#wzResultSidebar .wz-sidebar-item.failed{box-shadow:inset 0 -2px 0 rgba(255,107,129,0.7)}
+.wz-gen-status{text-align:left;width:100%;max-width:640px;margin:0 auto 22px;padding:18px 20px;border-radius:16px;background:rgba(124,92,252,0.08);border:1px solid rgba(124,92,252,0.25)}
+.wz-gen-status-top{display:flex;align-items:center;gap:14px}
+.wz-gen-spin{width:22px;height:22px;border-radius:50%;border:3px solid rgba(169,139,255,0.25);border-top-color:#a98bff;animation:spin .8s linear infinite;flex-shrink:0}
+.wz-gen-status-text{flex:1;min-width:0}
+.wz-gen-status-title{font-size:15.5px;font-weight:800;color:#f0efff}
+.wz-gen-status .wz-gen-now{margin:2px 0 0!important;text-align:left!important;font-size:13px!important;font-weight:600!important;color:rgba(240,239,255,0.65)!important;animation:none!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wz-gen-clock{font-variant-numeric:tabular-nums;font-size:14px;font-weight:700;color:rgba(240,239,255,0.6)}
+.wz-gen-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.wz-gen-list:empty{display:none}
+.wz-gen-item{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:999px;font:inherit;font-size:12.5px;font-weight:600;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.04);color:rgba(240,239,255,0.75)}
+.wz-gen-item.ready{cursor:pointer;border-color:rgba(61,214,140,0.4);background:rgba(61,214,140,0.1);color:#d9fbe9}
+.wz-gen-item.ready:hover{background:rgba(61,214,140,0.18)}
+.wz-gen-item.failed{cursor:pointer;border-color:rgba(255,107,129,0.45);background:rgba(255,107,129,0.1);color:#ffd9df}
+.wz-gen-item:disabled{cursor:default}
+.wz-gen-dot{width:8px;height:8px;border-radius:50%;background:#3dd68c}
+.wz-gen-item.working .wz-gen-dot{width:10px;height:10px;background:none;border:2px solid rgba(169,139,255,0.3);border-top-color:#a98bff;animation:spin .8s linear infinite}
+.wz-gen-item.failed .wz-gen-dot{background:#ff6b81}
+.wz-gen-state{opacity:.7;font-weight:500}
+.wz-gen-hint{margin-top:12px;font-size:12px;color:rgba(240,239,255,0.45)}
+.wz-gen-item:focus-visible{outline:2px solid #a98bff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.wz-gen-spin,.wz-gen-item.working .wz-gen-dot,#wzResultSidebar .wz-sidebar-circle{animation-duration:2.4s!important}}
+[data-theme="light"] .wz-gen-status{background:#f4f0ff;border-color:#ddd2fb}
+[data-theme="light"] .wz-gen-status-title{color:#15122a}
+[data-theme="light"] .wz-gen-status .wz-gen-now{color:#5d5874!important}
+[data-theme="light"] .wz-gen-clock{color:#5d5874}
+[data-theme="light"] .wz-gen-item{background:#fff;border-color:#e4e0f0;color:#3d3858}
+[data-theme="light"] .wz-gen-item.ready{background:#e9faf1;border-color:#9fe3c0;color:#14653d}
+[data-theme="light"] .wz-gen-item.failed{background:#fff0f2;border-color:#f6b3bf;color:#9b1c33}
+[data-theme="light"] .wz-gen-hint{color:#7a7592}
 .grader-field-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;display:block}
 .grader-file-note{font-size:12px;font-weight:600;color:rgba(240,239,255,0.45);margin-top:6px;min-height:0}
@@ -7505,7 +7541,7 @@ async function pasteGenerate(){
   document.getElementById('slResultView').style.display='none';
   const rv=document.getElementById('wzResultView');rv.style.display='flex';
   setResultMode(true);wzBuildSidebar(modes);
-  document.getElementById('wzResultMain').innerHTML=`<div class="wz-processing"><div class="shimmer-container" style="width:100%"><div class="shimmer-block" style="height:60px"></div><div class="shimmer-block" style="height:140px"></div></div><p class="gen-progress-text" style="margin-top:20px">Processing content…</p></div>`;
+  document.getElementById('wzResultMain').innerHTML=`<div class="wz-processing">${wzStatusHTML()}<div class="shimmer-container" style="width:100%"><div class="shimmer-block" style="height:60px"></div><div class="shimmer-block" style="height:140px"></div></div><p class="gen-progress-text" style="margin-top:20px">Processing content…</p></div>`;
   const filesPayload=uploadedFiles.map(f=>({name:f.name,type:f.type,mimeType:f.mimeType||null,textContent:f.textContent?String(f.textContent).replace(/[\uD800-\uDFFF]/g,'?'):null,imageData:f.imageData||null,pageCount:f.pageCount||null,lowTextPages:f.lowTextPages||null,visualPages:f.visualPages||null}));
   const topicStr=topic;
   try{
@@ -9612,7 +9648,7 @@ async function wzGenerate() {
   if (_wsc) _wsc.style.display = 'flex';
   // Build sidebar with loading placeholders
   wzBuildSidebar(methods);
-  document.getElementById('wzResultMain').innerHTML = `<div class="wz-processing"><div class="shimmer-container" style="width:100%"><div class="shimmer-block" style="height:60px"></div><div class="shimmer-block" style="height:140px"></div><div class="shimmer-block" style="height:100px"></div></div><p class="gen-progress-text" style="margin-top:20px">Processing content…</p></div>`;
+  document.getElementById('wzResultMain').innerHTML = `<div class="wz-processing">${wzStatusHTML()}<div class="shimmer-container" style="width:100%"><div class="shimmer-block" style="height:60px"></div><div class="shimmer-block" style="height:140px"></div><div class="shimmer-block" style="height:100px"></div></div><p class="gen-progress-text" style="margin-top:20px">Processing content…</p></div>`;
   const input = (document.getElementById('studyInput')?.value || '').trim();
   let topicStr = input || 'the uploaded content';
   if (lang !== 'English') topicStr += ' — Respond in ' + lang + '.';
@@ -9787,6 +9823,7 @@ function slAttachCoverage(cov){
 function wzBuildSidebar(methods) {
   const sidebar = document.getElementById('wzResultSidebar');
   if (!sidebar) return;
+  _wzGenStart = Date.now(); setTimeout(wzStatusStart, 0);
   sidebar.innerHTML = methods.map((m,i) =>
     `<div class="wz-sidebar-item${i===0?' active':''}" data-mode="${m}" onclick="wzShowTab('${m}')">
       <div class="wz-sidebar-icon">${slIco(WZ_MODE_ICONS[m])||'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>'}</div>
@@ -10159,23 +10196,49 @@ function wzRenderMode(mode, topic, d) {
 /* The waiting state for a mode that has been asked for but hasn't come back.
    Mirrors the shimmer used during the initial generation so switching to a
    pending tab looks like the same operation, not a different kind of empty. */
+/* While a set is being made: what is happening right now, how long it has
+   been, and which modes are ready (click to open) or still being made. It
+   reads the tabs themselves, so it is always in step with them. */
+let _wzGenStart=0,_wzStatusTimer=null;
+function wzStatusHTML(){
+  return '<div class="wz-gen-status" role="status" aria-live="polite"><div class="wz-gen-status-top"><span class="wz-gen-spin" aria-hidden="true"></span><div class="wz-gen-status-text"><div class="wz-gen-status-title">Making your study set</div><div class="wz-gen-now gen-progress-text">Getting started…</div></div><div class="wz-gen-clock">0:00</div></div><div class="wz-gen-list"></div><div class="wz-gen-hint">Big files take a few minutes. Ready modes open as soon as they finish, and you can read your file in Content meanwhile.</div></div>';
+}
+function wzStatusRefresh(){
+  const boxes=document.querySelectorAll('.wz-gen-status');
+  if(!boxes.length){clearInterval(_wzStatusTimer);_wzStatusTimer=null;return;}
+  const sec=_wzGenStart?Math.max(0,Math.floor((Date.now()-_wzGenStart)/1000)):0;
+  const clock=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
+  const items=[...document.querySelectorAll('#wzResultSidebar .wz-sidebar-item')].filter(el=>el.dataset.mode&&el.dataset.mode.indexOf('__')!==0);
+  const list=items.map(el=>{
+    const m=el.dataset.mode,name=(WZ_MODE_NAMES&&WZ_MODE_NAMES[m])||m;
+    const st=el.classList.contains('failed')?'failed':el.classList.contains('loaded')?'ready':'working';
+    const label=st==='ready'?'Ready':st==='failed'?'Didn\'t work':'Making…';
+    return '<button type="button" class="wz-gen-item '+st+'"'+(st==='working'?' disabled':' onclick="wzShowTab(\''+m+'\')"')+'><span class="wz-gen-dot" aria-hidden="true"></span><span class="wz-gen-name">'+escHtml(name)+'</span><span class="wz-gen-state">'+label+'</span></button>';
+  }).join('');
+  boxes.forEach(b=>{const c=b.querySelector('.wz-gen-clock');if(c)c.textContent=clock;const l=b.querySelector('.wz-gen-list');if(l&&l.innerHTML!==list)l.innerHTML=list;});
+}
+function wzStatusStart(){
+  if(!_wzStatusTimer)_wzStatusTimer=setInterval(wzStatusRefresh,1000);
+  setTimeout(wzStatusRefresh,0);
+}
 function wzPendingHTML(mode) {
   const name = (typeof WZ_MODE_NAMES !== 'undefined' && WZ_MODE_NAMES[mode]) || mode;
-  return '<div class="wz-processing">' +
+  setTimeout(wzStatusStart,0);
+  return '<div class="wz-processing">' + wzStatusHTML() +
     '<div class="shimmer-container" style="width:100%">' +
       '<div class="shimmer-block" style="height:60px"></div>' +
       '<div class="shimmer-block" style="height:140px"></div>' +
       '<div class="shimmer-block" style="height:100px"></div>' +
     '</div>' +
-    '<p class="gen-progress-text" style="margin-top:20px">' +
-      escHtml(name) + ' is still generating…</p>' +
   '</div>';
 }
 
 function wzMarkTabLoaded(mode) {
   document.querySelectorAll('#wzResultSidebar .wz-sidebar-item').forEach(el => {
     if (el.dataset.mode === mode || el.dataset.mode === '__content__') el.classList.add('loaded');
+    if (el.dataset.mode === mode) el.classList.toggle('failed', /class="sl-fail"/.test(String(wzResultTabs[mode] || '').slice(0, 300)));
   });
+  try { wzStatusRefresh(); } catch (e) {}
   /* If the user is sitting on this tab watching the shimmer, swap in the real
      content now. Without this they would wait on a spinner that never resolves
      until they clicked away and back. */
