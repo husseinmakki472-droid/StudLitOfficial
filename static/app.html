@@ -6975,7 +6975,27 @@ function slCardsMergeIncoming(cards) {
 function slMergeLate(mode, payload) {
   if (mode === 'quiz') return slQuizMergeIncoming((payload && payload.questions) || []) >= 0;
   if (mode === 'flashcards') return slCardsMergeIncoming((payload && payload.cards) || []) >= 0;
+  if (mode === 'notes') return slNotesAddFigures((payload && payload.sections) || []);
   return false;
+}
+/* Notes are shown as soon as they arrive; figures are cropped a moment later.
+   Slot each figure into its section in place — on screen, in the stored tab
+   and in the data edits are saved from — without redrawing, so nothing the
+   student has typed in the meantime is lost. */
+function slNotesAddFigures(sections){
+  const figs=sections.map((s,i)=>s&&s.figure?[i,s]:null).filter(Boolean);
+  if(!figs.length)return false;
+  const place=(root)=>{let n=0;figs.forEach(([i,s])=>{
+    const sec=root.querySelector('.notes-editor-section[data-idx="'+i+'"]');
+    if(!sec||sec.querySelector('.notes-figure'))return;
+    const body=sec.querySelector('.notes-editable-content');if(!body)return;
+    body.insertAdjacentHTML('beforebegin',notesFigureHTML(s));n++;});return n;};
+  let added=0;
+  try{const live=document.getElementById('notesEditorBody');if(live)added+=place(live);}catch(e){}
+  try{if(typeof wzResultTabs!=='undefined'&&wzResultTabs.notes){const d=document.createElement('div');d.innerHTML=wzResultTabs.notes;if(place(d)){d.querySelectorAll('img[data-fig]').forEach(im=>{im.removeAttribute('src');im.removeAttribute('data-fig-done');});wzResultTabs.notes=d.innerHTML;added++;}}}catch(e){}
+  try{if(Array.isArray(notesExtras))figs.forEach(([i,s])=>{if(notesExtras[i])notesExtras[i].figure=s.figure;});}catch(e){}
+  try{if(typeof lastResult!=='undefined'&&lastResult&&wzResultTabs&&wzResultTabs.notes&&/notes-editor-section/.test(lastResult.html||''))lastResult.html=wzResultTabs.notes;}catch(e){}
+  return added>0;
 }
 
 /* ── Starred questions ────────────────────────────────────────────────────
