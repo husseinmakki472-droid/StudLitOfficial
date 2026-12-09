@@ -8,6 +8,7 @@ const fakeStore = {
   async set(key, v) { mem.set(key, v); },
   async setJSON(key, v) { mem.set(key, JSON.stringify(v)); },
   async delete(key) { mem.delete(key); },
+  async list({ prefix }) { return { blobs: [...mem.keys()].filter((x) => x.startsWith(prefix)).map((key) => ({ key })) }; },
 };
 const fn = (p) => path.join(__dirname, '..', 'netlify', 'functions', p);
 require.cache[require.resolve(fn('lib/blobs'))] = { exports: { connectBlobs() {}, blobStore() { return fakeStore; } } };
@@ -36,6 +37,13 @@ const call = async (body) => { const r = await handler({ body: JSON.stringify(bo
   await call({ action: 'put', deletes: [{ id: '100', t: 30 }] });
   r = await call({ action: 'index' });
   assert.ok(!r.sets['100'] && r.deleted['100'] === 30);
+  // many quick uploads all land (no shared index to lose them)
+  for (let i = 0; i < 6; i++) await call({ action: 'put', sets: [{ id: 'q' + i, t: 100 + i, data: 'j:{}' }] });
+  r = await call({ action: 'index' });
+  assert.strictEqual(Object.keys(r.sets).filter((x) => x[0] === 'q').length, 6);
+  // only the newest version is kept
+  await call({ action: 'put', sets: [{ id: 'q0', t: 500, data: 'j:{"v":2}' }] });
+  assert.strictEqual([...mem.keys()].filter((x) => x.includes('/set/q0/')).length, 1);
   r = await call({ action: 'put', sets: [{ id: '100', t: 25, data: 'j:{}' }] });
   assert.strictEqual(r.skipped[0].reason, 'deleted');
   // another user sees nothing of user-a

@@ -5165,6 +5165,9 @@ async function slSyncRun(full){
         if(studySets.some(x=>x.id===id)&&(st.times[id]||0)<=t){studySets=studySets.filter(x=>x.id!==id);changed=true;}
         delete st.hashes[id];delete st.times[id];
       });
+      // Marked as uploaded here but missing from the account (an upload that
+      // didn't stick): upload it again.
+      studySets.forEach(x=>{if(x&&x.id&&st.hashes[x.id]&&!(idx.sets||{})[x.id]&&!(idx.deleted||{})[x.id])delete st.hashes[x.id];});
       Object.keys(idx.sets||{}).forEach(id=>{
         const t=idx.sets[id].t||0;
         if(st.deleted[id]&&st.deleted[id]>=t)return;
