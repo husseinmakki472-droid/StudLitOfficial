@@ -2940,12 +2940,14 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 #timerWidget .slt-rst:hover{color:#fff;background:rgba(255,255,255,.09)}
 #timerWidget .slt-label{font-size:11px;font-weight:600;color:rgba(240,239,255,.45);margin:2px 0 -4px}
 #timerWidget .slt-presets{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#timerWidget .slt-custom{display:none!important}
+#timerWidget .slt-custom.show{display:flex!important}
 #timerWidget .slt-preset{font:500 12px 'Poppins',sans-serif;padding:7px 0;border-radius:9px;border:1px solid rgba(255,255,255,.10);background:none;color:rgba(240,239,255,.7)}
 #timerWidget .slt-preset:hover{border-color:rgba(255,255,255,.22);color:#fff}
 #timerWidget .slt-preset.active{border-color:#8b5cf6;background:rgba(139,92,246,.16);color:#fff}
-#timerWidget .slt-custom{display:flex;align-items:center;gap:5px;font-size:11.5px;min-width:0}
+#timerWidget .slt-custom{align-items:center;gap:6px;font-size:12px;min-width:0}
 #timerWidget .slt-cx{font-size:11.5px;font-weight:500;color:rgba(240,239,255,.45);white-space:nowrap}
-#timerWidget .slt-cin{width:36px;flex:none;padding:5px 4px;border-radius:8px;font:500 12px 'Poppins',sans-serif;text-align:center;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);color:#f5f5f7}
+#timerWidget .slt-cin{width:48px;flex:none;font-size:14px!important;padding:7px 4px!important;padding:5px 4px;border-radius:8px;font:500 12px 'Poppins',sans-serif;text-align:center;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);color:#f5f5f7}
 #timerWidget .slt-cset{margin-left:auto;flex:none;font:600 12px 'Poppins',sans-serif;padding:5px 10px;border-radius:8px}
 [data-theme="light"] #timerWidget.timer-widget{background:#fff!important;border:1px solid rgba(19,18,30,.10)!important;box-shadow:0 18px 50px rgba(40,30,90,.14)}
 [data-theme="light"] #timerWidget .timer-w-label,[data-theme="light"] #timerWidget .slt-time{color:#16151F!important}
@@ -9577,7 +9579,7 @@ function wzChatKeydown2(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault(
   const STATE_KEY = 'sl-timer-v2';
   const LOG_KEY   = 'sl-focus-log';
   const RING_C    = 2 * Math.PI * 36;        // the ring's circumference
-  const PRESETS   = [[15, 3], [25, 5], [45, 10], [50, 10]];
+  const PRESETS   = [[25, 5], [45, 10], [60, 10]];
 
   const S = {
     phase: 'work',        // 'work' | 'break'
@@ -9755,14 +9757,15 @@ function wzChatKeydown2(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault(
         '</div>' +
         '<div class="slt-label">Length</div>' +
         '<div class="slt-presets">' +
-          PRESETS.map(pr => '<button class="slt-preset" data-w="' + pr[0] + '" data-b="' + pr[1] + '" onclick="sltPreset(' + pr[0] + ',' + pr[1] + ')" title="' + pr[0] + ' min focus, ' + pr[1] + ' min break">' + pr[0] + ' min</button>').join('') +
+          PRESETS.map(pr => '<button class="slt-preset" data-w="' + pr[0] + '" data-b="' + pr[1] + '" onclick="sltPreset(' + pr[0] + ',' + pr[1] + ')">' + pr[0] + ' min</button>').join('') +
+          '<button class="slt-preset slt-preset-custom" onclick="sltShowCustom(this)">Custom</button>' +
         '</div>' +
         '<div class="slt-custom">' +
-          '<span class="slt-cx">Custom</span>' +
-          '<input class="slt-cin slt-cw" type="number" min="1" max="600" inputmode="numeric" aria-label="Focus minutes" title="Focus minutes">' +
-          '<span class="slt-cx">min ·</span>' +
-          '<input class="slt-cin slt-cb" type="number" min="1" max="120" inputmode="numeric" aria-label="Break minutes" title="Break minutes">' +
-          '<span class="slt-cx">break</span><button class="slt-cset" onclick="sltCustomFrom(this)">Set</button>' +
+          '<input class="slt-cin slt-ch" type="number" min="0" max="9" inputmode="numeric" aria-label="Hours" placeholder="0">' +
+          '<span class="slt-cx">hr</span>' +
+          '<input class="slt-cin slt-cm" type="number" min="0" max="59" inputmode="numeric" aria-label="Minutes" placeholder="0">' +
+          '<span class="slt-cx">min</span>' +
+          '<button class="slt-cset" onclick="sltCustomFrom(this)">Set</button>' +
         '</div>' +
       '</div>';
   }
@@ -9793,18 +9796,24 @@ function wzChatKeydown2(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault(
     const sk = el.querySelector('.slt-skip');
     if (sk) sk.title = 'Skip to ' + (S.phase === 'work' ? 'break' : 'focus');
 
-    el.querySelectorAll('.slt-preset').forEach(b => {
-      b.classList.toggle('active',
-        parseInt(b.dataset.w, 10) === S.workMins && parseInt(b.dataset.b, 10) === S.breakMins);
+    let onPreset = false;
+    el.querySelectorAll('.slt-preset[data-w]').forEach(b => {
+      const on = parseInt(b.dataset.w, 10) === S.workMins;
+      b.classList.toggle('active', on); if (on) onPreset = true;
     });
+    const cust = el.querySelector('.slt-preset-custom');
+    if (cust) cust.classList.toggle('active', !onPreset);
+    const crow = el.querySelector('.slt-custom');
+    if (crow) crow.classList.toggle('show', !onPreset || crow.classList.contains('forced'));
 
     // Only write to the inputs when the state behind them actually changed —
     // a preset press or a Set. Syncing on every paint instead looked fine
     // while an input had focus and then quietly reverted it the moment focus
     // moved to the next field, so typing 90 and tabbing across lost the 90.
-    const cw = el.querySelector('.slt-cw'), cb = el.querySelector('.slt-cb');
-    if (cw && (_synced.w !== S.workMins || cw.value === '')) cw.value = S.workMins;
-    if (cb && (_synced.b !== S.breakMins || cb.value === '')) cb.value = S.breakMins;
+    const ch = el.querySelector('.slt-ch'), cm = el.querySelector('.slt-cm');
+    if (ch && cm && (_synced.w !== S.workMins || (ch.value === '' && cm.value === '' && document.activeElement !== ch && document.activeElement !== cm))) {
+      ch.value = Math.floor(S.workMins / 60); cm.value = S.workMins % 60;
+    }
 
     const stat = el.querySelector('.slt-stat');
     if (stat) stat.textContent = focusedToday() + ' min today';
@@ -9854,18 +9863,28 @@ function wzChatKeydown2(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault(
     S.remaining = phaseLen();
     save(); render();
   };
+  /* Custom length: hours and minutes of focus. The break follows from it
+     (5 minutes, or 10 for an hour or more) so there is one thing to set. */
+  window.sltShowCustom = function (btn) {
+    const row = btn && btn.closest ? btn.closest('.slt').querySelector('.slt-custom') : null;
+    if (!row) return;
+    row.classList.add('show', 'forced');
+    const ch = row.querySelector('.slt-ch'); if (ch) ch.focus();
+  };
   window.sltCustomFrom = function (btn) {
     const row = btn && btn.closest ? btn.closest('.slt-custom') : null;
     if (!row) return;
-    const w = parseInt(row.querySelector('.slt-cw').value, 10);
-    const b = parseInt(row.querySelector('.slt-cb').value, 10);
-    if (!Number.isFinite(w) || w < 1) {
-      if (typeof showInfoToast === 'function') showInfoToast('Enter how many minutes to focus for.');
+    const h = parseInt(row.querySelector('.slt-ch').value, 10) || 0;
+    const m = parseInt(row.querySelector('.slt-cm').value, 10) || 0;
+    const total = h * 60 + m;
+    if (total < 1) {
+      if (typeof showInfoToast === 'function') showInfoToast('Enter how long you want to focus.');
       return;
     }
-    sltPreset(w, Number.isFinite(b) && b >= 1 ? b : S.breakMins);
+    row.classList.remove('forced');
+    sltPreset(total, total >= 60 ? 10 : 5);
     if (typeof showInfoToast === 'function') {
-      showInfoToast('Set to ' + S.workMins + ' min focus · ' + S.breakMins + ' min break.');
+      showInfoToast('Timer set to ' + (h ? h + ' hr ' : '') + (m ? m + ' min' : '').trim() + '.');
     }
   };
   window.sltPreset = function (work, brk) {
