@@ -170,9 +170,40 @@ async function saveBoards(st, uid, rec) {
   }
   await syncBoards(st, uid, rec);
 }
+// The first board read after the move copies everyone already on the old
+// Blobs boards into the database, so nobody drops off until their next point.
+// Only fills in students the database doesn't have yet.
+let _boardMigrated = false;
+async function migrateBoardsOnce(st, rec) {
+  if (_boardMigrated) return;
+  if (await getJSON(st, 'meta/board-db-migrated-v1')) { _boardMigrated = true; return; }
+  const all = (await getJSON(st, 'b/all')) || {};
+  const week = (await getJSON(st, 'b/w/' + rec.weekKey)) || {};
+  const month = (await getJSON(st, 'b/m/' + rec.monthKey)) || {};
+  const ids = Object.keys(all).filter(id => /^[0-9a-f-]{36}$/i.test(id));
+  if (ids.length) {
+    const { data: have, error } = await admin().from('sl_board').select('user_id').in('user_id', ids);
+    if (error) throw error;
+    const known = new Set((have || []).map(r => r.user_id));
+    const rows = ids.filter(id => !known.has(id)).map(id => {
+      const a = all[id] || {};
+      return { user_id: id, name: a.n || P.defaultNick(id), avatar: a.av || '', school: a.sc || '', hidden: false,
+        total: a.p || 0, week_key: week[id] ? rec.weekKey : '', week: (week[id] && week[id].p) || 0,
+        month_key: month[id] ? rec.monthKey : '', month: (month[id] && month[id].p) || 0,
+        streak: a.s || 0, sets: a.st || 0, updated_at: new Date().toISOString() };
+    });
+    if (rows.length) {
+      const { error: e2 } = await admin().from('sl_board').upsert(rows, { onConflict: 'user_id', ignoreDuplicates: true });
+      if (e2) throw e2;
+    }
+    console.log(JSON.stringify({ event: 'board_migrated', copied: rows.length }));
+  }
+  await putJSON(st, 'meta/board-db-migrated-v1', { at: new Date().toISOString() });
+  _boardMigrated = true;
+}
 async function readBoard(st, uid, rec, period) {
   if (boardDbOk()) {
-    try { await upsertBoardRow(uid, rec); return await rankingDb(uid, rec, period); } catch (e) { boardDbFailed(e); }
+    try { await migrateBoardsOnce(st, rec); await upsertBoardRow(uid, rec); return await rankingDb(uid, rec, period); } catch (e) { boardDbFailed(e); }
   }
   const boards = await syncBoards(st, uid, rec, period);
   return ranking(boards[period], uid, rec, period);
