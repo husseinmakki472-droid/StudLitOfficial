@@ -263,6 +263,24 @@ async function refund(userId, isPro, units, idemKey) {
   return ok;
 }
 
+// Podcasts have their own monthly limit on top of the unit allowance: about
+// $0.15 each in AI voices, so 20 a month caps the cost at ~$3 per student.
+// Resets with the calendar month (UTC), like the Pro allowance.
+const PODCASTS_PER_MONTH = 20;
+async function podcastUsage(userId) {
+  try {
+    const rec = await usageStore().get('pod/' + userId, { type: 'json' });
+    const used = rec && rec.month === monthKey() ? rec.count || 0 : 0;
+    return { used, limit: PODCASTS_PER_MONTH, remaining: Math.max(0, PODCASTS_PER_MONTH - used) };
+  } catch (e) { return { used: 0, limit: PODCASTS_PER_MONTH, remaining: PODCASTS_PER_MONTH }; }
+}
+async function recordPodcast(userId) {
+  try {
+    const now = await podcastUsage(userId);
+    await usageStore().setJSON('pod/' + userId, { month: monthKey(), count: now.used + 1 });
+  } catch (e) { /* best effort */ }
+}
+
 async function peekUsage(userId, isPro) {
   const rec = await readUsage(userId);
   if (!rec) return { used: 0, limit: isPro ? PRO_MONTHLY_UNITS : FREE_GENERATIONS, remaining: null };
@@ -360,7 +378,7 @@ async function requirePlan(event, headers, opts) {
 }
 
 module.exports = {
-  getUser, entitlement, requirePlan, consume, refund, peekUsage, unitsFor,
+  getUser, entitlement, requirePlan, consume, refund, peekUsage, podcastUsage, recordPodcast, PODCASTS_PER_MONTH, unitsFor,
   configured, admin, monthKey,
   FREE_GENERATIONS, PRO_MONTHLY_UNITS, TRIAL_DAYS, MODE_UNITS, CHAT_UNITS,
 };

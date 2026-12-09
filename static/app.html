@@ -9368,7 +9368,7 @@ async function slPodJob(payload,onProgress){
     try{st=await (await fetch('/.netlify/functions/study-status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId})})).json();}catch(e){continue;}
     if(!st)continue;
     if(st.status==='done')return st.data||{error:'No data returned.'};
-    if(st.status==='error'){if(st.code&&slHandleGateError(st,0))return {error:st.error,handled:true};return {error:st.error||'Failed',code:st.code,refunded:st.refunded};}
+    if(st.status==='error'){if(st.code==='podcast_limit')return {error:st.error,code:st.code};if(st.code&&slHandleGateError(st,0))return {error:st.error,handled:true};return {error:st.error||'Failed',code:st.code,refunded:st.refunded};}
     if(st.progress&&onProgress)onProgress(st.progress);
   }
   return {error:'Making the podcast is taking longer than expected.'};
@@ -9381,7 +9381,9 @@ async function slPodcastMake(opts){
   const data=await slPodJob({topic:o.topic||'the uploaded material',context:o.context||''},waiting);
   if(!data||data.error||!data.podcast){
     if(data&&data.handled)return;
-    wzResultTabs.podcast=slErrorHTML(data||{},{where:'podcast',title:'Something went wrong making your podcast',action:"slPodRegenerate()",refunded:data&&data.refunded});
+    wzResultTabs.podcast=(data&&data.code==='podcast_limit')
+      ?'<div class="sl-fail"><div class="sl-fail-icon">'+SL_FAIL_ALERT+'</div><h3>'+escHtml(data.error)+'</h3><p>Your study sets, flashcards and everything else still work as normal.</p></div>'
+      :slErrorHTML(data||{},{where:'podcast',title:'Something went wrong making your podcast',action:"slPodRegenerate()",refunded:data&&data.refunded});
     wzMarkTabLoaded('podcast');wzShowTab('podcast');return;
   }
   wzResultTabs.podcast=slPodcastHTML(data.podcast);

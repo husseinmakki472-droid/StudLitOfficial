@@ -13,7 +13,7 @@
 // same status store study-status.js reads, so the page polls one endpoint.
 
 const crypto = require('crypto');
-const { requirePlan, refund } = require('./lib/auth');
+const { requirePlan, refund, podcastUsage, recordPodcast } = require('./lib/auth');
 const { connectBlobs, blobStore } = require('./lib/blobs');
 const { usageCost } = require('./lib/grounded');
 
@@ -100,6 +100,15 @@ const handler = async (event) => {
   const save = (v) => status.setJSON(requestId, v, { ttl: 7200 }).catch(() => {});
   const progress = (text) => save({ status: 'processing', progress: text });
 
+  // Monthly podcast limit, checked before anything is charged.
+  const pre = await requirePlan(event, { 'Content-Type': 'application/json' }, { charge: false });
+  if (pre.user) {
+    const pu = await podcastUsage(pre.user.id);
+    if (pu.remaining <= 0) {
+      await save({ status: 'error', code: 'podcast_limit', error: 'You\'ve made all ' + pu.limit + ' of this month\'s podcasts. Your limit resets on the 1st.' });
+      return;
+    }
+  }
   const gate = await requirePlan(event, { 'Content-Type': 'application/json' }, { modes: ['podcast'], idemKey: requestId });
   if (gate.response) {
     let info = {}; try { info = JSON.parse(gate.response.body || '{}'); } catch (e) {}
@@ -187,6 +196,7 @@ const handler = async (event) => {
       material: !!material,
     };
     console.log(JSON.stringify({ event: 'podcast_done', requestId, lines: lines.length, words: podcast.words, bytes: podcast.bytes, cost: Math.round(cost * 10000) / 10000 }));
+    if (gate.user) await recordPodcast(gate.user.id);
     await save({ status: 'done', data: { podcast, costs: { total: Math.round(cost * 10000) / 10000 } } });
   } catch (e) {
     console.error(JSON.stringify({ event: 'podcast_failed', requestId, error: e.message }));
