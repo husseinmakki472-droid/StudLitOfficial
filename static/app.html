@@ -863,6 +863,7 @@ backdrop-filter:blur(24px); -webkit-backdrop-filter:blur(24px);
 .pod-topic-input::placeholder{color:rgba(240,239,255,0.22)}
 .pod-topic-input:focus{border-color:rgba(124,92,252,0.5);box-shadow:0 0 0 3px rgba(124,92,252,0.13)}
 .pod-style-label{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:rgba(240,239,255,0.35);margin-bottom:9px}
+.pod-styles[hidden],.pod-style-label[hidden]{display:none!important}
 .pod-styles{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
 .pod-style-btn{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:8px 16px;font-family:'Poppins',sans-serif;font-size:13px;font-weight:700;color:rgba(240,239,255,0.55);cursor:pointer;transition:all .15s}
 .pod-style-btn.active{background:rgba(124,92,252,0.15);border-color:rgba(124,92,252,0.45);color:#c4a6ff}
@@ -2994,6 +2995,51 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 .sl-dupe span{font-size:12.5px;color:var(--text-2)}
 .sl-dupe button{flex:none;font:600 13px 'Poppins',sans-serif;padding:9px 16px;border-radius:10px;border:none;background:#8b5cf6;color:#fff;cursor:pointer}
 .sl-dupe button:hover{background:#7c4ef0}
+
+/* ── Podcast player ── */
+.pod{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.pod-card{border:1px solid var(--border);background:var(--surface);border-radius:16px;padding:18px 20px 16px;position:relative}
+.pod-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.pod-avs{display:flex;flex:none}.pod-avs .pod-av+.pod-av{margin-left:-12px;box-shadow:0 0 0 2px var(--bg,#0b0a14)}
+.pod-av{display:inline-grid;place-items:center;border-radius:50%;color:#fff;font-weight:700;font-family:'Poppins',sans-serif;flex:none}
+.pod-titles{flex:1;min-width:0}.pod-title{font:600 16px 'Poppins',sans-serif;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pod-subline{font-size:12.5px;color:var(--text-3);margin-top:2px}
+.pod-hand{display:inline-flex;align-items:center;gap:7px;font:500 13px 'Poppins',sans-serif;padding:8px 13px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;flex:none}
+.pod-hand svg{color:#f59e0b;font-size:16px}.pod-hand:hover{border-color:rgba(139,92,246,.5)}
+.pod-icon-btn{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:10px;border:none;background:transparent;color:var(--text-2);cursor:pointer;font-size:18px}
+.pod-icon-btn:hover{background:rgba(139,92,246,.12);color:var(--text)}
+.pod-menu-wrap{position:relative;flex:none}
+.pod-menu{position:absolute;right:0;top:40px;z-index:20;min-width:190px;padding:6px;border-radius:12px;border:1px solid var(--border);background:var(--card-bg,#15132A);box-shadow:0 14px 40px rgba(0,0,0,.35);display:flex;flex-direction:column}
+.pod-menu[hidden]{display:none}
+.pod-menu button{text-align:left;font:500 13px 'Poppins',sans-serif;padding:9px 10px;border-radius:8px;border:none;background:none;color:var(--text);cursor:pointer}
+.pod-menu button:hover{background:rgba(139,92,246,.12)}.pod-menu .danger{color:#f87171}
+.pod-seek{position:relative;height:6px;border-radius:999px;background:rgba(139,92,246,.18);cursor:pointer;margin:4px 0 8px}
+.pod-seek-fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:999px;background:#8b5cf6}
+.pod-seek-knob{position:absolute;top:50%;left:0;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.pod-times{display:flex;justify-content:space-between;font-size:12px;color:var(--text-3);font-variant-numeric:tabular-nums}
+.pod-controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin-top:6px}
+.pod-vol{display:flex;align-items:center;gap:8px;color:var(--text-2);font-size:17px}.pod-vol input{width:90px;accent-color:#8b5cf6}
+.pod-main{display:flex;align-items:center;gap:14px}
+.pod-play{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;border:none;background:#8b5cf6;color:#fff;font-size:22px;cursor:pointer;box-shadow:0 6px 20px rgba(139,92,246,.35)}
+.pod-play:hover{background:#7c4ef0}
+.pod-speed{justify-self:end;font:600 13px 'Poppins',sans-serif;color:var(--text-2);background:none;border:1px solid var(--border);border-radius:8px;padding:5px 9px;cursor:pointer}
+.pod-ask{margin-top:14px;padding-top:14px;border-top:1px solid var(--border)}.pod-ask[hidden]{display:none}
+.pod-ask-row{display:flex;gap:8px;align-items:center}
+.pod-ask-input{flex:1;min-width:0;font:400 14px 'Poppins',sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg-2,rgba(255,255,255,.03));color:var(--text)}
+.pod-mic.on{color:#f87171;background:rgba(248,113,113,.12)}
+.pod-ask-send{font:600 13px 'Poppins',sans-serif;padding:10px 16px;border-radius:10px;border:none;background:#8b5cf6;color:#fff;cursor:pointer}
+.pod-ask-note{font-size:12px;color:var(--text-3);margin-top:8px}.pod-ask-note button{background:none;border:none;color:#a78bfa;font:600 12px 'Poppins',sans-serif;cursor:pointer;padding:0}
+.pod-transcript{border:1px solid var(--border);background:var(--surface);border-radius:16px;padding:10px 12px;max-height:56vh;overflow:auto}
+.pod-line{display:flex;gap:12px;padding:10px;border-radius:12px;cursor:pointer;transition:background .15s}
+.pod-line:hover{background:rgba(139,92,246,.06)}
+.pod-line.on{background:rgba(139,92,246,.12)}
+.pod-who{font:600 12.5px 'Poppins',sans-serif;margin-bottom:2px}
+.pod-text{font-size:15px;line-height:1.6;color:var(--text)}
+.pod-qa{margin:4px 0 8px 44px;border-left:2px solid #f59e0b;padding-left:10px}
+.pod-qa-q{font-size:12.5px;color:#f59e0b;font-weight:600;margin:6px 0 2px}
+[data-theme="light"] .pod-menu{background:#fff;box-shadow:0 14px 40px rgba(40,30,90,.14)}
+[data-theme="light"] .pod-seek-knob{box-shadow:0 1px 4px rgba(40,30,90,.35)}
+@media(max-width:700px){.pod-head{flex-wrap:wrap}.pod-hand{order:3}.pod-vol{display:none}.pod-controls{grid-template-columns:1fr auto 1fr}}
 </style>
 
 </head>
@@ -3307,16 +3353,16 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
     <div class="sl-input-panel" id="panelPodcast">
       <div class="sl-panel-card">
         <div class="pod-heading"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10a7 7 0 0 1-14 0M12 17v5"/></svg> AI Podcast</div>
-        <div class="pod-sub">Describe your topic — StudLit will narrate a full lesson for you</div>
+        <div class="pod-sub">Type a topic and two hosts will talk you through it in a 10-minute episode. To make one from your lecture, upload it and add Podcast to the study set.</div>
         <textarea class="pod-topic-input" id="podcastTopicInput" placeholder="e.g. The French Revolution, how photosynthesis works, machine learning basics…" maxlength="1000"></textarea>
-        <div class="pod-style-label">Style</div>
-        <div class="pod-styles">
+        <div class="pod-style-label" hidden>Style</div>
+        <div class="pod-styles" hidden>
           <button class="pod-style-btn active" onclick="podSelectStyle(this)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg> Educational</button>
           <button class="pod-style-btn" onclick="podSelectStyle(this)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg> Casual</button>
           <button class="pod-style-btn" onclick="podSelectStyle(this)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9h4"/><path d="M10 6h8M10 10h8M10 14h5"/></svg> Interview</button>
           <button class="pod-style-btn" onclick="podSelectStyle(this)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg> Quick Recap</button>
         </div>
-        <button class="pod-gen-btn" onclick="generatePodcastFromPanel()"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10a7 7 0 0 1-14 0M12 17v5"/></svg> Generate Podcast</button>
+        <button class="pod-gen-btn" onclick="slPodcastFromPanel()"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10a7 7 0 0 1-14 0M12 17v5"/></svg> Generate Podcast</button>
       </div>
     </div>
 
@@ -8692,8 +8738,8 @@ let wzChatHistory2 = [];
 let wzChatContext2 = '';
 let activeSetContext = null; // { setId, sessionId, setName } when editing a saved set
 
-const WZ_MODE_NAMES = {notes:'Notes',quiz:'Multiple Choice',flashcards:'Flashcards',tutor:'Tutor Lesson',practicetest:'Written Tests',fitb:'Fill in the Blanks',summary:'Summary',keyconcepts:'Key Concepts',studyplan:'Study Plan',solve:'Solve'};
-const WZ_MODE_ICONS = {notes:'📓',quiz:'📝',flashcards:'🃏',tutor:'🧑‍🏫',practicetest:'🎯',fitb:'✏️',summary:'📋',keyconcepts:'🔑',studyplan:'📊',solve:'🔍'};
+const WZ_MODE_NAMES = {podcast:'Podcast',notes:'Notes',quiz:'Multiple Choice',flashcards:'Flashcards',tutor:'Tutor Lesson',practicetest:'Written Tests',fitb:'Fill in the Blanks',summary:'Summary',keyconcepts:'Key Concepts',studyplan:'Study Plan',solve:'Solve'};
+const WZ_MODE_ICONS = {podcast:'🎙️',notes:'📓',quiz:'📝',flashcards:'🃏',tutor:'🧑‍🏫',practicetest:'🎯',fitb:'✏️',summary:'📋',keyconcepts:'🔑',studyplan:'📊',solve:'🔍'};
 let wzFullContent = '';
 
 // ---- Upload Modal ----
@@ -9146,7 +9192,233 @@ function slFailureOf(data){
   return null;
 }
 
+/* ── Podcast ────────────────────────────────────────────────────────────────
+   A two-host audio episode (Alex and Jordan) about the study set, about ten
+   minutes long, made by podcast-background.js. The page plays it with a real
+   player: seek bar, elapsed and remaining time, volume, back and forward 15s,
+   speed, a transcript that follows along (tap a line to jump to it), and
+   "Raise hand": pause, ask a question, a host answers out loud, then the
+   episode carries on. The menu downloads the MP3, makes a new episode or
+   deletes it. Audio lives in the student's account, so a saved set's podcast
+   plays on any device they sign in on. The audio element lives outside the
+   page, so switching tabs doesn't stop the episode. */
+const SL_POD={audio:null,meta:null,url:null,starts:[],loading:null,asking:false,answer:null,speeds:[1,1.25,1.5,2,0.75]};
+const SL_POD_HOSTS={Alex:{c:'#8b5cf6',i:'A'},Jordan:{c:'#14b8a6',i:'J'}};
+function slPodFmt(s){s=Math.max(0,Math.round(s||0));const m=Math.floor(s/60),ss=s%60;return m+':'+String(ss).padStart(2,'0');}
+function slPodIco(name){const P={play:'<path d="M7 5l12 7-12 7z" fill="currentColor"/>',pause:'<rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/>',back:'<path d="M11 17l-5-5 5-5"/><path d="M18 17l-5-5 5-5"/>',fwd:'<path d="M13 17l5-5-5-5"/><path d="M6 17l5-5-5-5"/>',vol:'<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>',hand:'<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12"/><path d="M11 11V4.5a1.5 1.5 0 0 1 3 0V12"/><path d="M14 11.5V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L3.6 14a1.5 1.5 0 0 1 2.5-1.7L8 15"/>',dots:'<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'};return '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(P[name]||'')+'</svg>';}
+function slPodAvatar(s,size){const h=SL_POD_HOSTS[s]||SL_POD_HOSTS.Alex;return '<span class="pod-av" style="background:'+h.c+';width:'+size+'px;height:'+size+'px;font-size:'+Math.round(size*0.42)+'px">'+h.i+'</span>';}
+function slPodcastHTML(meta){
+  if(!meta||!meta.pid||!Array.isArray(meta.lines))return slModeFailHTML('podcast');
+  const mins=Math.max(1,Math.round((meta.words||0)/140));
+  return '<div class="pod" data-pod="'+JSON.stringify(meta).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')+'">'+
+    '<div class="pod-card">'+
+      '<div class="pod-head">'+
+        '<div class="pod-avs">'+slPodAvatar('Alex',40)+slPodAvatar('Jordan',40)+'</div>'+
+        '<div class="pod-titles"><div class="pod-title">'+escHtml(meta.title||'Podcast')+'</div><div class="pod-subline">Alex and Jordan · <span class="pod-len">about '+mins+' min</span></div></div>'+
+        '<button class="pod-hand" onclick="slPodRaiseHand()">'+slPodIco('hand')+' Raise hand</button>'+
+        '<div class="pod-menu-wrap"><button class="pod-icon-btn" onclick="slPodMenu(event)" aria-label="Podcast options">'+slPodIco('dots')+'</button>'+
+          '<div class="pod-menu" hidden><button onclick="slPodDownload()">Download MP3</button><button onclick="slPodRegenerate()">Make a new episode</button><button class="danger" onclick="slPodDelete()">Delete podcast</button></div></div>'+
+      '</div>'+
+      '<div class="pod-seek" onclick="slPodSeekBar(event)"><i class="pod-seek-fill"></i><b class="pod-seek-knob"></b></div>'+
+      '<div class="pod-times"><span class="pod-cur">0:00</span><span class="pod-left">loading…</span></div>'+
+      '<div class="pod-controls">'+
+        '<div class="pod-vol">'+slPodIco('vol')+'<input type="range" min="0" max="1" step="0.05" value="1" oninput="slPodVolume(this.value)" aria-label="Volume"></div>'+
+        '<div class="pod-main">'+
+          '<button class="pod-icon-btn" onclick="slPodSkip(-15)" aria-label="Back 15 seconds" title="Back 15s">'+slPodIco('back')+'</button>'+
+          '<button class="pod-play" onclick="slPodToggle()" aria-label="Play">'+slPodIco('play')+'</button>'+
+          '<button class="pod-icon-btn" onclick="slPodSkip(15)" aria-label="Forward 15 seconds" title="Forward 15s">'+slPodIco('fwd')+'</button>'+
+        '</div>'+
+        '<button class="pod-speed" onclick="slPodSpeed()">1x</button>'+
+      '</div>'+
+      '<div class="pod-ask" hidden>'+
+        '<div class="pod-ask-row"><input class="pod-ask-input" placeholder="Ask Alex or Jordan a question…" onkeydown="if(event.key===\'Enter\')slPodAsk()">'+
+        '<button class="pod-icon-btn pod-mic" onclick="slPodListen()" aria-label="Ask out loud" title="Ask out loud">'+slPodIco('mic')+'</button>'+
+        '<button class="pod-ask-send" onclick="slPodAsk()">Ask</button></div>'+
+        '<div class="pod-ask-note">The episode is paused. <button onclick="slPodCloseAsk(true)">Keep listening</button></div>'+
+      '</div>'+
+    '</div>'+
+    '<div class="pod-transcript">'+meta.lines.map((l,i)=>
+      '<div class="pod-line" data-i="'+i+'" onclick="slPodJump('+i+')">'+slPodAvatar(l.s,32)+'<div><div class="pod-who" style="color:'+((SL_POD_HOSTS[l.s]||SL_POD_HOSTS.Alex).c)+'">'+escHtml(l.s)+'</div><div class="pod-text">'+escHtml(l.t)+'</div></div></div>').join('')+
+    '</div>'+
+  '</div>';
+}
+function slPodRoot(){return document.querySelector('#wzResultMain .pod')||document.querySelector('.pod');}
+async function slPodcastMount(){
+  const root=slPodRoot();if(!root)return;
+  let meta;try{meta=JSON.parse(root.dataset.pod);}catch(e){return;}
+  if(!SL_POD.audio){
+    SL_POD.audio=new Audio();SL_POD.audio.preload='auto';
+    ['timeupdate','play','pause','loadedmetadata','ended','ratechange'].forEach(ev=>SL_POD.audio.addEventListener(ev,slPodPaint));
+  }
+  const total=meta.bytes||meta.lines.reduce((n,l)=>n+(l.b||0),0)||1;
+  let acc=0;SL_POD.starts=meta.lines.map(l=>{const f=acc/total;acc+=(l.b||0);return f;});
+  if(!SL_POD.meta||SL_POD.meta.pid!==meta.pid){
+    SL_POD.audio.pause();SL_POD.meta=meta;
+    if(SL_POD.url){URL.revokeObjectURL(SL_POD.url);SL_POD.url=null;}
+    SL_POD.loading=(async()=>{
+      const parts=await Promise.all(Array.from({length:meta.chunks||1},async(_,n)=>{
+        const r=await fetch('/.netlify/functions/podcast-audio',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pid:meta.pid,n})});
+        if(!r.ok)throw new Error('audio '+r.status);return r.blob();}));
+      SL_POD.url=URL.createObjectURL(new Blob(parts,{type:'audio/mpeg'}));
+      SL_POD.audio.src=SL_POD.url;
+    })().catch(e=>{console.error('[StudLit] podcast audio',e);const l=root.querySelector('.pod-left');if(l)l.textContent="Couldn't load the audio";});
+  }
+  slPodPaint();
+}
+function slPodPaint(){
+  const root=slPodRoot();const a=SL_POD.audio;if(!root||!a||!SL_POD.meta)return;
+  const d=isFinite(a.duration)?a.duration:0,t=a.currentTime||0;
+  const fill=root.querySelector('.pod-seek-fill'),knob=root.querySelector('.pod-seek-knob');
+  const pct=d?Math.min(100,100*t/d):0;if(fill)fill.style.width=pct+'%';if(knob)knob.style.left=pct+'%';
+  const c=root.querySelector('.pod-cur');if(c)c.textContent=slPodFmt(t);
+  const l=root.querySelector('.pod-left');if(l&&d)l.textContent='-'+slPodFmt(d-t);
+  const len=root.querySelector('.pod-len');if(len&&d)len.textContent=slPodFmt(d);
+  const p=root.querySelector('.pod-play');if(p){p.innerHTML=slPodIco(a.paused?'play':'pause');p.setAttribute('aria-label',a.paused?'Play':'Pause');}
+  const sp=root.querySelector('.pod-speed');if(sp)sp.textContent=a.playbackRate+'x';
+  if(d){
+    const f=t/d;let cur=0;for(let i=0;i<SL_POD.starts.length;i++){if(SL_POD.starts[i]<=f)cur=i;else break;}
+    const prev=root.querySelector('.pod-line.on');
+    if(!prev||+prev.dataset.i!==cur){
+      if(prev)prev.classList.remove('on');
+      const now=root.querySelector('.pod-line[data-i="'+cur+'"]');
+      if(now){now.classList.add('on');if(!a.paused){const box=root.querySelector('.pod-transcript');if(box){const top=now.offsetTop-box.offsetTop-box.clientHeight/3;box.scrollTo({top,behavior:'smooth'});}}}
+    }
+  }
+}
+async function slPodToggle(){
+  const a=SL_POD.audio;if(!a)return;
+  if(SL_POD.loading)try{await SL_POD.loading;}catch(e){}
+  if(a.paused){slPodCloseAsk(false);a.play().catch(e=>console.warn(e));}else a.pause();
+}
+function slPodSkip(sec){const a=SL_POD.audio;if(!a||!isFinite(a.duration))return;a.currentTime=Math.max(0,Math.min(a.duration-0.2,a.currentTime+sec));}
+function slPodSeekBar(e){const a=SL_POD.audio;if(!a||!isFinite(a.duration))return;const r=e.currentTarget.getBoundingClientRect();a.currentTime=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*a.duration;}
+function slPodJump(i){const a=SL_POD.audio;if(!a||!isFinite(a.duration))return;a.currentTime=(SL_POD.starts[i]||0)*a.duration+0.05;if(a.paused)a.play().catch(()=>{});}
+function slPodVolume(v){if(SL_POD.audio)SL_POD.audio.volume=+v;}
+function slPodSpeed(){const a=SL_POD.audio;if(!a)return;const s=SL_POD.speeds;a.playbackRate=s[(s.indexOf(a.playbackRate)+1)%s.length];}
+function slPodMenu(e){e.stopPropagation();const m=e.currentTarget.parentNode.querySelector('.pod-menu');if(!m)return;m.hidden=!m.hidden;if(!m.hidden)setTimeout(()=>document.addEventListener('click',()=>{m.hidden=true;},{once:true}),0);}
+async function slPodDownload(){
+  if(SL_POD.loading)try{await SL_POD.loading;}catch(e){}
+  if(!SL_POD.url){showInfoToast("The audio hasn't loaded yet. Try again in a moment.");return;}
+  const a=document.createElement('a');a.href=SL_POD.url;a.download=((SL_POD.meta&&SL_POD.meta.title)||'podcast').replace(/[^\w\- ]+/g,'').trim()+'.mp3';document.body.appendChild(a);a.click();a.remove();
+}
+/* Raise hand */
+function slPodRaiseHand(){
+  const root=slPodRoot();if(!root)return;
+  if(SL_POD.audio)SL_POD.audio.pause();
+  const box=root.querySelector('.pod-ask');if(!box)return;box.hidden=false;
+  const i=box.querySelector('.pod-ask-input');if(i)i.focus();
+}
+function slPodCloseAsk(resume){
+  const root=slPodRoot();const box=root&&root.querySelector('.pod-ask');if(box)box.hidden=true;
+  if(SL_POD.answer){SL_POD.answer.pause();SL_POD.answer=null;}
+  if(resume&&SL_POD.audio)SL_POD.audio.play().catch(()=>{});
+}
+function slPodListen(){
+  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!R){showInfoToast("Speaking a question isn't supported in this browser. Type it instead.");return;}
+  const root=slPodRoot();const inp=root&&root.querySelector('.pod-ask-input');const mic=root&&root.querySelector('.pod-mic');
+  const rec=new R();rec.lang='en-US';rec.interimResults=true;
+  if(mic)mic.classList.add('on');
+  rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;if(inp)inp.value=t;};
+  rec.onend=()=>{if(mic)mic.classList.remove('on');if(inp&&inp.value.trim())slPodAsk();};
+  rec.onerror=()=>{if(mic)mic.classList.remove('on');};
+  rec.start();
+}
+async function slPodAsk(){
+  const root=slPodRoot();if(!root||SL_POD.asking)return;
+  const inp=root.querySelector('.pod-ask-input');const q=inp?inp.value.trim():'';if(!q){if(inp)inp.focus();return;}
+  SL_POD.asking=true;
+  const meta=SL_POD.meta;const a=SL_POD.audio;
+  const d=a&&isFinite(a.duration)?a.duration:0;const f=d?a.currentTime/d:0;
+  let cur=0;SL_POD.starts.forEach((s,i)=>{if(s<=f)cur=i;});
+  const recent=meta.lines.slice(Math.max(0,cur-6),cur+1).map(l=>l.s+': '+l.t).join('\n');
+  const host=(meta.lines[cur]&&meta.lines[cur].s==='Alex')?'Jordan':'Alex';
+  const box=root.querySelector('.pod-transcript');
+  const after=root.querySelector('.pod-line[data-i="'+cur+'"]');
+  const qa=document.createElement('div');qa.className='pod-qa';
+  qa.innerHTML='<div class="pod-qa-q">You asked: '+escHtml(q)+'</div><div class="pod-line on">'+slPodAvatar(host,32)+'<div><div class="pod-who" style="color:'+SL_POD_HOSTS[host].c+'">'+host+'</div><div class="pod-text">Thinking…</div></div></div>';
+  if(after&&after.parentNode)after.parentNode.insertBefore(qa,after.nextSibling);else if(box)box.appendChild(qa);
+  if(inp)inp.value='';
+  try{
+    const r=await fetch('/.netlify/functions/podcast-ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,host,recent,context:slChatMaterialFor(q,wzFullContent)})});
+    const data=await r.json().catch(()=>({}));
+    if(!r.ok){if(slHandleGateError(data,r.status)){qa.remove();return;}throw new Error(data.error||'ask failed');}
+    qa.querySelector('.pod-text').textContent=data.text;
+    if(data.audio){
+      const ans=new Audio('data:audio/mpeg;base64,'+data.audio);SL_POD.answer=ans;
+      ans.onended=()=>{SL_POD.answer=null;slPodCloseAsk(true);};
+      ans.play().catch(()=>{});
+    }
+  }catch(e){
+    console.error('[StudLit] raise hand',e);
+    qa.querySelector('.pod-text').textContent="The hosts couldn't answer right now. Try again in a moment.";
+  }finally{SL_POD.asking=false;}
+}
+/* The tutor chat's passage picker, for a given text. */
+function slChatMaterialFor(q,text){const prev=wzChatContext;try{wzChatContext=text||'';return slChatMaterial(q,[]);}finally{wzChatContext=prev;}}
+/* Making an episode */
+async function slPodJob(payload,onProgress){
+  if(!slRequireAuth())return {error:'Please sign in to make a podcast.',handled:true};
+  const requestId=studyRequestId();
+  try{await fetch('/.netlify/functions/podcast-background',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({},payload,{requestId}))});}catch(e){return {error:e.message};}
+  const deadline=Date.now()+10*60*1000;
+  while(Date.now()<deadline){
+    await studySleep(3000);
+    let st=null;
+    try{st=await (await fetch('/.netlify/functions/study-status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId})})).json();}catch(e){continue;}
+    if(!st)continue;
+    if(st.status==='done')return st.data||{error:'No data returned.'};
+    if(st.status==='error'){if(st.code&&slHandleGateError(st,0))return {error:st.error,handled:true};return {error:st.error||'Failed',code:st.code,refunded:st.refunded};}
+    if(st.progress&&onProgress)onProgress(st.progress);
+  }
+  return {error:'Making the podcast is taking longer than expected.'};
+}
+async function slPodcastMake(opts){
+  const o=opts||{};
+  const main=document.getElementById('wzResultMain');
+  const waiting=t=>{if(main&&(!document.querySelector('#wzResultSidebar .wz-sidebar-item.active')||document.querySelector('#wzResultSidebar .wz-sidebar-item.active').dataset.mode==='podcast'))main.innerHTML='<div class="wz-processing"><div class="shimmer-container" style="width:100%"><div class="shimmer-block" style="height:140px"></div><div class="shimmer-block" style="height:220px"></div></div><p class="gen-progress-text" style="margin-top:20px">'+escHtml(t)+'</p></div>';};
+  waiting('Writing the conversation…');
+  const data=await slPodJob({topic:o.topic||'the uploaded material',context:o.context||''},waiting);
+  if(!data||data.error||!data.podcast){
+    if(data&&data.handled)return;
+    wzResultTabs.podcast=slErrorHTML(data||{},{where:'podcast',title:'Something went wrong making your podcast',action:"slPodRegenerate()",refunded:data&&data.refunded});
+    wzMarkTabLoaded('podcast');wzShowTab('podcast');return;
+  }
+  wzResultTabs.podcast=slPodcastHTML(data.podcast);
+  wzMarkTabLoaded('podcast');wzShowTab('podcast');
+  if(!lastResult)lastResult={topic:data.podcast.title,modes:'podcast',html:''};
+  if(activeSetContext)autoSaveSetContext();else slAutoSaveNewSet(o.topic&&o.topic!=='the uploaded material'?o.topic:data.podcast.title);
+}
+function slPodRegenerate(){
+  const old=SL_POD.meta;
+  if(old){fetch('/.netlify/functions/podcast-audio',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'delete',pid:old.pid})}).catch(()=>{});if(SL_POD.audio)SL_POD.audio.pause();SL_POD.meta=null;}
+  slPodcastMake({topic:(lastResult&&lastResult.topic)||'',context:wzFullContent||''});
+}
+function slPodDelete(){
+  if(!confirm('Delete this podcast?'))return;
+  const old=SL_POD.meta;
+  if(SL_POD.audio)SL_POD.audio.pause();
+  if(old)fetch('/.netlify/functions/podcast-audio',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'delete',pid:old.pid})}).catch(()=>{});
+  SL_POD.meta=null;
+  wzDeleteMode({stopPropagation(){}},'podcast');
+  if(activeSetContext)autoSaveSetContext();
+}
+/* The Podcast card on the Study page: a topic, or whatever is uploaded. */
+async function slPodcastFromPanel(){
+  const topic=(document.getElementById('podcastTopicInput')?.value||'').trim();
+  const fileCtx=uploadedFiles.filter(f=>f.textContent).map(f=>f.textContent).join('\n\n');
+  if(!topic&&!fileCtx){document.getElementById('podcastTopicInput')?.focus();return;}
+  activeSetContext=null;wzResultTabs={};wzSelectedMethods=new Set(['podcast']);
+  wzFullContent=fileCtx||'';lastResult={topic:topic||(uploadedFiles[0]&&uploadedFiles[0].name)||'Podcast',modes:'podcast',html:''};
+  document.getElementById('slHomeView').style.display='none';document.getElementById('slStep2View').style.display='none';document.getElementById('slResultView').style.display='none';
+  const rv=document.getElementById('wzResultView');rv.style.display='flex';setResultMode(true);
+  document.getElementById('wzResultTitleEl').textContent=lastResult.topic;
+  wzBuildSidebar(['podcast']);wzApplySetContext();wzInitChat(wzFullContent);
+  await slPodcastMake({topic:lastResult.topic,context:fileCtx});
+}
+
 function wzRenderMode(mode, topic, d) {
+  if (mode === 'podcast') return slPodcastHTML(d && d.podcast ? d.podcast : d);
   if (!slHasContent(mode, d)) return slModeFailHTML(mode);
   switch(mode) {
     case 'notes': return renderNotesHTML(topic,d);
@@ -9244,6 +9516,7 @@ function wzShowTab(mode) {
     return;
   }
   document.getElementById('wzResultMain').innerHTML = html;
+  if (mode === 'podcast') slPodcastMount();
   if (mode === 'notes') {
     const body = document.getElementById('notesEditorBody');
     if (body) {
@@ -9254,7 +9527,7 @@ function wzShowTab(mode) {
   }
 }
 
-const WZ_MODE_DESCS = {notes:'Organized section-by-section notes',quiz:'Multiple choice questions & answers',flashcards:'Active recall flip cards',tutor:'In-depth guided lesson',practicetest:'Written short-answer assessment',fitb:'Fill-in-the-blank sentences',summary:'Overview, key points & takeaway',keyconcepts:'Glossary of important terms',studyplan:'Day-by-day study roadmap',solve:'Step-by-step problem breakdown'};
+const WZ_MODE_DESCS = {podcast:'Two hosts talk through your material, about 10 minutes',notes:'Organized section-by-section notes',quiz:'Multiple choice questions & answers',flashcards:'Active recall flip cards',tutor:'In-depth guided lesson',practicetest:'Written short-answer assessment',fitb:'Fill-in-the-blank sentences',summary:'Overview, key points & takeaway',keyconcepts:'Glossary of important terms',studyplan:'Day-by-day study roadmap',solve:'Step-by-step problem breakdown'};
 
 function wzAddMethod() {
   const available = Object.keys(WZ_MODE_NAMES).filter(m => !wzResultTabs[m]);
@@ -9274,6 +9547,14 @@ function closeAddMethodModal() {
 
 function wzPickMethod(mode) {
   closeAddMethodModal();
+  if (mode === 'podcast') {
+    wzSelectedMethods.add('podcast');
+    wzResultTabs.podcast = undefined;
+    wzBuildSidebar(Object.keys(wzResultTabs));
+    document.querySelectorAll('#wzResultSidebar .wz-sidebar-item').forEach(el => el.classList.toggle('active', el.dataset.mode === 'podcast'));
+    slPodcastMake({ topic: (lastResult && lastResult.topic) || '', context: wzFullContent || '' });
+    return;
+  }
   // If already in result view, add just this one mode without regenerating everything
   const inResultView = document.getElementById('wzResultView')?.style.display !== 'none';
   if (inResultView) {
