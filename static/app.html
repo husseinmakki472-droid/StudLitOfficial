@@ -3742,12 +3742,15 @@ async function slAuthInit() {
   } catch (e) { slAuth.session = null; }
 
   slAuth.client.auth.onAuthStateChange(function (evt, session) {
+    const _wasUid = slSyncUid();
     slAuth.session = session;
+    if (session && session.user && session.user.id !== _wasUid) setTimeout(function () { slSyncRun(true); }, 300);
     if (evt === 'PASSWORD_RECOVERY') slBeginRecovery();
     slRefreshMe();
   });
 
   await slRefreshMe();
+  if (slSyncUid()) slSyncRun(true);
   if (fromLink) {
     slBeginRecovery();
   } else if (linkErr) {
@@ -4998,7 +5001,155 @@ function toggleMode(btn){const m=btn.dataset.mode;if(selectedModes.has(m)){if(se
 function updateModesBar(){var bar=document.getElementById('selectedModesBar');if(!bar)return;var names={solve:'Solve',flashcards:'Flashcards',quiz:'Quiz',summary:'Summary',notes:'Notes',tutor:'Tutor',practicetest:'Test',fitb:'Fill',keyconcepts:'Concepts',studyplan:'Plan'};if(selectedModes.size>1){bar.style.display='flex';bar.innerHTML='<span style="font-size:11px;font-weight:700">Generating:</span>'+[...selectedModes].map(function(m){return '<span class="sel-mode-tag">'+(names[m]||m)+'</span>';}).join('');}else{bar.style.display='none';}}
 function selectMode(btn){document.querySelectorAll('.mode-btn').forEach(b=>b.classList.remove('selected'));btn.classList.add('selected');selectedModes=new Set([btn.dataset.mode]);updateModesBar()}
 
-function saveSets(){try{localStorage.setItem('sl-sets',JSON.stringify(studySets));}catch(e){console.warn('saveSets: localStorage full or unavailable',e);}}
+function saveSets(){try{localStorage.setItem('sl-sets',JSON.stringify(studySets));}catch(e){console.warn('saveSets: localStorage full or unavailable',e);}slSyncSoon();}
+
+/* ── Account sync ───────────────────────────────────────────────────────────
+   Study sets and flashcard progress used to live only in this browser, so a
+   student who signed in on their phone saw none of their sets. Now every
+   change is also saved to their account (netlify/functions/sync.js) and
+   pulled down on any device they sign in on.
+   - Each set is stamped with the time it last changed; the newer copy wins.
+   - Deleting a set leaves a marker so another device doesn't restore it.
+   - Flashcard progress merges card by card, newest review wins.
+   - Sets are gzipped before upload, so even long lectures fit.
+   - Sets already in this browser before sync existed are uploaded to the
+     first account that signs in here. If a different account signs in on the
+     same browser, the previous account's sets are set aside, not shown. */
+const SL_SYNC={timer:null,running:false,again:false,lastFull:0,quiet:false};
+function slSyncState(){try{return JSON.parse(localStorage.getItem('sl-sync')||'{}')}catch(e){return {}}}
+function slSyncSaveState(st){try{localStorage.setItem('sl-sync',JSON.stringify(st))}catch(e){}}
+function slSyncHash(obj){const t=JSON.stringify(obj);let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return (h>>>0).toString(36)+':'+t.length;}
+function slSyncUid(){try{return slAuth&&slAuth.session&&slAuth.session.user?slAuth.session.user.id:null}catch(e){return null}}
+async function slPack(obj){
+  const txt=JSON.stringify(obj);
+  if(typeof CompressionStream==='undefined')return 'j:'+txt;
+  const buf=new Uint8Array(await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+  let bin='';for(let i=0;i<buf.length;i+=0x8000)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000));
+  return 'g:'+btoa(bin);
+}
+async function slUnpack(str){
+  if(!str)return null;
+  if(str.slice(0,2)==='j:')return JSON.parse(str.slice(2));
+  if(str.slice(0,2)==='g:'){
+    const bin=atob(str.slice(2));const buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
+    return JSON.parse(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+  }
+  return null;
+}
+async function slSyncCall(body){
+  const r=await fetch('/.netlify/functions/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error((d&&d.error)||('sync '+r.status));
+  return d;
+}
+function slSyncSoon(){
+  if(SL_SYNC.quiet||!slSyncUid())return;
+  clearTimeout(SL_SYNC.timer);
+  SL_SYNC.timer=setTimeout(()=>slSyncRun(false),2500);
+}
+/* Writes sets and progress locally without starting another sync. */
+function slSyncWriteLocal(){
+  SL_SYNC.quiet=true;
+  try{localStorage.setItem('sl-sets',JSON.stringify(studySets));}catch(e){}
+  SL_SYNC.quiet=false;
+  try{renderSets();}catch(e){}try{renderSlSets();}catch(e){}
+}
+async function slSyncRun(full){
+  const uid=slSyncUid();if(!uid)return;
+  if(SL_SYNC.running){SL_SYNC.again=SL_SYNC.again||full||'push';return;}
+  SL_SYNC.running=true;
+  try{
+    let st=slSyncState();
+    // A different account on this browser: set the old account's sets aside.
+    if(st.owner&&st.owner!==uid){
+      try{localStorage.setItem('sl-sets-'+st.owner,JSON.stringify(studySets));localStorage.setItem('sl-srs-'+st.owner,localStorage.getItem('sl-srs')||'{}');}catch(e){}
+      const mine=(function(){try{return JSON.parse(localStorage.getItem('sl-sets-'+uid)||'[]')}catch(e){return []}})();
+      studySets=Array.isArray(mine)?mine:[];
+      try{localStorage.setItem('sl-srs',localStorage.getItem('sl-srs-'+uid)||'{}');}catch(e){}
+      st={owner:uid,hashes:{},times:{},deleted:{}};
+      slSyncWriteLocal();
+    }
+    st.owner=uid;st.hashes=st.hashes||{};st.times=st.times||{};st.deleted=st.deleted||{};
+    let changed=false;
+
+    if(full){
+      const idx=await slSyncCall({action:'index'});
+      const want=[];
+      Object.keys(idx.deleted||{}).forEach(id=>{
+        const t=idx.deleted[id];
+        if(studySets.some(x=>x.id===id)&&(st.times[id]||0)<=t){studySets=studySets.filter(x=>x.id!==id);changed=true;}
+        delete st.hashes[id];delete st.times[id];
+      });
+      Object.keys(idx.sets||{}).forEach(id=>{
+        const t=idx.sets[id].t||0;
+        if(st.deleted[id]&&st.deleted[id]>=t)return;
+        const local=studySets.find(x=>x.id===id);
+        if(!local||t>(st.times[id]||0))want.push(id);
+      });
+      let queue=want;
+      while(queue.length){
+        const got=await slSyncCall({action:'get',ids:queue.slice(0,40)});
+        for(const id of Object.keys(got.sets||{})){
+          try{
+            const set=await slUnpack(got.sets[id]);if(!set||set.id!==id)continue;
+            const i=studySets.findIndex(x=>x.id===id);
+            if(i>=0)studySets[i]=set;else studySets.push(set);
+            st.hashes[id]=slSyncHash(set);st.times[id]=(idx.sets[id]||{}).t||Date.now();changed=true;
+          }catch(e){console.warn('[StudLit] sync: could not read set',id,e);}
+        }
+        queue=(got.more||[]).concat(queue.slice(40));
+        if(!Object.keys(got.sets||{}).length&&!(got.more||[]).length)break;
+      }
+      if(idx.srs&&Object.keys(idx.srs).length){
+        const local=srsLoad();const merged=Object.assign({},local);
+        Object.keys(idx.srs).forEach(key=>{const r=idx.srs[key],l=merged[key];if(r&&(!l||(r.last||0)>(l.last||0)))merged[key]=r;});
+        SL_SYNC.quiet=true;srsSave(merged);SL_SYNC.quiet=false;
+      }
+      if(changed){studySets.sort((a,b)=>(Number(b.id)||0)-(Number(a.id)||0));slSyncWriteLocal();}
+      SL_SYNC.lastFull=Date.now();
+    }
+
+    // Push what changed here.
+    const now=Date.now();
+    const put=[],deletes=[];
+    const present=new Set(studySets.map(x=>x.id));
+    Object.keys(st.hashes).forEach(id=>{if(!present.has(id)){deletes.push({id,t:now});st.deleted[id]=now;delete st.hashes[id];delete st.times[id];}});
+    for(const set of studySets){
+      if(!set||!set.id)continue;
+      const h=slSyncHash(set);
+      if(st.hashes[set.id]!==h){
+        if(!st.times[set.id]||st.hashes[set.id])st.times[set.id]=now;
+        put.push({set,h});
+      }
+    }
+    const srsNow=localStorage.getItem('sl-srs')||'{}';
+    const srsHash=slSyncHash(srsNow);
+    const srsChanged=st.srsHash!==srsHash;
+    // One set per request keeps every upload under the size limit.
+    for(const p of put){
+      const data=await slPack(p.set);
+      const r=await slSyncCall({action:'put',sets:[{id:p.set.id,t:st.times[p.set.id],data}]});
+      const sk=(r.skipped||[])[0];
+      if(sk&&sk.reason==='too_large')console.warn('[StudLit] sync: set too large to back up',p.set.id);
+      st.hashes[p.set.id]=p.h;slSyncSaveState(st);
+    }
+    if(deletes.length||srsChanged){
+      const body={action:'put',deletes};
+      if(srsChanged){try{body.srs=JSON.parse(srsNow);}catch(e){}}
+      await slSyncCall(body);
+      st.srsHash=srsHash;
+    }
+    slSyncSaveState(st);
+  }catch(e){
+    console.warn('[StudLit] sync paused:',e&&e.message);
+  }finally{
+    SL_SYNC.running=false;
+    if(SL_SYNC.again){const f=SL_SYNC.again===true;SL_SYNC.again=false;setTimeout(()=>slSyncRun(f),500);}
+  }
+}
+/* Pull from the account when the tab comes back into view, so a set saved
+   on the phone appears on the laptop without a reload. */
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&slSyncUid()&&Date.now()-SL_SYNC.lastFull>60000)slSyncRun(true);});
 function renderSets(filter){
   if(filter===undefined)filter='';
   var list=document.getElementById('setsList');
@@ -6028,6 +6179,7 @@ function srsLoad() {
 function srsSave(all) {
   try { localStorage.setItem(SRS_KEY, JSON.stringify(all)); }
   catch (e) { /* quota — scheduling is best-effort, never block studying */ }
+  try { slSyncSoon(); } catch (e) {}
 }
 
 // Content-addressed so the same card keeps its history across regenerations.
