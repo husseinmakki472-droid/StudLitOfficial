@@ -21,7 +21,7 @@
 
 const crypto = require('crypto');
 const { guard } = require('./lib/guard');
-const { requirePlan } = require('./lib/auth');
+const { requirePlan, admin, configured } = require('./lib/auth');
 const { blobStore } = require('./lib/blobs');
 const P = require('./lib/points');
 
@@ -114,6 +114,70 @@ function me(uid, rec) {
   };
 }
 
+// ── Leaderboard rows in Supabase (tools/counters.sql) ─────────────────────
+// One row per student, upserted on its own, so two students earning points at
+// the same moment can't overwrite each other the way the shared Blobs board
+// could. The Blobs board stays as the fallback if the database is down.
+let _boardDbDownUntil = 0;
+function boardDbOk() { return configured() && Date.now() > _boardDbDownUntil; }
+function boardDbFailed(e) {
+  _boardDbDownUntil = Date.now() + 60 * 1000;
+  console.error(JSON.stringify({ event: 'board_db_fallback', error: String(e && (e.message || e.code) || e).slice(0, 200) }));
+}
+async function upsertBoardRow(uid, rec) {
+  const row = {
+    user_id: uid, name: rec.nick || P.defaultNick(uid), avatar: rec.avatar || '',
+    school: rec.showSchool && rec.school ? rec.school : '', hidden: !!rec.hidden,
+    total: rec.total || 0, week_key: rec.weekKey || '', week: rec.week || 0,
+    month_key: rec.monthKey || '', month: rec.month || 0, streak: rec.streak || 0, sets: rec.sets || 0,
+    updated_at: new Date().toISOString(),
+  };
+  const { error } = await admin().from('sl_board').upsert(row, { onConflict: 'user_id' });
+  if (error) throw error;
+}
+const PERIOD_COL = { week: ['week', 'week_key', r => r.weekKey], month: ['month', 'month_key', r => r.monthKey], all: ['total', null, null] };
+function boardQuery(period, rec, cols, opts) {
+  const [col, keyCol, keyOf] = PERIOD_COL[period];
+  let q = admin().from('sl_board').select(cols, opts).eq('hidden', false);
+  if (keyCol) q = q.eq(keyCol, keyOf(rec));
+  return { q, col };
+}
+async function rankingDb(uid, rec, period) {
+  const top = boardQuery(period, rec, 'user_id,name,avatar,school,streak,sets,week,month,total');
+  const { data, error } = await top.q.gt(top.col, 0).order(top.col, { ascending: false }).order('name').limit(TOP);
+  if (error) throw error;
+  const cnt = boardQuery(period, rec, 'user_id', { count: 'exact', head: true });
+  const { count: players, error: e2 } = await cnt.q.gt(cnt.col, 0);
+  if (e2) throw e2;
+  const mine = entryFor(uid, rec, period);
+  let rank = null;
+  if (!rec.hidden && mine.p > 0) {
+    const above = boardQuery(period, rec, 'user_id', { count: 'exact', head: true });
+    const { count, error: e3 } = await above.q.gt(above.col, mine.p);
+    if (e3) throw e3;
+    rank = (count || 0) + 1;
+  }
+  return {
+    period, players: players || 0,
+    top: (data || []).map((r, i) => ({ rank: i + 1, name: r.name, points: r[top.col], streak: r.streak, sets: r.sets, avatar: r.avatar || '', school: r.school || '', me: r.user_id === uid })),
+    me: { rank, points: mine.p, name: mine.n, avatar: mine.av || '', school: mine.sc || '', hidden: !!rec.hidden },
+  };
+}
+/** Write this student's row (database first, Blobs board as fallback). */
+async function saveBoards(st, uid, rec) {
+  if (boardDbOk()) {
+    try { await upsertBoardRow(uid, rec); return; } catch (e) { boardDbFailed(e); }
+  }
+  await syncBoards(st, uid, rec);
+}
+async function readBoard(st, uid, rec, period) {
+  if (boardDbOk()) {
+    try { await upsertBoardRow(uid, rec); return await rankingDb(uid, rec, period); } catch (e) { boardDbFailed(e); }
+  }
+  const boards = await syncBoards(st, uid, rec, period);
+  return ranking(boards[period], uid, rec, period);
+}
+
 function ranking(board, uid, rec, period) {
   const rows = Object.keys(board).map(id => Object.assign({ id }, board[id])).filter(r => r.p > 0);
   rows.sort((a, b) => b.p - a.p || a.n.localeCompare(b.n));
@@ -154,7 +218,7 @@ const handler = async (event) => {
       const r = P.award(rec, body.type, body.data);
       if (r.error) return json(400, { error: r.error });
       rec = await saveRecord(st, uid, r.rec);
-      if (r.xp > 0 || body.type === 'set_generate') await syncBoards(st, uid, rec);
+      if (r.xp > 0 || body.type === 'set_generate') await saveBoards(st, uid, rec);
       return json(200, { xp: r.xp, flags: r.flags, detail: r.detail || '', me: me(uid, rec), state: seal(uid, rec) });
     }
 
@@ -165,7 +229,7 @@ const handler = async (event) => {
         const m = P.migrate(rec, body.local);
         rec = await saveRecord(st, uid, m.rec);
         added = m.added;
-        await syncBoards(st, uid, rec);
+        await saveBoards(st, uid, rec);
       }
       return json(200, { me: me(uid, rec), carried: added, state: seal(uid, rec) });
     }
@@ -173,8 +237,8 @@ const handler = async (event) => {
     if (action === 'board') {
       const period = ['week', 'month', 'all'].indexOf(body.period) !== -1 ? body.period : 'week';
       const rec = await loadRecord(st, uid, body.state);
-      const boards = await syncBoards(st, uid, rec, period);
-      return json(200, Object.assign(ranking(boards[period], uid, rec, period), { me2: me(uid, rec), state: seal(uid, rec) }));
+      const board = await readBoard(st, uid, rec, period);
+      return json(200, Object.assign(board, { me2: me(uid, rec), state: seal(uid, rec) }));
     }
 
     if (action === 'profile') {
@@ -211,7 +275,7 @@ const handler = async (event) => {
         }
       }
       rec = await saveRecord(st, uid, rec);
-      await syncBoards(st, uid, rec);
+      await saveBoards(st, uid, rec);
       return json(200, { me: me(uid, rec), state: seal(uid, rec) });
     }
 

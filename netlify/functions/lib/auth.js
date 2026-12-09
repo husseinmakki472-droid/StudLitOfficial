@@ -197,7 +197,7 @@ async function markCharged(key, units) {
   catch (e) { /* a missed marker risks one double charge, not a broken request */ }
 }
 
-async function consume(userId, isPro, units, idemKey) {
+async function consumeBlob(userId, isPro, units, idemKey) {
   // Fractional on purpose. A chat reply costs a small fraction of a full
   // generation, and rounding it up to one would spend a free user's whole
   // allowance on three follow-up questions about a deck they just made.
@@ -250,7 +250,7 @@ async function consume(userId, isPro, units, idemKey) {
 // (the AI service was down, or the file couldn't be read). Charging a student
 // for an empty screen is the fastest way to lose them. Never goes below zero,
 // and only once per request.
-async function refund(userId, isPro, units, idemKey) {
+async function refundBlob(userId, isPro, units, idemKey) {
   const u = typeof units === 'number' && units > 0 ? units : 1;
   if (idemKey && await alreadyCharged(userId + ':refund:' + idemKey)) return false;
   const rec = await readUsage(userId);
@@ -267,26 +267,122 @@ async function refund(userId, isPro, units, idemKey) {
 // $0.15 each in AI voices, so 20 a month caps the cost at ~$3 per student.
 // Resets with the calendar month (UTC), like the Pro allowance.
 const PODCASTS_PER_MONTH = 20;
-async function podcastUsage(userId) {
+async function podcastUsageBlob(userId) {
   try {
     const rec = await usageStore().get('pod/' + userId, { type: 'json' });
     const used = rec && rec.month === monthKey() ? rec.count || 0 : 0;
     return { used, limit: PODCASTS_PER_MONTH, remaining: Math.max(0, PODCASTS_PER_MONTH - used) };
   } catch (e) { return { used: 0, limit: PODCASTS_PER_MONTH, remaining: PODCASTS_PER_MONTH }; }
 }
-async function recordPodcast(userId) {
+async function recordPodcastBlob(userId) {
   try {
-    const now = await podcastUsage(userId);
+    const now = await podcastUsageBlob(userId);
     await usageStore().setJSON('pod/' + userId, { month: monthKey(), count: now.used + 1 });
   } catch (e) { /* best effort */ }
 }
 
-async function peekUsage(userId, isPro) {
+async function peekUsageBlob(userId, isPro) {
   const rec = await readUsage(userId);
   if (!rec) return { used: 0, limit: isPro ? PRO_MONTHLY_UNITS : FREE_GENERATIONS, remaining: null };
   const used = isPro ? (rec.month === monthKey() ? rec.monthUnits || 0 : 0) : rec.lifetime || 0;
   const limit = isPro ? PRO_MONTHLY_UNITS : FREE_GENERATIONS;
   return { used, limit, remaining: Math.max(0, limit - used) };
+}
+
+// ── Counters in Supabase ───────────────────────────────────────────────────
+// Usage now lives in Postgres (tools/counters.sql): each charge is one
+// atomic, row-locked update, so quick double-clicks can't slip past a limit
+// the way two stale Blobs reads could. The Blobs versions above stay as the
+// fallback for when the database can't be reached (or the SQL hasn't been
+// run yet), so an outage degrades accuracy, never availability.
+let _dbDownUntil = 0;
+function dbOk() { return configured() && Date.now() > _dbDownUntil; }
+function dbFailed(where, e) {
+  _dbDownUntil = Date.now() + 60 * 1000;
+  console.error(JSON.stringify({ event: 'usage_db_fallback', where, error: String(e && (e.message || e.code) || e).slice(0, 200) }));
+}
+async function dbRpc(fn, args) {
+  const { data, error } = await admin().rpc(fn, args);
+  if (error) throw error;
+  return data;
+}
+async function dbRow(userId) {
+  const { data, error } = await admin().from('sl_usage').select('*').eq('user_id', userId).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+// First time a user is seen in the database: carry their old count over.
+async function dbSeed(userId) {
+  const rec = (await readUsage(userId)) || { lifetime: 0, month: monthKey(), monthUnits: 0 };
+  const pod = await podcastUsageBlob(userId);
+  await dbRpc('sl_seed_usage', {
+    p_user: userId, p_lifetime: rec.lifetime || 0, p_month: rec.month || monthKey(), p_month_units: rec.monthUnits || 0,
+    p_pod_month: pod.used ? monthKey() : '', p_pod_count: pod.used || 0,
+  });
+}
+
+async function consume(userId, isPro, units, idemKey) {
+  const u = typeof units === 'number' && units > 0 ? units : 1;
+  if (dbOk()) {
+    try {
+      const args = { p_user: userId, p_units: u, p_is_pro: !!isPro, p_free_limit: FREE_GENERATIONS,
+        p_pro_limit: PRO_MONTHLY_UNITS, p_month: monthKey(), p_key: idemKey ? userId + ':' + idemKey : null };
+      let r = await dbRpc('sl_consume', args);
+      if (r && r.needs_seed) { await dbSeed(userId); r = await dbRpc('sl_consume', args); }
+      if (!r || r.needs_seed) throw new Error('seed did not take');
+      if (r.repeat) return { allowed: true, remaining: null, repeat: true };
+      return { allowed: !!r.allowed, reason: r.reason || null, remaining: r.remaining == null ? null : Number(r.remaining), limit: Number(r.limit) };
+    } catch (e) { dbFailed('consume', e); }
+  }
+  return consumeBlob(userId, isPro, units, idemKey);
+}
+
+async function refund(userId, isPro, units, idemKey) {
+  const u = typeof units === 'number' && units > 0 ? units : 1;
+  if (dbOk()) {
+    try {
+      return !!(await dbRpc('sl_refund', { p_user: userId, p_units: u, p_month: monthKey(), p_key: idemKey ? userId + ':' + idemKey : null }));
+    } catch (e) { dbFailed('refund', e); }
+  }
+  return refundBlob(userId, isPro, units, idemKey);
+}
+
+async function podcastUsage(userId) {
+  if (dbOk()) {
+    try {
+      const row = await dbRow(userId);
+      if (row) {
+        const used = row.pod_month === monthKey() ? row.pod_count || 0 : 0;
+        return { used, limit: PODCASTS_PER_MONTH, remaining: Math.max(0, PODCASTS_PER_MONTH - used) };
+      }
+    } catch (e) { dbFailed('podcastUsage', e); }
+  }
+  return podcastUsageBlob(userId);
+}
+
+async function recordPodcast(userId) {
+  if (dbOk()) {
+    try {
+      if (!(await dbRow(userId))) await dbSeed(userId);
+      await dbRpc('sl_record_podcast', { p_user: userId, p_month: monthKey() });
+      return;
+    } catch (e) { dbFailed('recordPodcast', e); }
+  }
+  return recordPodcastBlob(userId);
+}
+
+async function peekUsage(userId, isPro) {
+  if (dbOk()) {
+    try {
+      const row = await dbRow(userId);
+      if (row) {
+        const used = Number(isPro ? (row.month === monthKey() ? row.month_units || 0 : 0) : row.lifetime || 0);
+        const limit = isPro ? PRO_MONTHLY_UNITS : FREE_GENERATIONS;
+        return { used, limit, remaining: Math.max(0, round2(limit - used)) };
+      }
+    } catch (e) { dbFailed('peekUsage', e); }
+  }
+  return peekUsageBlob(userId, isPro);
 }
 
 // ── The gate ───────────────────────────────────────────────────────────────
