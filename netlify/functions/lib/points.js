@@ -173,11 +173,21 @@ function cleanNick(raw) {
   return { nick: n };
 }
 
+function cleanSchool(raw) {
+  const n = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (!n) return { school: '' };
+  if (n.length < 2 || n.length > 60) return { error: 'Use 2 to 60 characters for your school.' };
+  if (!/^[A-Za-z0-9 .,'&()\-\u00C0-\u017F]+$/.test(n)) return { error: 'Use letters, numbers and simple punctuation for your school.' };
+  const flat = n.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (BLOCKED.filter(w => w !== 'studlit' && w !== 'admin').some(w => flat.indexOf(w) !== -1)) return { error: 'Check the school name and try again.' };
+  return { school: n };
+}
+
 /** Default name until a student picks one: "Student 4821". */
 function defaultNick(uid) {
   let h = 0; for (const c of String(uid)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return 'Student ' + String(1000 + (h % 9000));
 }
 
-module.exports = { award, migrate, roll, cleanNick, defaultNick, dayKey, weekKey, monthKey, blankRecord,
+module.exports = { award, migrate, roll, cleanNick, cleanSchool, defaultNick, dayKey, weekKey, monthKey, blankRecord,
   RATE_CAP_XP, DAILY_CAP_XP, MIGRATE_CAP };

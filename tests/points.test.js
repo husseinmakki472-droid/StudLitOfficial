@@ -63,4 +63,7 @@ const board = { a: { n: 'Ann', p: 50, s: 1, st: 2 }, b: { n: 'Bo', p: 90, s: 0, 
 const rk = S.ranking(board, 'me', Object.assign(P.blankRecord(), { week: 70, nick: 'Me' }), 'week');
 assert.deepStrictEqual(rk.top.map(x => x.name), ['Bo', 'Me', 'Ann']);
 assert.strictEqual(rk.me.rank, 2); assert.ok(!JSON.stringify(rk).includes('"id"'));
+assert.strictEqual(P.cleanSchool('University of Windsor').school, 'University of Windsor');
+assert.strictEqual(P.cleanSchool('').school, '');
+assert.ok(P.cleanSchool('Fuck U').error); assert.ok(P.cleanSchool('<b>x</b>').error);
 console.log('points tests pass');

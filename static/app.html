@@ -1174,6 +1174,12 @@ SETTINGS MODAL
 .slider-labels{display:flex;justify-content:space-between;font-size:11px;color:rgba(240,239,255,0.35);margin-top:6px}
 
 /* Mode checkboxes */
+.settings-photo-btns{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.settings-photo-msg{font-size:12.5px;font-weight:600;color:var(--text-3);margin:-4px 0 8px}
+.settings-photo-msg:empty{display:none}
+.settings-photo-msg.err{color:#f87171}
+.has-photo{background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;color:transparent!important}
+.lb-uschool{font-size:11px;color:var(--text-3);font-weight:600;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
 .settings-autosave-note{font-size:12px;color:var(--text-3);font-weight:600}
 .mode-check-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .mode-check-item{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:20px;padding:10px 13px;cursor:pointer;transition:all .18s}
@@ -7836,7 +7842,7 @@ try{renderSlSetsHome();}catch(e){}
 (function(){
   function hook(){
     var ov=document.getElementById('settingsOverlay');if(!ov||ov._slAuto)return;ov._slAuto=1;
-    ov.addEventListener('change',function(e){var t=e.target;if(t&&t.id!=='importFileInput'&&!t.closest('#sp-account'))saveSettings();});
+    ov.addEventListener('change',function(e){var t=e.target;if(t&&t.id!=='importFileInput'&&t.id!=='slPhotoInput'&&!t.closest('#sp-account'))saveSettings();});
     ov.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('.mode-check-item'))setTimeout(saveSettings,0);});
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hook);else hook();
@@ -7845,6 +7851,8 @@ function openSettings() {
   document.getElementById('settingsOverlay').classList.add('open');
   loadSettingsFromStorage();
   try{slRenderUsage();}catch(e){}
+  try{slFillSchool();slPaintMyAvatar();slPhotoMsg('');}catch(e){}
+  if(slSyncUid()&&!window._lbMe)lbSyncMe();
 }
 function closeSettings() {
   document.getElementById('settingsOverlay').classList.remove('open');
@@ -7874,6 +7882,7 @@ function applyDisplayName(name) {
   if (displayName) displayName.textContent = name;
   var setAv = document.getElementById('settingsAvatar');
   if (setAv) setAv.textContent = initial;
+  try{slPaintMyAvatar();}catch(e){}
   var greeting = document.getElementById('heroGreeting');
   if (greeting) greeting.textContent = 'Hey ' + name + ', what do you want to master today?';
   var chatWelcome = document.getElementById('chatWelcomeName');
@@ -7948,6 +7957,7 @@ function saveSettings() {
     var defaultModes = [];
     document.querySelectorAll('.mode-check-item.checked').forEach(function(el){ if(el.dataset.mode) defaultModes.push(el.dataset.mode); });
     if (defaultModes.length) localStorage.setItem('sl-default-modes', JSON.stringify(defaultModes));
+    try{slSaveSchool();}catch(e){}
     try{slApplyDefaultModes();}catch(e){}
 
     // Flash saved messages
@@ -8567,6 +8577,89 @@ var LB_NOTABLE_BADGES = new Set(['streak7','xp500','legend']);
 /* Points live on the student's account (score function). The browser keeps
    the last signed record the server sent and hands it back with each call, so
    two quick events never lose points while storage catches up. */
+/* ── Profile picture and school ──
+   The picture is cropped to a small square here, checked on the server, and
+   saved to the student's account, so it follows them to every device and
+   shows on the leaderboard. "Use default" goes back to the letter. */
+var SL_AV={};
+function slAvCached(id){if(!id)return null;if(SL_AV[id])return SL_AV[id];try{var d=localStorage.getItem('sl-av-'+id);if(d){SL_AV[id]=d;return d;}}catch(e){}return null;}
+function slAvStore(id,d){SL_AV[id]=d;try{localStorage.setItem('sl-av-'+id,d);}catch(e){}}
+async function slAvFetch(ids){
+  var want=ids.filter(function(id){return id&&!slAvCached(id);});
+  if(!want.length)return;
+  try{
+    var res=await fetch('/.netlify/functions/score',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'avatars',ids:want.slice(0,60)})});
+    var j=await res.json().catch(function(){return{};});
+    Object.keys(j.avatars||{}).forEach(function(id){slAvStore(id,j.avatars[id]);});
+  }catch(e){}
+}
+function slAvPaint(el,data){
+  if(!el)return;
+  if(data){el.style.backgroundImage='url("'+data+'")';el.classList.add('has-photo');}
+  else{el.style.backgroundImage='';el.classList.remove('has-photo');}
+}
+async function slPaintMyAvatar(){
+  var id=(window._lbMe&&window._lbMe.avatar)||'';
+  if(id)await slAvFetch([id]);
+  var data=id?slAvCached(id):null;
+  ['settingsAvatar','slAcctBtn','slAcctAv','lbHeaderAvatar','sidebarUserAvatar','wzSidebarAvatar'].forEach(function(x){slAvPaint(document.getElementById(x),data);});
+  var r=document.getElementById('slPhotoReset');if(r)r.hidden=!data;
+  var u=document.getElementById('slPhotoUpload');if(u)u.textContent=data?'Change photo':'Upload photo';
+}
+function slPhotoMsg(t,err){var m=document.getElementById('slPhotoMsg');if(m){m.textContent=t||'';m.classList.toggle('err',!!err);}}
+function slPickPhoto(){
+  if(!slSyncUid()){slOpenAuth('signin');return;}
+  var f=document.getElementById('slPhotoInput');if(f){f.value='';f.click();}
+}
+function slSquareJpeg(img,size){
+  var w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,s=Math.min(w,h);
+  var c=document.createElement('canvas');c.width=size;c.height=size;
+  var ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,size,size);
+  ctx.drawImage(img,(w-s)/2,(h-s)/2,s,s,0,0,size,size);
+  return c.toDataURL('image/jpeg',0.85);
+}
+async function slPhotoChosen(input){
+  var file=input.files&&input.files[0];if(!file)return;
+  if(file.size>15*1024*1024){slPhotoMsg('That picture is over 15 MB. Try a smaller one.',true);return;}
+  slPhotoMsg('Checking your picture…');
+  var url=URL.createObjectURL(file);
+  try{
+    var img=await new Promise(function(res,rej){var im=new Image();im.onload=function(){res(im);};im.onerror=function(){rej(new Error('img'));};im.src=url;});
+    var data=slSquareJpeg(img,160);
+    var j=await lbCall({action:'profile',avatar:data});
+    if(j.me&&j.me.avatar)slAvStore(j.me.avatar,data);
+    slPhotoMsg('');await slPaintMyAvatar();
+    try{if(document.getElementById('view-leaderboard').classList.contains('active'))lbLoadBoard();}catch(e){}
+  }catch(e){
+    if(e&&e.message==='img')slPhotoMsg('That file isn\'t a picture we can open. Try a JPG or PNG.',true);
+    else slPhotoMsg((e&&e.data&&e.data.error)||'Couldn\'t save your picture. Try again.',true);
+  }finally{URL.revokeObjectURL(url);}
+}
+async function slResetPhoto(){
+  slPhotoMsg('');
+  try{await lbCall({action:'profile',avatar:null});await slPaintMyAvatar();}
+  catch(e){slPhotoMsg('Couldn\'t change that. Try again.',true);}
+}
+/* School: kept with the leaderboard profile; shown only if the student turns it on. */
+var _slSchoolSent=null;
+async function slSaveSchool(){
+  if(!slSyncUid())return;
+  var sc=document.getElementById('settingsSchool'),sh=document.getElementById('settingsShowSchool'),msg=document.getElementById('settingsSchoolMsg');
+  if(!sc||!sh)return;
+  var want={school:sc.value.trim(),showSchool:!!sh.checked};
+  var m=window._lbMe;
+  if(m&&m.school===want.school&&m.showSchool===want.showSchool)return;
+  var key=JSON.stringify(want);if(_slSchoolSent===key)return;_slSchoolSent=key;
+  try{await lbCall({action:'profile',school:want.school,showSchool:want.showSchool});if(msg)msg.textContent='';}
+  catch(e){_slSchoolSent=null;if(msg)msg.textContent=(e.data&&e.data.error)||'Couldn\'t save your school. Try again.';}
+}
+function slFillSchool(){
+  var m=window._lbMe;if(!m)return;
+  var sc=document.getElementById('settingsSchool'),sh=document.getElementById('settingsShowSchool');
+  if(sc&&document.activeElement!==sc&&m.school!==undefined&&(m.school||!sc.value))sc.value=m.school||'';
+  if(sh)sh.checked=!!m.showSchool;
+}
+
 function lbStateKey(){var u=slSyncUid();return u?'sl-lb-state-'+u:null;}
 function lbState(){var k=lbStateKey();try{return k?localStorage.getItem(k):null;}catch(e){return null;}}
 function lbKeep(j){
@@ -8575,7 +8668,10 @@ function lbKeep(j){
   if(j.state&&k){try{localStorage.setItem(k,j.state);}catch(e){}}
   var m=j.me2||j.me;
   if(m&&typeof m.total==='number'){
+    var avChanged=!window._lbMe||window._lbMe.avatar!==m.avatar;
     window._lbMe=m;
+    if(avChanged)setTimeout(slPaintMyAvatar,0);
+    slFillSchool();
     var s=lbLoadStats();s.xp=m.total;s.sets=m.sets;s.streak=m.streak;
     lbCheckBadges(s);lbSaveStats(s);
   }
@@ -8694,8 +8790,8 @@ function lbRowHTML(u){
   var pc=(i<3?['top1','top2','top3'][i]:'')+(u.me?' is-me':'');
   var pl=i<3?medals[i]:u.rank, plc=i<3?['gold','silver','bronze'][i]:'other';
   return '<div class="lb-row '+pc+'"><div class="lb-pos '+plc+'">'+pl+'</div>'+
-    '<div class="lb-user"><div class="lb-av" style="background:'+lbColor(u.name)+'">'+escHtml(u.name.charAt(0).toUpperCase())+'</div>'+
-    '<div><div class="lb-uname">'+escHtml(u.name)+(u.me?'<span class="lb-you">You</span>':'')+'</div></div></div>'+
+    '<div class="lb-user"><div class="lb-av'+(u.avatar&&slAvCached(u.avatar)?' has-photo':'')+'" data-av="'+escHtml(u.avatar||'')+'" style="background-color:'+lbColor(u.name)+(u.avatar&&slAvCached(u.avatar)?';background-image:url(&quot;'+slAvCached(u.avatar)+'&quot;)':'')+'">'+escHtml(u.name.charAt(0).toUpperCase())+'</div>'+
+    '<div style="min-width:0"><div class="lb-uname">'+escHtml(u.name)+(u.me?'<span class="lb-you">You</span>':'')+'</div>'+(u.school?'<div class="lb-uschool">'+escHtml(u.school)+'</div>':'')+'</div></div>'+
     '<div class="lb-xp-val">'+u.points.toLocaleString()+' <span style="font-size:10px;font-weight:600;opacity:.55">pts</span></div>'+
     '<div class="lb-sets-val">'+(u.streak?u.streak+' 🔥':'–')+'</div></div>';
 }
@@ -8742,9 +8838,11 @@ async function lbLoadBoard(){
     var rk=document.getElementById('lbMyRank');if(rk)rk.textContent=j.me.rank?'#'+j.me.rank:'#—';
     if(!j.top.length){rl.innerHTML='<div class="lb-empty">No points yet '+(LB_PERIOD==='week'?'this week':LB_PERIOD==='month'?'this month':'')+'. Finish a quiz to take first place!</div>';return;}
     var html=j.top.map(lbRowHTML).join('');
-    if(j.me.rank&&j.me.rank>j.top.length)html+='<div class="lb-gap">⋯</div>'+lbRowHTML({rank:j.me.rank,name:j.me.name,points:j.me.points,streak:(window._lbMe||{}).streak||0,me:true});
+    if(j.me.rank&&j.me.rank>j.top.length)html+='<div class="lb-gap">⋯</div>'+lbRowHTML({rank:j.me.rank,name:j.me.name,points:j.me.points,avatar:j.me.avatar,school:j.me.school,streak:(window._lbMe||{}).streak||0,me:true});
     else if(!j.me.rank&&!j.me.hidden)html+='<div class="lb-gap">You\'re not on this board yet. Earn a point to join.</div>';
     rl.innerHTML=html;
+    var ids=j.top.map(function(u){return u.avatar;}).concat([j.me.avatar]).filter(Boolean);
+    slAvFetch(ids).then(function(){rl.querySelectorAll('.lb-av[data-av]').forEach(function(el){var d=slAvCached(el.getAttribute('data-av'));if(d)slAvPaint(el,d);});});
   }catch(e){
     if(seq!==_lbLoadSeq)return;
     rl.innerHTML='<div class="lb-empty">Couldn\'t load the leaderboard.<br><br><button class="lb-nick-btn" onclick="lbLoadBoard()">Try again</button></div>';
@@ -10733,7 +10831,10 @@ document.addEventListener('fullscreenchange', function() {
           <div class="settings-avatar-name" id="settingsDisplayName">Student</div>
           <div class="settings-avatar-email" id="settingsDisplayEmail"></div>
         </div>
+        <div class="settings-photo-btns"><button type="button" class="btn-settings-change" id="slPhotoUpload" onclick="slPickPhoto()">Upload photo</button><button type="button" class="btn-settings-change" id="slPhotoReset" onclick="slResetPhoto()" hidden>Use default</button></div>
+        <input type="file" id="slPhotoInput" accept="image/*" hidden onchange="slPhotoChosen(this)">
       </div>
+      <div class="settings-photo-msg" id="slPhotoMsg"></div>
       <div class="settings-row">
         <div class="settings-row-left">
           <div class="settings-row-title">Full Name</div>
@@ -10741,6 +10842,25 @@ document.addEventListener('fullscreenchange', function() {
         </div>
         <input class="settings-input settings-input-sm" id="settingsName" value="" placeholder="Your name">
       </div>
+      <div class="settings-row">
+        <div class="settings-row-left">
+          <div class="settings-row-title">School</div>
+          <div class="settings-row-sub">Optional</div>
+        </div>
+        <input class="settings-input settings-input-sm" id="settingsSchool" value="" maxlength="60" placeholder="e.g. University of Windsor">
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-left">
+          <div class="settings-row-title">Show my school on the leaderboard</div>
+          <div class="settings-row-sub">Your school appears under your nickname</div>
+        </div>
+        <label class="settings-toggle">
+          <input type="checkbox" id="settingsShowSchool">
+          <div class="settings-toggle-track"></div>
+          <div class="settings-toggle-thumb"></div>
+        </label>
+      </div>
+      <div class="settings-photo-msg err" id="settingsSchoolMsg"></div>
     </div>
 
     <div class="settings-save-bar">
@@ -11231,6 +11351,7 @@ function slAcctRender(signedIn,me){
   var ini=signedIn?(handle.charAt(0).toUpperCase()||'S'):'S';
   var set=function(id,v){var el=document.getElementById(id);if(el)el.textContent=v;};
   set('slAcctBtn',ini);set('slAcctAv',ini);
+  try{if(!signedIn){window._lbMe=null;}setTimeout(slPaintMyAvatar,0);}catch(e){}
   set('slAcctName',signedIn?((me&&me.email)||handle):'Not signed in');
   set('slAcctPlan',signedIn?slPlanLabel():'Sign in to save your study sets');
   var a=document.getElementById('slAcctAuth');if(a){var sp=a.querySelector('span');if(sp)sp.textContent=signedIn?'Sign out':'Sign in';a.dataset.signedIn=signedIn?'1':'';}

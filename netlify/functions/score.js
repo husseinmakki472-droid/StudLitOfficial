@@ -8,7 +8,10 @@
 //   { action:'event', type, data, state }  earn points for something
 //   { action:'me', state, local }           my points (and carry over old on-device points once)
 //   { action:'board', period, state }       top 50 for 'week' | 'month' | 'all', plus my rank
-//   { action:'profile', nick?, hidden?, state }
+//   { action:'profile', nick?, hidden?, school?, showSchool?, avatar?, state }
+//       avatar: a small JPEG data URL (checked for anything inappropriate
+//       before it is accepted), or null to go back to the default letter.
+//   { action:'avatars', ids:[...] }         picture data for avatar ids on a board
 //
 // Blobs reads here can be a little behind a write that just happened. So each
 // answer includes the student's own record, signed, and the browser sends it
@@ -60,7 +63,29 @@ async function saveRecord(st, uid, rec) {
 function boardKeys(rec) { return { week: 'b/w/' + rec.weekKey, month: 'b/m/' + rec.monthKey, all: 'b/all' }; }
 function entryFor(uid, rec, period) {
   const p = period === 'week' ? rec.week : period === 'month' ? rec.month : rec.total;
-  return { n: rec.nick || P.defaultNick(uid), p, s: rec.streak || 0, st: rec.sets || 0 };
+  const e = { n: rec.nick || P.defaultNick(uid), p, s: rec.streak || 0, st: rec.sets || 0 };
+  if (rec.avatar) e.av = rec.avatar;
+  if (rec.showSchool && rec.school) e.sc = rec.school;
+  return e;
+}
+const sameEntry = (a, b) => a && b && a.p === b.p && a.n === b.n && a.s === b.s && a.st === b.st && (a.av || '') === (b.av || '') && (a.sc || '') === (b.sc || '');
+
+const AVATAR_MAX = 60000; // characters of data URL; a 128px JPEG is ~8,000
+/** Ask OpenAI's moderation check whether a picture is OK to show publicly. */
+async function pictureIsOk(dataUrl) {
+  const key = process.env.OPENAI_API_KEY;
+  if (!key) return { ok: false, why: 'no_key' };
+  try {
+    const r = await fetch('https://api.openai.com/v1/moderations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+      body: JSON.stringify({ model: 'omni-moderation-latest', input: [{ type: 'image_url', image_url: { url: dataUrl } }] }),
+    });
+    if (!r.ok) return { ok: false, why: 'status_' + r.status };
+    const j = await r.json();
+    const res = j.results && j.results[0];
+    return { ok: !!res && !res.flagged, why: res && res.flagged ? 'flagged' : '' };
+  } catch (e) { return { ok: false, why: String(e && e.message).slice(0, 80) }; }
 }
 /** Put this student's own row on each board (or take it off if hidden). */
 async function syncBoards(st, uid, rec, only) {
@@ -73,7 +98,7 @@ async function syncBoards(st, uid, rec, only) {
     const cur = b[uid];
     const want = !rec.hidden && e.p > 0;
     let changed = false;
-    if (want && (!cur || cur.p !== e.p || cur.n !== e.n || cur.s !== e.s || cur.st !== e.st)) { b[uid] = e; changed = true; }
+    if (want && !sameEntry(cur, e)) { b[uid] = e; changed = true; }
     if (!want && cur) { delete b[uid]; changed = true; }
     if (changed) await putJSON(st, keys[period], b);
     out[period] = b;
@@ -85,6 +110,7 @@ function me(uid, rec) {
   return {
     total: rec.total, week: rec.week, month: rec.month, sets: rec.sets || 0, streak: rec.streak || 0,
     nick: rec.nick || '', defaultNick: P.defaultNick(uid), hidden: !!rec.hidden, migrated: !!rec.migrated,
+    school: rec.school || '', showSchool: !!rec.showSchool, avatar: rec.avatar || '',
   };
 }
 
@@ -96,8 +122,8 @@ function ranking(board, uid, rec, period) {
   return {
     period,
     players: rows.length,
-    top: rows.slice(0, TOP).map((r, i) => ({ rank: i + 1, name: r.n, points: r.p, streak: r.s, sets: r.st, me: r.id === uid })),
-    me: { rank: idx === -1 ? null : idx + 1, points: mine.p, name: mine.n, hidden: !!rec.hidden },
+    top: rows.slice(0, TOP).map((r, i) => ({ rank: i + 1, name: r.n, points: r.p, streak: r.s, sets: r.st, avatar: r.av || '', school: r.sc || '', me: r.id === uid })),
+    me: { rank: idx === -1 ? null : idx + 1, points: mine.p, name: mine.n, avatar: mine.av || '', school: mine.sc || '', hidden: !!rec.hidden },
   };
 }
 
@@ -159,9 +185,41 @@ const handler = async (event) => {
         rec.nick = c.nick;
       }
       if (body.hidden !== undefined) rec.hidden = !!body.hidden;
+      if (body.school !== undefined) {
+        const c = P.cleanSchool(body.school);
+        if (c.error) return json(400, { error: c.error, code: 'bad_school' });
+        rec.school = c.school;
+      }
+      if (body.showSchool !== undefined) rec.showSchool = !!body.showSchool;
+      if (body.avatar !== undefined) {
+        if (body.avatar === null || body.avatar === '') rec.avatar = '';
+        else {
+          const a = String(body.avatar);
+          if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(a) || a.length > AVATAR_MAX) {
+            return json(400, { error: 'That picture is too big. Try a smaller one.', code: 'bad_avatar' });
+          }
+          const check = await pictureIsOk(a);
+          if (!check.ok) {
+            console.log(JSON.stringify({ event: 'avatar_rejected', why: check.why }));
+            return json(400, check.why === 'flagged'
+              ? { error: 'That picture can\'t be used. Try a different one.', code: 'avatar_flagged' }
+              : { error: 'We couldn\'t check that picture right now. Try again in a minute.', code: 'avatar_check_failed' });
+          }
+          const id = crypto.createHash('sha256').update(a).digest('hex').slice(0, 24);
+          await st.set('a/' + id, a);
+          rec.avatar = id;
+        }
+      }
       rec = await saveRecord(st, uid, rec);
       await syncBoards(st, uid, rec);
       return json(200, { me: me(uid, rec), state: seal(uid, rec) });
+    }
+
+    if (action === 'avatars') {
+      const ids = (Array.isArray(body.ids) ? body.ids : []).filter(x => typeof x === 'string' && /^[a-f0-9]{24}$/.test(x)).slice(0, 60);
+      const out = {};
+      await Promise.all(ids.map(async id => { try { const d = await st.get('a/' + id); if (d) out[id] = d; } catch (e) { /* skip */ } }));
+      return json(200, { avatars: out });
     }
 
     return json(400, { error: 'Unknown action' });
