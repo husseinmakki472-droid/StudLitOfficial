@@ -2405,6 +2405,8 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 .grade-rubric-note{font-size:12.5px;line-height:1.5;opacity:.75}
 .result-title{overflow-wrap:anywhere}
 @media(max-width:600px){.result-title{font-size:17px!important;line-height:1.3}}
+.pricing-reason{font-size:13.5px;font-weight:600;line-height:1.5;padding:10px 14px;margin:0 auto 14px;max-width:340px;border-radius:12px;background:rgba(245,158,11,0.12);color:#f5b544}
+[data-theme="light"] .pricing-reason{background:#fff4dd;color:#92400e}
 .grader-field-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;display:block}
 .grader-file-note{font-size:12px;font-weight:600;color:rgba(240,239,255,0.45);margin-top:6px;min-height:0}
@@ -3804,6 +3806,7 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
   <div class="modal-box">
     <button class="modal-close" onclick="hidePricingModal()">✕</button>
     <div style="text-align:center;margin-bottom:20px">
+      <div class="pricing-reason" id="pricingReason" hidden></div>
       <div class="pricing-badge" style="display:inline-flex;margin-bottom:14px">✦ 3-Day Free Trial</div>
       <div class="pricing-name">StudLit Pro</div>
 
@@ -3976,6 +3979,7 @@ async function slRefreshMe() {
   } catch (e) {
     slAuth.me = null;
   }
+  try{slOwnProfile();}catch(e){}
   slRenderAuth();
   try{slRenderEmailRow();}catch(e){}
   return slAuth.me;
@@ -4424,7 +4428,7 @@ function slHandleGateError(data, status) {
   }
   if (code === 'upgrade_required' || status === 402) {
     slRefreshMe();
-    showPricingModal();
+    showPricingModal('limit');
     return true;
   }
   return false;
@@ -5533,7 +5537,15 @@ function loadSession(sid, ssid) {
   }
 }
 
-function showPricingModal(){document.getElementById('pricingModal').classList.add('open')}
+function showPricingModal(reason){
+  var r=document.getElementById('pricingReason');
+  if(r){
+    var lim=(typeof slAuth!=='undefined'&&slAuth.me&&slAuth.me.freeLimit)||4;
+    r.textContent=reason==='limit'?'You\'ve used all '+lim+' of your free generations. Start a free trial to keep studying.':'';
+    r.hidden=reason!=='limit';
+  }
+  document.getElementById('pricingModal').classList.add('open');
+}
 function hidePricingModal(){document.getElementById('pricingModal').classList.remove('open')}
 function closePricingModal(e){if(e.target===document.getElementById('pricingModal'))hidePricingModal()}
 /* ── Billing plans ────────────────────────────────────────────────────────
@@ -7998,6 +8010,7 @@ function saveSettings() {
 
     // Save all prefs
     var prefs = {
+      profileOwner: (function(){try{return slSyncUid()||JSON.parse(localStorage.getItem('sl-prefs')||'{}').profileOwner||undefined}catch(e){return undefined}})(),
       name: name,
       username: document.getElementById('settingsUsername') ? document.getElementById('settingsUsername').value : '',
       email: document.getElementById('settingsEmail') ? document.getElementById('settingsEmail').value : '',
@@ -8047,16 +8060,32 @@ function saveSettings() {
   } catch(e) { console.warn('saveSettings error:', e); }
 }
 
+/* The display name and school are kept per account. On a shared computer the
+   next student would otherwise be greeted with the previous student's name. */
+function slOwnProfile(){
+  var uid=slSyncUid();if(!uid)return;
+  var prefs={};try{prefs=JSON.parse(localStorage.getItem('sl-prefs')||'{}');}catch(e){}
+  if(prefs.profileOwner===uid)return;
+  if(prefs.profileOwner){
+    try{localStorage.setItem('sl-profile-'+prefs.profileOwner,JSON.stringify({name:prefs.name||'',school:prefs.school||''}));}catch(e){}
+    var mine={};try{mine=JSON.parse(localStorage.getItem('sl-profile-'+uid)||'{}');}catch(e){}
+    prefs.name=mine.name||'';prefs.school=mine.school||'';
+    try{localStorage.setItem('sl-name',prefs.name);}catch(e){}
+    var n=document.getElementById('settingsName');if(n)n.value=prefs.name;
+    var sc=document.getElementById('settingsSchool');if(sc)sc.value=prefs.school;
+  }
+  prefs.profileOwner=uid;
+  try{localStorage.setItem('sl-prefs',JSON.stringify(prefs));}catch(e){}
+  try{applyDisplayName(prefs.name||'Student');}catch(e){}
+}
 function loadSettingsFromStorage() {
   try {
     var prefs = {};
     try { prefs = JSON.parse(localStorage.getItem('sl-prefs') || '{}'); } catch(e){}
 
     var displayName = prefs.name || '';
-    if (displayName) {
-      var el = document.getElementById('settingsName');
-      if (el) el.value = displayName;
-    }
+    var el = document.getElementById('settingsName');
+    if (el) el.value = displayName;
     applyDisplayName(displayName || 'Student');
     if (prefs.username) { var el2=document.getElementById('settingsUsername'); if(el2) el2.value=prefs.username; }
     { var de=document.getElementById('settingsDisplayEmail'); if(de) de.textContent=(typeof slAuth!=='undefined'&&slAuth.me&&slAuth.me.email)||'Not signed in'; }
