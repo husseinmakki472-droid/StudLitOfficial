@@ -1180,6 +1180,11 @@ SETTINGS MODAL
 .settings-photo-msg.err{color:#f87171}
 .has-photo{background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;color:transparent!important}
 .lb-uschool{font-size:11px;color:var(--text-3);font-weight:600;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.settings-avatar-email{display:none}
+.settings-email-form{display:flex;gap:8px;flex-wrap:wrap;margin:-2px 0 10px}
+.settings-email-form[hidden]{display:none}
+#slEmailNote{margin:6px 0 10px}
+.settings-email-form .settings-input{flex:1 1 220px;min-width:0}
 .settings-autosave-note{font-size:12px;color:var(--text-3);font-weight:600}
 .mode-check-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .mode-check-item{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:20px;padding:10px 13px;cursor:pointer;transition:all .18s}
@@ -3929,6 +3934,17 @@ async function slAuthInit() {
 
   await slRefreshMe();
   if (slSyncUid()) { slSyncRun(true); lbSyncMe(); }
+  // Coming back from an email-change link: say where things stand.
+  try {
+    const bits = slAuthUrlBits();
+    if (!fromLink && !linkErr && /[#&?]message=/.test(bits)) {
+      slStripAuthParams();
+      setTimeout(function () { showInfoToast('Confirmed. Now click the link we sent to your other email.'); }, 400);
+    } else if (!fromLink && !linkErr && /[#&?]type=email_change(&|$)/.test(bits)) {
+      slStripAuthParams();
+      setTimeout(async function () { await slRefreshMe(); showInfoToast('Your email is now ' + ((slAuth.me && slAuth.me.email) || 'updated') + '.'); }, 400);
+    }
+  } catch (e) {}
   if (fromLink) {
     slBeginRecovery();
   } else if (linkErr) {
@@ -3951,6 +3967,7 @@ async function slRefreshMe() {
     slAuth.me = null;
   }
   slRenderAuth();
+  try{slRenderEmailRow();}catch(e){}
   return slAuth.me;
 }
 
@@ -7842,7 +7859,7 @@ try{renderSlSetsHome();}catch(e){}
 (function(){
   function hook(){
     var ov=document.getElementById('settingsOverlay');if(!ov||ov._slAuto)return;ov._slAuto=1;
-    ov.addEventListener('change',function(e){var t=e.target;if(t&&t.id!=='importFileInput'&&t.id!=='slPhotoInput'&&!t.closest('#sp-account'))saveSettings();});
+    ov.addEventListener('change',function(e){var t=e.target;if(t&&t.id!=='importFileInput'&&t.id!=='slPhotoInput'&&t.id!=='slEmailNew'&&!t.closest('#sp-account'))saveSettings();});
     ov.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('.mode-check-item'))setTimeout(saveSettings,0);});
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hook);else hook();
@@ -7851,7 +7868,7 @@ function openSettings() {
   document.getElementById('settingsOverlay').classList.add('open');
   loadSettingsFromStorage();
   try{slRenderUsage();}catch(e){}
-  try{slFillSchool();slPaintMyAvatar();slPhotoMsg('');}catch(e){}
+  try{slFillSchool();slPaintMyAvatar();slPhotoMsg('');slEmailEdit(false);}catch(e){}
   if(slSyncUid()&&!window._lbMe)lbSyncMe();
 }
 function closeSettings() {
@@ -8577,6 +8594,50 @@ var LB_NOTABLE_BADGES = new Set(['streak7','xp500','legend']);
 /* Points live on the student's account (score function). The browser keeps
    the last signed record the server sent and hands it back with each call, so
    two quick events never lose points while storage catches up. */
+/* ── Account email ──
+   Shown in Settings → Profile. Changing it sends a confirmation link to the
+   new address; the email only changes once that link is clicked. Students who
+   sign in with Google change their email through Google instead. */
+function slEmailProvider(){
+  try{var u=slAuth.session&&slAuth.session.user;if(!u)return '';var ps=(u.app_metadata&&u.app_metadata.providers)||[u.app_metadata&&u.app_metadata.provider];return ps.indexOf('email')!==-1?'email':(ps[0]||'');}catch(e){return '';}
+}
+function slRenderEmailRow(){
+  var v=document.getElementById('slEmailValue'),b=document.getElementById('slEmailChange'),n=document.getElementById('slEmailNote');if(!v)return;
+  var signed=typeof slAuth!=='undefined'&&slAuth.signedIn&&slAuth.signedIn();
+  var email=(signed&&((slAuth.me&&slAuth.me.email)||(slAuth.session.user&&slAuth.session.user.email)))||'';
+  v.textContent=email||'Not signed in';
+  var google=signed&&slEmailProvider()==='google';
+  if(b){b.hidden=!signed||google;}
+  if(n&&!n.dataset.keep)n.textContent=google?'You sign in with Google, so your email comes from your Google account.':'';
+}
+function slEmailEdit(open){
+  var f=document.getElementById('slEmailForm'),b=document.getElementById('slEmailChange');
+  if(f)f.hidden=!open;if(b)b.hidden=!!open;
+  var n=document.getElementById('slEmailNote');if(n){n.textContent='';n.classList.remove('err');delete n.dataset.keep;}
+  if(open){var i=document.getElementById('slEmailNew');if(i){i.value='';i.focus();}}
+  else slRenderEmailRow();
+}
+async function slEmailSave(ev){
+  if(ev)ev.preventDefault();
+  var i=document.getElementById('slEmailNew'),n=document.getElementById('slEmailNote'),btn=document.getElementById('slEmailSend');
+  var want=(i&&i.value||'').trim().toLowerCase();
+  var cur=((slAuth.me&&slAuth.me.email)||'').toLowerCase();
+  var say=function(t,err){if(n){n.textContent=t;n.classList.toggle('err',!!err);n.dataset.keep='1';}};
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(want)){say('Enter a valid email address.',true);return;}
+  if(want===cur){say('That\'s already your email.',true);return;}
+  if(btn)btn.disabled=true;
+  try{
+    var r=await slAuth.client.auth.updateUser({email:want},{emailRedirectTo:window.location.origin+'/app.html'});
+    if(r&&r.error)throw r.error;
+    var f=document.getElementById('slEmailForm');if(f)f.hidden=true;
+    slRenderEmailRow();
+    say('We sent a confirmation link to your current email and to '+want+'. Click both links to finish. Your email stays the same until then.');
+  }catch(e){
+    var m=String((e&&e.message)||'');
+    say(/already|registered|exists/i.test(m)?'That email is already used by another account.':/rate|seconds|too many/i.test(m)?'Please wait a minute before trying again.':'Couldn\'t change your email. Try again.',true);
+  }finally{if(btn)btn.disabled=false;}
+}
+
 /* ── Profile picture and school ──
    The picture is cropped to a small square here, checked on the server, and
    saved to the student's account, so it follows them to every device and
@@ -10842,6 +10903,19 @@ document.addEventListener('fullscreenchange', function() {
         </div>
         <input class="settings-input settings-input-sm" id="settingsName" value="" placeholder="Your name">
       </div>
+      <div class="settings-row settings-email-row">
+        <div class="settings-row-left">
+          <div class="settings-row-title">Email</div>
+          <div class="settings-row-sub" id="slEmailValue">—</div>
+        </div>
+        <button type="button" class="btn-settings-change" id="slEmailChange" onclick="slEmailEdit(true)" hidden>Change</button>
+      </div>
+      <form class="settings-email-form" id="slEmailForm" onsubmit="slEmailSave(event)" hidden>
+        <input class="settings-input" id="slEmailNew" type="email" autocomplete="email" placeholder="New email address">
+        <button class="btn-settings-change" id="slEmailSend">Send link</button>
+        <button type="button" class="btn-settings-change" onclick="slEmailEdit(false)">Cancel</button>
+      </form>
+      <div class="settings-photo-msg" id="slEmailNote"></div>
       <div class="settings-row">
         <div class="settings-row-left">
           <div class="settings-row-title">School</div>
