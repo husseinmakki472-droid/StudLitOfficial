@@ -2812,28 +2812,13 @@ body.light-mode .sl-user-info,[data-theme=”light”] .sl-user-info{border-top-
 .sl-auth-or::before,.sl-auth-or::after{content:"";flex:1;height:1px;background:currentColor;opacity:.35}
 
 /* Empty / failed study set */
-.sl-fail{border:1px solid var(--sl-border,rgba(255,255,255,.08));border-radius:20px;padding:36px 24px;margin:8px 0;max-width:640px}
-.sl-fail h3{font-size:18px;font-weight:600;margin:0 0 6px;color:var(--text,#ece9f7)}
-.sl-fail p{font-size:14px;line-height:1.6;color:var(--text-dim,#8f8aa8);margin:0 0 18px}
-.sl-fail-service{text-align:center;margin:24px auto}
-.sl-fail-service p{max-width:400px;margin-left:auto;margin-right:auto}
-.sl-fail-icon{width:52px;height:52px;border-radius:50%;background:rgba(245,176,65,.12);color:#f5b041;display:inline-flex;align-items:center;justify-content:center;font-size:26px;margin-bottom:14px}
-.sl-fail-file{display:flex;gap:20px;align-items:flex-start}
-.sl-fail-thumb{width:72px;height:90px;border-radius:10px;background:rgba(139,92,246,.1);color:#f5b041;display:flex;align-items:center;justify-content:center;font-size:30px;flex-shrink:0}
-.sl-fail-body ul{margin:0 0 18px;padding-left:18px;color:var(--text-dim,#8f8aa8);font-size:13px;line-height:1.8}
-.sl-fail-actions{display:flex;gap:10px;flex-wrap:wrap}
-.sl-fail-service .sl-fail-actions{justify-content:center}
-.sl-fail-btn{font-family:inherit;font-size:13px;font-weight:500;padding:9px 18px;border-radius:999px;border:1px solid var(--sl-border,rgba(255,255,255,.14));background:transparent;color:var(--text,#ece9f7);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
-.sl-fail-btn:hover{background:rgba(139,92,246,.12)}
-.sl-fail-btn.primary{background:#8b5cf6;border-color:#8b5cf6;color:#fff}
-.sl-fail-btn.primary:hover{background:#7c4ef0}
+.sl-fail{border:1px solid var(--sl-border,rgba(255,255,255,.08));border-radius:20px;padding:40px 24px;margin:24px auto;max-width:520px;text-align:center}
+.sl-fail h3{font-size:17px;font-weight:600;margin:0 0 6px;color:var(--text,#ece9f7)}
+.sl-fail p{font-size:13px;color:var(--text-dim,#8f8aa8);margin:0 0 18px;min-height:2px}
+.sl-fail-icon{width:48px;height:48px;border-radius:50%;background:rgba(139,92,246,.12);color:#a78bfa;display:inline-flex;align-items:center;justify-content:center;font-size:24px;margin-bottom:14px}
+.sl-fail-btn{font-family:inherit;font-size:13px;font-weight:500;padding:10px 20px;border-radius:999px;border:1px solid #8b5cf6;background:#8b5cf6;color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.sl-fail-btn:hover{background:#7c4ef0}
 .sl-fail-btn:disabled{opacity:.7;cursor:default}
-.sl-mode-fail{display:flex;align-items:center;gap:14px;border:1px solid rgba(245,176,65,.28);background:rgba(245,176,65,.05);border-radius:14px;padding:16px 18px;margin:8px 0;max-width:640px}
-.sl-mode-fail>svg{color:#f5b041;font-size:22px;flex-shrink:0}
-.sl-mode-fail>div{flex:1;display:flex;flex-direction:column;gap:2px}
-.sl-mode-fail b{font-size:14px;font-weight:600;color:var(--text,#ece9f7)}
-.sl-mode-fail span{font-size:13px;color:var(--text-dim,#8f8aa8)}
-@media (max-width:700px){.sl-fail-file{flex-direction:column}.sl-mode-fail{flex-wrap:wrap}}
 </style>
 
 </head>
@@ -8701,28 +8686,19 @@ function slHasContent(mode,d){
 }
 const SL_MODE_NAMES={quiz:'Multiple choice',flashcards:'Flashcards',notes:'Notes',tutor:'Tutor lesson',practicetest:'Written test',fitb:'Fill in the blanks',summary:'Summary',keyconcepts:'Key concepts',studyplan:'Study plan',solve:'Solve'};
 function slFailHTML(kind,opts){
-  const o=opts||{};
-  const refundLine=o.refunded?' This didn\'t use a generation.':'';
-  if(kind==='unread'){
-    const pages=o.pagesTotal?('0 of '+o.pagesTotal+' pages came through'):'None of the pages came through';
-    return '<div class="sl-fail sl-fail-file">'+
-      '<div class="sl-fail-thumb"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M12 11v3M12 17h.01"/></svg></div>'+
-      '<div class="sl-fail-body"><h3>We couldn\'t read your file</h3>'+
-      '<p>'+pages+', so there\'s nothing to study from yet.'+refundLine+'</p>'+
-      '<ul><li>Large files: try one chapter at a time</li><li>Scanned pages: upload the original slides if you have them</li></ul>'+
-      '<div class="sl-fail-actions"><button class="sl-fail-btn primary" onclick="slRetryAll()"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0-15.5-2m-.5-4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg> Try again</button><button class="sl-fail-btn" onclick="slBackToUpload()">Upload another file</button></div></div></div>';
-  }
-  return '<div class="sl-fail sl-fail-service">'+
-    '<div class="sl-fail-icon"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M18 18H7a4.6 4.4 0 0 1-1.6-8.6M8.9 5.4A6 6 0 0 1 17.5 9h.5a4 4 0 0 1 2.8 6.9"/></svg></div>'+
-    '<h3>We couldn\'t make this study set</h3>'+
-    '<p>Our AI service didn\'t respond. Your file is fine.'+refundLine+' Try again in a minute.</p>'+
-    '<div class="sl-fail-actions"><button class="sl-fail-btn primary" onclick="slRetryAll()"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0-15.5-2m-.5-4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg> Try again</button><button class="sl-fail-btn" onclick="slBackToUpload()">Back to uploads</button></div></div>';
+  return slSimpleFail('slRetryAll()',opts&&opts.refunded);
 }
 function slModeFailHTML(mode){
-  const name=SL_MODE_NAMES[mode]||mode;
-  return '<div class="sl-mode-fail"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>'+
-    '<div><b>'+escHtml(name)+' didn\'t finish</b><span>Nothing came back for this part. You can make it again on its own.</span></div>'+
-    '<button class="sl-fail-btn" onclick="regenerateMode(\''+mode+'\')"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0-15.5-2m-.5-4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg> Retry</button></div>';
+  return slSimpleFail("regenerateMode('"+mode+"')",false);
+}
+/* One message for every failure, whatever the cause: students don't need to
+   know why, only that trying again is the fix. The real reason is in the
+   function log. */
+function slSimpleFail(action,refunded){
+  return '<div class="sl-fail"><div class="sl-fail-icon"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg></div>'+
+    '<h3>Something went wrong making your study set</h3>'+
+    (refunded?'<p>This didn\'t use a generation.</p>':'<p></p>')+
+    '<button class="sl-fail-btn primary" onclick="'+action+'"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0-15.5-2m-.5-4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg> Try again</button></div>';
 }
 /* Whole-set failure: every tab shows the same explanation, and the coverage
    banner is left off because "0% covered" only adds alarm. */
@@ -8734,7 +8710,7 @@ function slShowSetFailure(modes,failure){
   if(main)main.innerHTML=html;
 }
 function slRetryAll(){
-  const btn=document.querySelector('#wzResultMain .sl-fail-btn.primary');
+  const btn=document.querySelector('#wzResultMain .sl-fail-btn');
   if(btn){btn.disabled=true;btn.innerHTML='<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/></svg> Trying again…';}
   const modes=Object.keys(wzResultTabs||{});
   if(typeof wzSelectedMethods!=='undefined'&&wzSelectedMethods&&wzSelectedMethods.size){try{wzGenerate();return;}catch(e){}}
