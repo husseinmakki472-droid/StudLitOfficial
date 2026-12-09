@@ -22,14 +22,25 @@ const TARGET_WORDS = 1400;            // about 10 minutes of speech
 const TTS_PRICE_PER_CHAR = 15 / 1e6;  // tts-1
 const CHUNK_BYTES = 3.5 * 1024 * 1024;
 
+// One call asked for 1,400 words came back with 385 (about 2.5 minutes), so
+// the episode is planned first and each part is written separately, in
+// parallel, at a length a single reply reliably reaches.
+const PLAN_SYSTEM = [
+  'You plan a study podcast episode with two hosts, Alex and Jordan, from a student\'s lecture material.',
+  'Split the material into 5 to 6 parts in a sensible teaching order (basics first, then how ideas connect, examples, likely exam points). The last part is a recap.',
+  'Each part lists the specific points from the material it must cover, using the material\'s own terms, names and numbers.',
+  'Use ONLY the material given. If it is short, make fewer parts.',
+  'Return JSON: {"title":"short episode title","parts":[{"heading":"...","points":["...","..."]}]}',
+].join('\n');
+
 const SCRIPT_SYSTEM = [
   'You write the script for a study podcast with two hosts, Alex and Jordan, who are classmates going through the student\'s lecture together.',
   'Rules:',
-  '- About ' + TARGET_WORDS + ' words in total, roughly 10 minutes spoken.',
+  '- Write ONLY the part you are given, about the number of words asked for. Do not wrap up the episode unless told this is the last part; do not welcome listeners unless told this is the first part.',
   '- Natural conversation: short turns (1 to 4 sentences), questions, quick reactions, examples, the occasional "wait, so..." moment. No stage directions, no sound effects, no music cues.',
   '- Cover the material in a sensible order: what it is about, the key ideas, how they connect, likely exam points, then a quick recap.',
   '- Use ONLY the study material given. Keep names, numbers and definitions exactly as the material states them. If something is not in the material, do not add it.',
-  '- Open with a one-line welcome that names the topic, close with a one-line sign-off. Never name or mention any app or brand.',
+  '- Never name or mention any app or brand.',
   'Return JSON: {"title":"short title","lines":[{"speaker":"Alex","text":"..."},{"speaker":"Jordan","text":"..."}]}',
 ].join('\n');
 
@@ -101,19 +112,46 @@ const handler = async (event) => {
 
   try {
     if (!apiKey) throw new Error('OPENAI_API_KEY not set');
-    await progress('Writing the conversation…');
-    const userMsg = (material ? 'STUDY MATERIAL:\n' + material + '\n\n' : '') + 'TOPIC: ' + (topic || 'the material above');
-    const scr = await openai('chat/completions', {
-      model: 'gpt-4o-mini', max_tokens: 4500, temperature: 0.7,
+    await progress('Planning the episode…');
+    const src = (material ? 'STUDY MATERIAL:\n' + material + '\n\n' : '') + 'TOPIC: ' + (topic || 'the material above');
+    const planRes = await openai('chat/completions', {
+      model: 'gpt-4o-mini', max_tokens: 1500, temperature: 0.4,
       response_format: { type: 'json_object' },
-      messages: [{ role: 'system', content: SCRIPT_SYSTEM }, { role: 'user', content: userMsg }],
+      messages: [{ role: 'system', content: PLAN_SYSTEM }, { role: 'user', content: src }],
     }, apiKey);
-    cost += usageCost('gpt-4o-mini', scr.usage);
-    let parsed = {};
-    try { parsed = JSON.parse(scr.choices[0].message.content || '{}'); } catch (e) {}
-    const lines = cleanLines(parsed.lines);
+    cost += usageCost('gpt-4o-mini', planRes.usage);
+    let plan = {};
+    try { plan = JSON.parse(planRes.choices[0].message.content || '{}'); } catch (e) {}
+    const parts = (Array.isArray(plan.parts) ? plan.parts : []).filter((x) => x && x.heading).slice(0, 6);
+    if (!parts.length) parts.push({ heading: topic || 'Overview', points: [] });
+    const title = String(plan.title || topic || 'Study podcast').slice(0, 120);
+    // Short material makes a shorter episode rather than padding.
+    const materialWords = material ? material.split(/\s+/).length : 4000;
+    const total = Math.max(500, Math.min(TARGET_WORDS, Math.round(materialWords * 1.6)));
+    const each = Math.round(total / parts.length);
+
+    await progress('Writing the conversation…');
+    const written = await mapLimit(parts, 6, async (part, i) => {
+      const role = parts.length === 1 ? 'This is the whole episode: open with a one-line welcome naming the topic and close with a one-line sign-off.'
+        : i === 0 ? 'This is the FIRST part: open with a one-line welcome that names the topic.'
+        : i === parts.length - 1 ? 'This is the LAST part (recap): end with a one-line sign-off.'
+        : 'This is a middle part: carry on naturally from the previous part.';
+      const msg = src + '\n\nEPISODE PLAN: ' + parts.map((x, j) => (j + 1) + '. ' + x.heading).join(' | ') +
+        '\n\nWRITE PART ' + (i + 1) + ' of ' + parts.length + ': ' + part.heading +
+        '\nCover: ' + ((part.points || []).join('; ') || part.heading) +
+        '\nLength: about ' + each + ' words, at least ' + Math.round(each / 22) + ' turns. ' + role;
+      const r = await openai('chat/completions', {
+        model: 'gpt-4o-mini', max_tokens: 2500, temperature: 0.7,
+        response_format: { type: 'json_object' },
+        messages: [{ role: 'system', content: SCRIPT_SYSTEM }, { role: 'user', content: msg }],
+      }, apiKey);
+      cost += usageCost('gpt-4o-mini', r.usage);
+      let p = {};
+      try { p = JSON.parse(r.choices[0].message.content || '{}'); } catch (e) {}
+      return cleanLines(p.lines);
+    });
+    const lines = [].concat.apply([], written);
     if (lines.length < 4) throw new Error('Script came back empty');
-    const title = String(parsed.title || topic || 'Study podcast').slice(0, 120);
 
     await progress('Recording the voices…');
     let done = 0;
