@@ -720,6 +720,7 @@ const handler = async (event) => {
     // screenshots are transcribed page by page inside the pipeline).
     if (openaiKey && groundedWanted.length && (fullText.trim().length >= 300 || imageBlocks.length)) {
       try {
+        const groundedStartedAt = Date.now();
         const g = await runGrounded({
           files: filesArr.filter(f => f.textContent),
           images: imageBlocks,
@@ -742,9 +743,10 @@ const handler = async (event) => {
         // of a question it shows first.
         if (combinedResults.quiz) balanceAnswers(combinedResults.quiz.questions);
         coverageReport = g.coverage;
+        if (coverageReport && coverageReport.timing) coverageReport.timing['Before the pipeline (reading the upload)'] = Math.round((groundedStartedAt - startedAt) / 100) / 10;
         console.log(JSON.stringify({ event: 'grounded_done', requestId, coverage: {
           concepts: g.coverage.concepts, modes: g.coverage.modes && Object.fromEntries(Object.entries(g.coverage.modes).map(([k, v]) => [k, v.pct])),
-          cost: g.coverage.cost, calls: g.coverage.calls, warnings: g.coverage.warnings.length } }));
+          cost: g.coverage.cost, calls: g.coverage.calls, warnings: g.coverage.warnings.length, timing: g.coverage.timing } }));
         await saveProgress('Checked and complete — ' + groundedWanted.join(', '));
       } catch (e) {
         console.error(JSON.stringify({ event: 'grounded_failed', requestId, error: e.message }));

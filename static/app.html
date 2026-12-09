@@ -6111,8 +6111,13 @@ let notesExtras = [];
    browser's storage; the saved notes hold only a marker for each one. */
 async function runStudyJob(...args){
   const files=uploadedFiles.slice();
+  const tStart=Date.now();
   const data=await _runStudyJobRaw(...args);
+  const tServer=Date.now();
   try{if(data&&data.results&&data.results.notes&&Array.isArray(data.results.notes.sections))await slNotesFigures(data.results.notes.sections,files);}catch(e){console.warn('Figures skipped:',e);}
+  // Kept for speed checks: how long each step took, the wait the student saw,
+  // and the time spent cropping figures in the browser.
+  try{window.slLastTiming={steps:(data&&data.coverage&&data.coverage.timing)||null,serverSeconds:data&&data.costs&&data.costs.seconds,waitSeconds:Math.round((tServer-tStart)/100)/10,figureSeconds:Math.round((Date.now()-tServer)/100)/10,pages:files.reduce((n,f)=>n+(f&&f.pageCount||0),0),at:new Date().toISOString()};}catch(_){}
   return data;
 }
 const SL_FIG_MAX=10, SL_FIG_W=760;

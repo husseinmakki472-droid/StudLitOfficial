@@ -390,7 +390,26 @@ async function runGrounded(o) {
   const limit = makeLimiter(12);
   const want = new Set(o.modes);
   const lang = o.langInstr || '';
-  const progress = o.progress || (async () => {});
+  const progressOut = o.progress || (async () => {});
+  // Step timing: every progress message marks where the pipeline is, so the
+  // time between the first message of one step and the next is that step's
+  // cost. "Writing notes (3 of 8 parts)…" and "(4 of 8…)" are the same step.
+  const t0 = Date.now();
+  const stageStarts = [];
+  const stageOf = text => String(text || '').replace(/\s*\(.*$/, '').replace(/[0-9]+/g, 'N').replace(/…|\.\.\./g, '').trim();
+  const progress = async (text, partial) => {
+    const name = stageOf(text);
+    if (name && !stageStarts.some(x => x.name === name)) stageStarts.push({ name, at: Date.now() });
+    return progressOut(text, partial);
+  };
+  const stageTiming = () => {
+    const end = Date.now(); const out = {};
+    // Several steps run side by side (notes, cards, quiz); each is timed from
+    // its first message to the next new step's first message.
+    stageStarts.forEach((st, i) => { const next = stageStarts[i + 1]; out[st.name] = Math.round(((next ? next.at : end) - st.at) / 100) / 10; });
+    out.total = Math.round((end - t0) / 100) / 10;
+    return out;
+  };
   const deadline = o.deadline || (Date.now() + 11 * 60 * 1000);
   // Netlify ends a background function at 15 minutes and keeps nothing that
   // was not saved. No call starts after this, so there is always time left to
@@ -1023,6 +1042,7 @@ async function runGrounded(o) {
   if (unchecked) warnings.push(unchecked + ' item' + (unchecked === 1 ? ' was' : 's were') + ' not checked against the file before time ran out.');
   const minPct = Object.values(report.modes).reduce((m, x) => Math.min(m, x.pct), 100);
   coverage.passed = !unprocessed.length && !visualMissed.length && !unchecked && minPct >= 95;
+  try { coverage.timing = stageTiming(); } catch (e) { /* timing is best-effort */ }
   return { results, coverage };
 }
 
