@@ -2407,6 +2407,50 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 @media(max-width:600px){.result-title{font-size:17px!important;line-height:1.3}}
 .pricing-reason{font-size:13.5px;font-weight:600;line-height:1.5;padding:10px 14px;margin:0 auto 14px;max-width:340px;border-radius:12px;background:rgba(245,158,11,0.12);color:#f5b544}
 [data-theme="light"] .pricing-reason{background:#fff4dd;color:#92400e}
+
+/* ── Notes: easy to scan ── */
+.notes-editable-heading{font-size:19px!important;font-weight:800!important;color:#f0efff!important;margin:0 0 6px!important}
+.notes-editable-content{font-size:15px!important;line-height:1.65!important;color:rgba(240,239,255,0.82)!important}
+.notes-editable-content p{margin:0 0 10px}
+.notes-editable-content ul{margin:4px 0 6px;padding-left:20px}
+.notes-editable-content li{margin:0 0 8px;padding-left:2px}
+.notes-editable-content li::marker{color:#9b7bff}
+.notes-editable-content strong{color:#c9b6ff!important;font-weight:700}
+.notes-overview{font-style:normal!important;font-size:14.5px!important;line-height:1.55!important;color:rgba(240,239,255,0.9)!important;background:rgba(124,92,252,0.1);border-left:3px solid #7c5cfc!important;border-radius:0 12px 12px 0;padding:10px 14px!important;margin:4px 0 14px!important}
+.notes-inshort{display:block;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#a98bff;margin-bottom:3px}
+.notes-src{display:inline-block;font-size:11px!important;font-weight:700;color:rgba(240,239,255,0.55)!important;background:rgba(255,255,255,0.06);border-radius:999px;padding:2px 9px;margin:0 0 8px!important}
+.notes-figure{margin:4px 0 16px;padding:10px;border:1px solid rgba(255,255,255,0.08);border-radius:14px;background:rgba(255,255,255,0.03);text-align:center}
+.notes-figure img{max-width:100%;max-height:340px;border-radius:8px;background:#fff;display:inline-block;min-height:60px}
+.notes-figure img:not([src]){width:100%;max-width:420px;height:180px;background:rgba(255,255,255,0.05)}
+.notes-figure figcaption{font-size:11.5px;font-weight:600;color:rgba(240,239,255,0.5);margin-top:6px}
+.notes-formulas{display:grid;gap:10px;margin:6px 0 14px}
+.notes-formula{border:1px solid rgba(124,92,252,0.3);background:rgba(124,92,252,0.07);border-radius:12px;padding:12px 16px}
+.notes-formula-expr{font-family:'Cambria Math','STIX Two Math','Times New Roman',serif;font-size:19px;color:#f0efff;text-align:center;letter-spacing:.02em}
+.notes-formula-where{margin:8px 0 0;padding:8px 0 0 18px;border-top:1px dashed rgba(124,92,252,0.25);font-size:13.5px;line-height:1.55;color:rgba(240,239,255,0.75)}
+.notes-table-wrap{margin:6px 0 16px;overflow-x:auto}
+.notes-table-cap{font-size:12px;font-weight:700;color:rgba(240,239,255,0.6);margin-bottom:6px}
+.notes-table{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px;line-height:1.5;border:1px solid rgba(255,255,255,0.1);border-radius:12px;overflow:hidden}
+.notes-table th,.notes-table td{padding:9px 12px;text-align:left;vertical-align:top;border-bottom:1px solid rgba(255,255,255,0.07)}
+.notes-table thead th{background:rgba(124,92,252,0.14);color:#e6dcff;font-weight:700;font-size:12.5px}
+.notes-table tbody th{color:#f0efff;font-weight:700}
+.notes-table td{color:rgba(240,239,255,0.8)}
+.notes-table tr:last-child th,.notes-table tr:last-child td{border-bottom:none}
+[data-theme="light"] .notes-editable-heading{color:#15122a!important}
+[data-theme="light"] .notes-editable-content{color:#2c2840!important}
+[data-theme="light"] .notes-editable-content strong{color:#5b37d6!important}
+[data-theme="light"] .notes-overview{background:#f1ecff;color:#221d3a!important}
+[data-theme="light"] .notes-inshort{color:#6d3fc9}
+[data-theme="light"] .notes-src{background:#efedf6;color:#5d5874!important}
+[data-theme="light"] .notes-figure{background:#faf9fd;border-color:#e7e3f3}
+[data-theme="light"] .notes-figure figcaption{color:#6b6683}
+[data-theme="light"] .notes-formula{background:#f5f1ff;border-color:#d8ccfb}
+[data-theme="light"] .notes-formula-expr{color:#15122a}
+[data-theme="light"] .notes-formula-where{color:#3d3858}
+[data-theme="light"] .notes-table{border-color:#e4e0f0}
+[data-theme="light"] .notes-table thead th{background:#efe9ff;color:#3b2a86}
+[data-theme="light"] .notes-table tbody th{color:#15122a}
+[data-theme="light"] .notes-table td{color:#2c2840}
+[data-theme="light"] .notes-table th,[data-theme="light"] .notes-table td{border-bottom-color:#eeebf5}
 .grader-field-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;display:block}
 .grader-file-note{font-size:12px;font-weight:600;color:rgba(240,239,255,0.45);margin-top:6px;min-height:0}
@@ -5674,7 +5718,7 @@ async function studySyncFetch(payload){
    synchronous endpoint returns, so callers need no branching.
    onPartial(results, topic) fires as individual modes finish, so the page can
    show the first one in seconds instead of waiting for the whole job. */
-async function runStudyJob(payload, onProgress, onPartial){
+async function _runStudyJobRaw(payload, onProgress, onPartial){
   // Ask for a sign-in before the upload goes over the wire, not after the
   // server has rejected it — a 10MB PDF should not make the round trip twice.
   if(!slRequireAuth()) return {error:'Please sign in to generate study material.', handled:true};
@@ -5984,6 +6028,19 @@ function notesAddSection(){
   body.insertBefore(sec,body.lastElementChild);
   sec.querySelector('.notes-editable-heading').focus();
 }
+/* Reads an edited section back: paragraphs stay paragraphs, list items stay
+   bullets, bold stays **bold**. Plain typed lines (no list) become bullets. */
+function notesReadEditable(el){
+  const toMd=node=>{const c=node.cloneNode(true);c.querySelectorAll('b,strong').forEach(b=>{b.replaceWith('**'+b.textContent+'**');});return c.textContent.replace(/\s+/g,' ').trim();};
+  const paras=[],bullets=[];
+  [...el.childNodes].forEach(n=>{
+    if(n.nodeType===1&&(n.tagName==='UL'||n.tagName==='OL')){n.querySelectorAll('li').forEach(li=>{const t=toMd(li);if(t)bullets.push(t);});}
+    else if(n.nodeType===1&&n.tagName==='P'){const t=toMd(n);if(t)paras.push(t);}
+    else if(n.nodeType===1&&n.tagName==='BR'){}
+    else{const t=n.nodeType===1?toMd(n):String(n.textContent||'').trim();if(t)bullets.push(t);}
+  });
+  return {content:paras.join('\n\n'),bullets};
+}
 function notesSaveEdits(){
   const body=document.getElementById('notesEditorBody');if(!body)return;
   const topic=body.dataset.topic||'';
@@ -5997,9 +6054,7 @@ function notesSaveEdits(){
     const keep=Number.isFinite(idx)&&notesExtras[idx]?notesExtras[idx]:{};
     return Object.assign({}, keep, {
       heading:sec.querySelector('.notes-editable-heading').innerText.trim(),
-      content:'',
-      bullets:sec.querySelector('.notes-editable-content').innerHTML.trim()
-        .split(/<br\s*\/?>/i).map(l=>l.replace(/<[^>]+>/g,'').trim()).filter(Boolean)
+      ...notesReadEditable(sec.querySelector('.notes-editable-content'))
     });
   });
   const newHtml=renderNotesHTML(topic,{sections});
@@ -6015,7 +6070,9 @@ function notesCopyAll(){
     if(h)lines.push(h+'\n');
     const ov=sec.querySelector('.notes-overview');
     if(ov&&ov.innerText.trim())lines.push(ov.innerText.trim()+'\n');
-    sec.querySelector('.notes-editable-content').innerText.trim().split('\n').forEach(l=>{if(l.trim())lines.push('• '+l.trim());});
+    sec.querySelector('.notes-editable-content').querySelectorAll('p,li').forEach(l=>{const t=l.innerText.trim();if(t)lines.push((l.tagName==='LI'?'• ':'')+t);});
+    sec.querySelectorAll('.notes-formula').forEach(f=>lines.push('  '+f.innerText.trim().replace(/\n+/g,'\n  ')));
+    sec.querySelectorAll('.notes-table tr').forEach(tr=>lines.push('  | '+[...tr.children].map(c=>c.innerText.trim()).join(' | ')+' |'));
     // The generated extras are part of the notes; copying without them hands
     // the student a document missing the key terms and the takeaway.
     sec.querySelectorAll('.notes-extra').forEach(ex=>{
@@ -6041,10 +6098,174 @@ function notesCopyAll(){
    pairs into loose text the moment anyone typed. */
 let notesExtras = [];
 
+
+/* ── Figures from the student's own file ──────────────────────────────────
+   After notes come back, each section may get ONE picture, cropped from a
+   page or slide that the section itself cites. Nothing is generated or
+   fetched: if the cited pages hold no real picture (logos and icons are too
+   small to count), the section simply has none. Pictures are kept in this
+   browser's storage; the saved notes hold only a marker for each one. */
+async function runStudyJob(payload, onProgress){
+  const files=uploadedFiles.slice();
+  const data=await _runStudyJobRaw(payload, onProgress);
+  try{if(data&&data.results&&data.results.notes&&Array.isArray(data.results.notes.sections))await slNotesFigures(data.results.notes.sections,files);}catch(e){console.warn('Figures skipped:',e);}
+  return data;
+}
+const SL_FIG_MAX=10, SL_FIG_W=760;
+let _slFigDb=null;
+function slFigDb(){
+  if(_slFigDb)return _slFigDb;
+  _slFigDb=new Promise((res,rej)=>{try{const r=indexedDB.open('studlit-figures',1);r.onupgradeneeded=()=>r.result.createObjectStore('figs');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}catch(e){rej(e);}});
+  _slFigDb.catch(()=>{_slFigDb=null;});
+  return _slFigDb;
+}
+async function slFigPut(id,blob){const db=await slFigDb();await new Promise((res,rej)=>{const t=db.transaction('figs','readwrite');t.objectStore('figs').put(blob,id);t.oncomplete=res;t.onerror=()=>rej(t.error);});}
+async function slFigGet(id){const db=await slFigDb();return new Promise(res=>{const t=db.transaction('figs','readonly');const q=t.objectStore('figs').get(id);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null);});}
+function slFigCanvasBlob(cv){return new Promise(res=>cv.toBlob(b=>res(b),'image/jpeg',0.8));}
+/* "f2-s5" → {file:1, kind:'s', n:5}; "p12" → {file:0, kind:'p', n:12} */
+function slFigParsePage(id){const m=String(id||'').match(/^(?:f(\d+)-)?(s|p)(\d+)$/);return m?{file:m[1]?(+m[1]-1):0,kind:m[2],n:+m[3]}:null;}
+/* Where the pictures sit on a PDF page, in page pixels at scale 1. */
+async function slPdfPicBoxes(page,lib){
+  const ops=await page.getOperatorList();const O=lib.OPS;const vp=page.getViewport({scale:1});
+  const mul=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
+  let ctm=[1,0,0,1,0,0];const stack=[];const boxes=[];
+  for(let i=0;i<ops.fnArray.length;i++){
+    const fn=ops.fnArray[i],args=ops.argsArray[i];
+    if(fn===O.save)stack.push(ctm.slice());
+    else if(fn===O.restore)ctm=stack.pop()||[1,0,0,1,0,0];
+    else if(fn===O.transform)ctm=mul(ctm,args);
+    else if(fn===O.paintImageXObject||fn===O.paintInlineImageXObject||fn===O.paintJpegXObject){
+      const m=mul(vp.transform,ctm);
+      const pts=[[0,0],[1,0],[0,1],[1,1]].map(([x,y])=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]]);
+      const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+      const b={x:Math.max(0,Math.min(...xs)),y:Math.max(0,Math.min(...ys)),x2:Math.min(vp.width,Math.max(...xs)),y2:Math.min(vp.height,Math.max(...ys))};
+      if(b.x2>b.x&&b.y2>b.y)boxes.push(b);
+    }
+  }
+  return {boxes,w:vp.width,h:vp.height};
+}
+/* Joins pictures that touch or overlap, so a figure made of pieces is kept whole. */
+function slFigMergeBoxes(boxes,pad){
+  const out=boxes.map(b=>Object.assign({},b));let changed=true;
+  while(changed){changed=false;
+    for(let i=0;i<out.length&&!changed;i++)for(let j=i+1;j<out.length&&!changed;j++){
+      const a=out[i],b=out[j];
+      if(a.x-pad<b.x2&&b.x-pad<a.x2&&a.y-pad<b.y2&&b.y-pad<a.y2){out[i]={x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),x2:Math.max(a.x2,b.x2),y2:Math.max(a.y2,b.y2)};out.splice(j,1);changed=true;}
+    }}
+  return out;
+}
+async function slPdfFigure(fileObj,n){
+  const lib=await loadPdfJs();
+  if(!fileObj._pdfDoc)fileObj._pdfDoc=lib.getDocument({data:new Uint8Array(await fileObj._file.arrayBuffer())}).promise;
+  const pdf=await fileObj._pdfDoc;if(n<1||n>pdf.numPages)return null;
+  const page=await pdf.getPage(n);
+  const {boxes,w,h}=await slPdfPicBoxes(page,lib);
+  const area=b=>(b.x2-b.x)*(b.y2-b.y);
+  // A picture filling the whole page is a scan or a background, not a figure.
+  const big=slFigMergeBoxes(boxes.filter(b=>area(b)>=0.015*w*h),6).filter(b=>area(b)>=0.07*w*h&&area(b)<=0.88*w*h);
+  if(!big.length)return null;
+  const b=big.sort((a,c)=>area(c)-area(a))[0];
+  const scale=Math.min(3,SL_FIG_W/Math.max(1,(b.x2-b.x)));
+  const vp=page.getViewport({scale});
+  const cv=document.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);
+  const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);
+  await page.render({canvasContext:cx,viewport:vp}).promise;
+  const p=4,sx=Math.max(0,Math.floor((b.x-p)*scale)),sy=Math.max(0,Math.floor((b.y-p)*scale));
+  const sw=Math.min(cv.width-sx,Math.ceil((b.x2-b.x+2*p)*scale)),sh=Math.min(cv.height-sy,Math.ceil((b.y2-b.y+2*p)*scale));
+  const out=document.createElement('canvas');out.width=sw;out.height=sh;out.getContext('2d').drawImage(cv,sx,sy,sw,sh,0,0,sw,sh);
+  return slFigCanvasBlob(out);
+}
+async function slPptxFigure(fileObj,n){
+  const plan=fileObj._figPlan;const pics=plan&&plan.slides&&plan.slides[n];if(!pics||!pics.length)return null;
+  const slideArea=plan.cx*plan.cy;
+  const pic=pics.filter(q=>q.cx*q.cy>=0.07*slideArea&&q.cx*q.cy<=0.9*slideArea).sort((a,b)=>b.cx*b.cy-a.cx*a.cy)[0];
+  if(!pic)return null;
+  const MIME={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',bmp:'image/bmp',webp:'image/webp'};
+  const ext=(pic.path.split('.').pop()||'').toLowerCase();if(!MIME[ext])return null;
+  if(!fileObj._zip){const Z=await _loadJsZip();fileObj._zip=Z.loadAsync(fileObj._file);}
+  const zip=await fileObj._zip;if(!zip.files[pic.path])return null;
+  const url=URL.createObjectURL(new Blob([await zip.files[pic.path].async('arraybuffer')],{type:MIME[ext]}));
+  try{
+    const img=new Image();img.src=url;await img.decode();
+    if(img.naturalWidth<120||img.naturalHeight<80)return null;
+    const k=Math.min(1,SL_FIG_W/img.naturalWidth);
+    const cv=document.createElement('canvas');cv.width=Math.round(img.naturalWidth*k);cv.height=Math.round(img.naturalHeight*k);
+    const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(img,0,0,cv.width,cv.height);
+    return slFigCanvasBlob(cv);
+  }catch(_){return null;}finally{URL.revokeObjectURL(url);}
+}
+async function slNotesFigures(sections,files){
+  if(!files.some(f=>f&&f._file))return;
+  const used=new Set();let count=0;
+  for(const s of sections){
+    if(count>=SL_FIG_MAX)break;
+    for(const pid of (Array.isArray(s.pages)?s.pages:[])){
+      const pg=slFigParsePage(pid);if(!pg)continue;
+      const f=files[pg.file];if(!f||!f._file)continue;
+      const key=pg.file+':'+pg.n;if(used.has(key))continue;
+      let blob=null;
+      try{
+        if(pg.kind==='p'&&/pdf/i.test(f.type+' '+f.mimeType+' '+f.name))blob=await slPdfFigure(f,pg.n);
+        else if(pg.kind==='s'&&f._figPlan)blob=await slPptxFigure(f,pg.n);
+      }catch(e){console.warn('Figure read failed',pid,e);}
+      if(!blob)continue;
+      used.add(key);
+      const id='fg_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+      try{await slFigPut(id,blob);}catch(e){console.warn('Figure not saved',e);break;}
+      const multi=files.length>1;
+      s.figure={id,from:pg.kind==='s'?'slides':'file',label:(multi?(f.name+' · '):'')+(pg.kind==='s'?'Slide ':'p. ')+pg.n};
+      count++;break;
+    }
+  }
+}
+/* Fills in figure pictures wherever notes are shown; a figure whose picture
+   is not on this device (for example a set opened on another device) is hidden. */
+const _slFigUrls={};
+async function slFillFigures(root){
+  const imgs=(root||document).querySelectorAll('img[data-fig]');
+  for(const img of imgs){
+    const id=img.getAttribute('data-fig');
+    if(img.getAttribute('data-fig-done')===id&&(!_slFigUrls[id]||img.getAttribute('src')===_slFigUrls[id]))continue;
+    img.setAttribute('data-fig-done',id);
+    try{
+      if(!_slFigUrls[id]){const blob=await slFigGet(id);if(blob)_slFigUrls[id]=URL.createObjectURL(blob);}
+      if(_slFigUrls[id])img.src=_slFigUrls[id];
+      else{const fg=img.closest('.notes-figure');if(fg)fg.style.display='none';}
+    }catch(_){const fg=img.closest('.notes-figure');if(fg)fg.style.display='none';}
+  }
+}
+(function(){
+  let pending=false;
+  const run=()=>{pending=false;slFillFigures(document);};
+  try{new MutationObserver(()=>{if(!pending&&document.querySelector('img[data-fig]')){pending=true;setTimeout(run,30);}}).observe(document.documentElement,{childList:true,subtree:true});}catch(_){}
+})();
+function notesInline(t){return escHtml(String(t==null?'':t)).replace(/\*\*([^*]+?)\*\*/g,'<strong>$1</strong>');}
+function notesEditableHTML(s){
+  const paras=String((s&&s.content)||'').split(/\n{2,}/).map(x=>x.trim()).filter(Boolean);
+  const bullets=((s&&s.bullets)||[]).map(x=>String(x==null?'':x).trim()).filter(Boolean);
+  return paras.map(x=>'<p>'+notesInline(x)+'</p>').join('')+(bullets.length?'<ul>'+bullets.map(x=>'<li>'+notesInline(x)+'</li>').join('')+'</ul>':'');
+}
+/* Figures come only from the student's own upload: a picture cropped from the
+   page this section cites, labelled with that page. Never generated. */
+function notesFigureHTML(s){
+  const f=s&&s.figure;if(!f||!f.id)return '';
+  return '<figure class="notes-figure"><img data-fig="'+escHtml(f.id)+'" alt="Figure from your '+(f.from==='file'?'file':'slides')+(f.label?', '+escHtml(f.label):'')+'" loading="lazy"><figcaption>From your '+(f.from==='file'?'file':'slides')+(f.label?' · '+escHtml(f.label):'')+'</figcaption></figure>';
+}
+function notesFormulasHTML(s){
+  const fs=(Array.isArray(s&&s.formulas)?s.formulas:[]).filter(f=>f&&String(f.expr||'').trim());
+  if(!fs.length)return '';
+  return '<div class="notes-formulas">'+fs.map(f=>'<div class="notes-formula"><div class="notes-formula-expr">'+escHtml(typeof slPlainMath==='function'?slPlainMath(f.expr):f.expr)+'</div>'+
+    ((Array.isArray(f.where)&&f.where.length)?'<ul class="notes-formula-where">'+f.where.map(w=>'<li>'+notesInline(w)+'</li>').join('')+'</ul>':'')+'</div>').join('')+'</div>';
+}
+function notesTableHTML(s){
+  const t=s&&s.table;if(!t||!Array.isArray(t.columns)||!Array.isArray(t.rows)||t.rows.length<2)return '';
+  return '<div class="notes-table-wrap">'+(t.caption?'<div class="notes-table-cap">'+notesInline(t.caption)+'</div>':'')+'<table class="notes-table"><thead><tr>'+t.columns.map(c=>'<th>'+notesInline(c)+'</th>').join('')+'</tr></thead><tbody>'+
+    t.rows.map(r=>'<tr>'+t.columns.map((c,i)=>'<'+(i?'td':'th scope="row"')+'>'+notesInline((r||[])[i]||'—')+'</'+(i?'td':'th')+'>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
 function notesOverviewHTML(s) {
   const src = s && s.pageLabel ? '<div class="notes-src" title="Where this section comes from in your file">' + escHtml(s.pageLabel) + '</div>' : '';
   return src + (s && s.overview
-    ? '<div class="notes-overview">' + escHtml(s.overview) + '</div>' : '');
+    ? '<div class="notes-overview"><span class="notes-inshort">In short</span>' + notesInline(s.overview) + '</div>' : '');
 }
 
 function notesExtrasHTML(s) {
@@ -6110,13 +6331,14 @@ function renderNotesHTML(topic, d){
     applications: Array.isArray(s.applications) ? s.applications : [],
     causeEffect: s.causeEffect || '',
     keyTakeaway: s.keyTakeaway || '',
+    formulas: Array.isArray(s.formulas) ? s.formulas : [],
+    table: s.table || null,
+    figure: s.figure || null,
   }));
 
   const sHtml=sections.map((s,i)=>{
-    const bullets=(s.bullets||[]);
-    const contentLines=[...(s.content?[s.content]:[]),...bullets].filter(Boolean);
-    const innerHtml=contentLines.map((l,li)=>li<contentLines.length-1?escHtml(l)+'<br>':escHtml(l)).join('');
-    return`<div class="notes-editor-section" data-idx="${i}" style="animation-delay:${i*.05}s"><button class="notes-section-del" onclick="notesDeleteSection(this)" title="Delete section">✕</button><div class="notes-editable-heading" contenteditable="true" spellcheck="true" data-placeholder="Section heading…">${escHtml(s.heading||'')}</div>${notesOverviewHTML(s)}<div class="notes-editable-content" contenteditable="true" spellcheck="true" data-placeholder="Write your notes here…">${innerHtml}</div>${notesExtrasHTML(s)}</div>`;
+    const innerHtml=notesEditableHTML(s);
+    return`<div class="notes-editor-section" data-idx="${i}" style="animation-delay:${i*.05}s"><button class="notes-section-del" onclick="notesDeleteSection(this)" title="Delete section">✕</button><div class="notes-editable-heading" contenteditable="true" spellcheck="true" data-placeholder="Section heading…">${escHtml(s.heading||'')}</div>${notesOverviewHTML(s)}${notesFigureHTML(s)}<div class="notes-editable-content" contenteditable="true" spellcheck="true" data-placeholder="Write your notes here…">${innerHtml}</div>${notesFormulasHTML(s)}${notesTableHTML(s)}${notesExtrasHTML(s)}</div>`;
   }).join('');
   const toolbar=`<div class="notes-toolbar"><button class="notes-toolbar-btn" onclick="notesFormat('bold')" title="Bold"><b>B</b></button><button class="notes-toolbar-btn" onclick="notesFormat('italic')" title="Italic"><i>I</i></button><button class="notes-toolbar-btn" onclick="notesFormat('underline')" title="Underline"><u>U</u></button><button class="notes-toolbar-btn" onclick="notesFormat('strikeThrough')" title="Strikethrough"><s>S</s></button><div class="notes-toolbar-sep"></div><button class="notes-toolbar-btn" onclick="notesFormat('insertUnorderedList')" title="Bullet list">• List</button><button class="notes-toolbar-btn" onclick="notesFormat('insertOrderedList')" title="Numbered list">1. List</button><div class="notes-toolbar-sep"></div><button class="notes-toolbar-btn" onclick="notesFormat('removeFormat')" title="Clear formatting">✕ Format</button><div class="notes-toolbar-sep" style="margin-left:auto"></div><button class="notes-toolbar-btn" onclick="notesCopyAll()" title="Copy all notes">⎘ Copy</button></div>`;
   return`${resultHeader('notes',t,[{text:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 2v20M12 7h4M12 11h4"/></svg> Study Notes',accent:true},{text:'Editable'}])}<div id="notesEditorBody" data-topic="${escHtml(t)}">${toolbar}${sHtml}<button class="notes-add-section-btn" onclick="notesAddSection()">＋ Add Section</button></div>`;
@@ -6925,7 +7147,7 @@ async function _extractPptx(file,fileObj){
   // Slide size, for placing pictures where they sit on the slide.
   let sldCx=9144000,sldCy=6858000;
   try{const pres=await zip.files['ppt/presentation.xml'].async('string');const sz=pres.match(/<p:sldSz[^>]*cx="(\d+)"[^>]*cy="(\d+)"/);if(sz){sldCx=+sz[1];sldCy=+sz[2];}}catch(_){}
-  const parts=[];const low=[];const visual=[];
+  const parts=[];const low=[];const visual=[];const figPics={};
   for(let i=0;i<slides.length;i++){
     const n=slides[i];
     const xml=await zip.files[n].async('string');
@@ -6968,7 +7190,9 @@ async function _extractPptx(file,fileObj){
     if(len<40&&hasPicture)low.push(i+1);
     if(len<200&&hasPicture)visual.push({n:i+1,pics,known:body.slice(0,1500)});
     parts.push('[Slide '+(i+1)+']\n'+body+(notes.trim()?'\nSpeaker notes: '+notes.trim():''));
+    if(pics.length)figPics[i+1]=pics;
   }
+  if(fileObj){fileObj._figPlan={slides:figPics,cx:sldCx,cy:sldCy};}
   if(fileObj){fileObj.pageCount=slides.length;fileObj.lowTextPages=low;fileObj._pptxVisual={slides:visual,cx:sldCx,cy:sldCy};}
   return parts.some(p=>p.replace(/^\[Slide \d+\]\n?/,'').trim())?parts.join('\n\n'):'';
 }
@@ -7160,6 +7384,7 @@ async function slReadFileContent(file,fileObj){
   const isOdt=lname.endsWith('.odt')||t.includes('opendocument.text');
   if(isPdf||isDocx){
     if(file.size>75*1024*1024){fileObj.readError='File too large (max 75 MB)';return;}
+    if(isPdf)fileObj._file=file;
     // Store blob URL for in-browser preview
     if(isPdf) fileObj.blobUrl=URL.createObjectURL(file);
     if(file.size<=4*1024*1024){
@@ -7184,6 +7409,7 @@ async function slReadFileContent(file,fileObj){
     return;
   }
   if(isPptx){
+    fileObj._file=file;
     try{fileObj.textContent=await _extractPptx(file,fileObj);}catch(e){fileObj.readError='Could not read presentation: '+e.message;return;}
     // Picture-only slides are read as images (a deck of diagrams has no text
     // to extract, so this runs even when the text came back empty).

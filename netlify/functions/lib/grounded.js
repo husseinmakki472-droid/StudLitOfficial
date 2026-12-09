@@ -618,20 +618,27 @@ async function runGrounded(o) {
       const ids = pagesOfGroup(g);
       try {
         const r = await call({ tag: 'notes', model: MODEL_FAST, maxTokens: 12000, timeoutMs: 170000, temperature: 0.3,
-          system: 'You write thorough, accurate study notes that follow the structure of the course material.\n' + GROUND_RULES + lang,
+          system: 'You write study notes a student actually wants to read: clear, friendly and easy to scan, like the notes of the best student in the class. Every fact comes from the course material.\n' + GROUND_RULES + lang,
           user: 'SOURCE PAGES:\n' + pageText.contextFor(ids, 0, 16000) +
             '\n\nINVENTORY (every one of these must appear in the notes):\n' + conceptLines(g) +
             '\n\nWrite notes for this part of the material.\n' +
-            '- Follow the source\'s own headings and order: one section per heading or slide topic. Group related points together; a section normally holds several points, never just one sentence unless the source is laid out that way.\n' +
-            '- Every inventory item must be taught: definitions as keyTerms (with the source\'s definition), facts and numbers in bullets or content, named examples in examples, processes as ordered steps, equations written out exactly.\n' +
-            '- content: explain the ideas in clear connected paragraphs using only what the source says, including how the items relate.\n' +
-            '- examples, applications, causeEffect: ONLY what the source states. Use an empty list or empty string when the source has none.\n' +
-            '- beyondSource: optional. Only if a short clarification is genuinely needed to understand the source; each entry must say plainly that it is not from the material.\n' +
-            '- No filler. Every sentence must state something from the source. Do not write sentences about why a topic is important or useful unless the source says so.\n' +
-            '- overview: one or two sentences stating the main facts of the section. Never begin with "This section".\n' +
+            'STRUCTURE\n' +
+            '- Follow the source\'s own headings and order: one section per heading or slide topic. A section normally holds several points; never split one idea into its own tiny section.\n' +
+            '- overview: ONE plain-language sentence giving the big idea of the section (it is shown as "In short"). Never begin with "This section".\n' +
+            '- bullets: the main body. Each bullet teaches one point in one or two short sentences and starts with the key term or idea in **bold**, then a colon. Example: "**Carrying capacity (K)**: the largest population the environment can sustain." Put every fact, number, step and named example from the inventory in a bullet.\n' +
+            '- content: OPTIONAL. At most two short sentences that connect the bullets (how the ideas relate). Never repeat the overview or a bullet. Use "" when the bullets already say it all.\n' +
+            '- keyTerms: each definition from the source, word for word where possible.\n' +
+            '- formulas: every equation in the source, written exactly, with "where" lines explaining each symbol using the source\'s own words. [] when there are none.\n' +
+            '- table: ONLY when the source compares two or more things on the same features (for example two strategies or three types). Columns are the features; each row is one thing; every cell states only what the source says ("" when the source is silent). Otherwise null.\n' +
+            '- examples: only examples the source names. [] when it has none.\n' +
+            '- beyondSource: optional, rare. Only a short clarification genuinely needed to understand the source; each entry must say plainly that it is not from the material.\n' +
+            'TONE\n' +
+            '- Short sentences, plain words, active voice. Explain the way a good tutor talks, not the way a textbook reads.\n' +
+            '- No filler and no padding: never write "it is important to note", "plays a crucial role", "in conclusion", "this highlights" or sentences about why a topic matters unless the source says so.\n' +
+            '- Never say the same thing twice in a section.\n' +
             '- Never write inventory ids (like C12) in any text field; they belong only in conceptIds.\n' +
-            '- Write as much as the material needs. Do not summarise or skip.\n' +
-            'Return JSON {"sections":[{"heading":"...","pages":["p12"],"conceptIds":["C3"],"overview":"...","content":"para\\n\\npara","bullets":["..."],"keyTerms":[{"term":"...","definition":"..."}],"examples":["..."],"applications":[],"causeEffect":"","keyTakeaway":"...","beyondSource":[]}]}' });
+            '- Cover everything in the inventory; do not summarise away details.\n' +
+            'Return JSON {"sections":[{"heading":"...","pages":["p12"],"conceptIds":["C3"],"overview":"...","bullets":["**Term**: ..."],"content":"","keyTerms":[{"term":"...","definition":"..."}],"formulas":[{"expr":"dN/dt = rN","where":["N = population size"]}],"table":null,"examples":["..."],"applications":[],"causeEffect":"","keyTakeaway":"","beyondSource":[]}]}' });
         sectionsOut[gi] = ((r && r.sections) || []).map(s => Object.assign(s, { _g: gi }));
       } catch (e) { warnings.push('Notes for ' + ids.map(labelOf).join(', ') + ' failed (' + e.message + ').'); sectionsOut[gi] = []; }
       done++;
@@ -737,6 +744,13 @@ async function runGrounded(o) {
       (s.applications || []).forEach((b, i) => add('applications', i, b));
       add('causeEffect', -1, s.causeEffect);
       add('keyTakeaway', -1, s.keyTakeaway);
+      (Array.isArray(s.formulas) ? s.formulas : []).forEach((f, i) => add('formulas', i,
+        'Equation: ' + (f && f.expr || '') + ((f && Array.isArray(f.where) && f.where.length) ? '. Where: ' + f.where.join('; ') : '')));
+      const t = s.table;
+      if (t && Array.isArray(t.columns) && Array.isArray(t.rows)) t.rows.forEach((row, i) => {
+        if (!Array.isArray(row)) return;
+        add('table', i, (t.caption ? t.caption + ' — ' : '') + row.map((cell, ci) => (ci ? (t.columns[ci] || '') + ': ' : '') + (cell || '')).filter(x => String(x).trim()).join('; '));
+      });
     });
     const v = await verifyClaims(call, limit, claims, pageText, langNote, hardStop, 'notes');
     const drop = new Set();
@@ -746,9 +760,13 @@ async function runGrounded(o) {
       if (gone('overview', -1)) s.overview = '';
       if (gone('causeEffect', -1)) s.causeEffect = '';
       if (gone('keyTakeaway', -1)) s.keyTakeaway = '';
-      ['bullets', 'keyTerms', 'examples', 'applications'].forEach(f => {
+      ['bullets', 'keyTerms', 'examples', 'applications', 'formulas'].forEach(f => {
         if (Array.isArray(s[f])) s[f] = s[f].filter((x, i) => !gone(f, i));
       });
+      if (s.table && Array.isArray(s.table.rows)) {
+        s.table.rows = s.table.rows.filter((r, i) => Array.isArray(r) && !gone('table', i));
+        if (s.table.rows.length < 2 || !Array.isArray(s.table.columns) || s.table.columns.length < 2) s.table = null;
+      } else s.table = null;
       s.content = String(s.content || '').split(/\n{2,}/).map((para, pi) =>
         splitSentences(para).filter((sent, k) => !gone('content', pi + ':' + k)).join(' ')
       ).filter(p => p.trim()).join('\n\n');
@@ -769,7 +787,9 @@ async function runGrounded(o) {
       ids: s.conceptIds || [],
       norm: norm([s.heading, s.overview, s.content, (s.bullets || []).join(' '),
         (s.keyTerms || []).map(k => k.term + ' ' + (k.definition || '')).join(' '),
-        (s.examples || []).join(' '), (s.applications || []).join(' '), s.causeEffect, s.keyTakeaway].join(' ')),
+        (s.examples || []).join(' '), (s.applications || []).join(' '), s.causeEffect, s.keyTakeaway,
+        (s.formulas || []).map(f => (f && f.expr || '') + ' ' + ((f && f.where) || []).join(' ')).join(' '),
+        s.table && Array.isArray(s.table.rows) ? s.table.rows.map(r => (r || []).join(' ')).join(' ') : ''].join(' ')),
     }));
     if (mode === 'flashcards') return ((results.flashcards && results.flashcards.cards) || []).map(c => ({ ids: c.conceptIds || [], norm: norm(c.front + ' ' + c.back) }));
     if (mode === 'quiz') return ((results.quiz && results.quiz.questions) || []).map(q => ({ ids: q.conceptIds || [], norm: norm(q.question + ' ' + q.options[q.correct] + ' ' + (q.explanation || '')) }));
@@ -1156,6 +1176,8 @@ function mergeNoteSections(sections) {
     merged.causeEffect = [prev.causeEffect, s.causeEffect].filter(x => String(x || '').trim())
       .filter((x, i, arr) => i === 0 || !nearDuplicate(arr[0], x)).join(' ');
     merged.keyTakeaway = prev.keyTakeaway || s.keyTakeaway || '';
+    merged.formulas = uniqueBy([].concat(prev.formulas || [], s.formulas || []), f => norm((f && f.expr) || ''));
+    merged.table = prev.table || s.table || null;
     merged.beyondSource = uniqueBy([].concat(prev.beyondSource || [], s.beyondSource || []), x => x).slice(0, 3);
     out[out.length - 1] = merged;
   }
