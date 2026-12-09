@@ -2859,41 +2859,54 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 [data-theme="light"] .grader-prompt-toggle{color:#6d3fc9!important}
 [data-theme="light"] .grader-textarea,[data-theme="light"] #graderInput{background:#fff!important}
 
-/* ── Flashcards, lighter design ───────────────────────────────────────────
-   A compact index card instead of a screen-filling slab: capped width and
-   height, a flat surface with a hairline border, one small label row, and
-   lighter type. The flip and every control are unchanged. */
-#fcContainer{max-width:600px}
-#wzResultMain #fcContainer .flashcard,#fcContainer .flashcard{height:clamp(210px,32vh,280px);max-width:560px;margin:14px auto 16px}
-#fcContainer .fc-face{border-radius:16px;padding:20px 24px;justify-content:flex-start;box-shadow:none}
-#fcContainer .fc-front{background:#15132A;border:1px solid rgba(255,255,255,.09)}
-#fcContainer .fc-back{background:#1A1633;border:1px solid rgba(139,92,246,.35)}
-#fcContainer .fc-face>div:first-child{align-self:stretch}
-#fcContainer .fc-back .fc-indicator{align-self:flex-start}
-#fcContainer .fc-indicator{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:none;opacity:1;color:rgba(240,239,255,.45);margin-bottom:0}
-#fcContainer .fc-back .fc-indicator{color:#b9a4ff}
-#fcContainer .fc-text{font-size:clamp(17px,1.9vw,21px);font-weight:600;line-height:1.4;color:#f0efff;margin:auto 0}
-#fcContainer #fcBackText{font-size:clamp(15px,1.6vw,17px)!important;font-weight:400!important;line-height:1.55;color:rgba(240,239,255,.88)}
-#fcContainer .fc-hint{font-size:11.5px;margin-top:0;color:rgba(240,239,255,.32)}
-#fcContainer .fc-source{margin-top:0;font-size:11.5px}
-#fcContainer .fc-conf{max-width:560px;margin:0 auto 4px;gap:8px}
-#fcContainer .fc-conf-btn{padding:10px 8px;border-radius:12px;font:500 13.5px 'Poppins',sans-serif}
-#fcContainer .fc-progress-bar-wrap{max-width:560px;margin:0 auto 4px;height:3px}
-#fcContainer .fc-mastery-bar{gap:6px;margin-bottom:10px}
+/* ── Flashcards ─────────────────────────────────────────────────────────────
+   One calm card: a flat panel with a hairline border, the question set large
+   and light, a small topic tag above it and "Click to flip" below. On the
+   back, the rating buttons sit inside the card. Navigation is a bar under
+   the card: previous, the card count, next. StudLit's purple throughout. */
+#fcContainer{max-width:680px}
+#fcContainer .fc-mastery-bar{gap:6px;margin-bottom:18px}
 #fcContainer .fc-mastery-pill{font-size:11.5px;padding:4px 10px}
-#fcContainer .fc-filter-bar{margin-bottom:10px}
-#fcContainer .fc-nav{margin:12px 0 4px;gap:14px}
-#fcContainer .fc-count{font-size:13px;font-weight:500}
-#fcContainer .fc-arrow{width:36px;height:36px;border-radius:10px;font-size:14px}
-#fcContainer .fc-keyhints{font-size:10.5px;opacity:.5}
-[data-theme="light"] #fcContainer .fc-front{background:#FFFFFF!important;border:1px solid rgba(19,18,30,.10)!important;box-shadow:0 6px 20px rgba(40,30,90,.06)!important}
-[data-theme="light"] #fcContainer .fc-back{background:#F7F4FF!important;border:1px solid rgba(109,74,240,.30)!important;box-shadow:none!important}
-[data-theme="light"] #fcContainer .fc-text{color:#13121E!important}
-[data-theme="light"] #fcContainer #fcBackText{color:rgba(19,18,30,.82)!important}
-[data-theme="light"] #fcContainer .fc-indicator{color:rgba(19,18,30,.45)}
-[data-theme="light"] #fcContainer .fc-back .fc-indicator{color:#6D4AF0}
-[data-theme="light"] #fcContainer .fc-hint{color:rgba(19,18,30,.38)}
-@media(max-width:700px){#wzResultMain #fcContainer .flashcard,#fcContainer .flashcard{height:clamp(200px,38vh,260px)}#fcContainer .fc-face{padding:18px}}
+#fcContainer .fc-filter-bar{margin-bottom:14px}
+#fcContainer .fc-progress-bar-wrap{display:none}
+#fcContainer .fc-keyhints{display:none}
+.fc-topic{display:table;margin:0 auto 10px;font-size:12px;font-weight:500;color:rgba(240,239,255,.7);background:rgba(139,92,246,.12);border:1px solid rgba(139,92,246,.25);border-radius:8px;padding:3px 10px}
+.fc-topic[hidden]{display:none}
+#wzResultMain #fcContainer .flashcard,#fcContainer .flashcard{height:clamp(260px,40vh,330px);max-width:640px;margin:0 auto 16px}
+#fcContainer .fc-face{border-radius:16px;padding:28px 40px 22px;justify-content:center;box-shadow:none}
+#fcContainer .fc-front,#fcContainer .fc-back{background:#17161F;border:1px solid rgba(255,255,255,.08)}
+#fcContainer .fc-face>div:first-child{position:absolute;top:16px;left:20px;right:20px;margin:0!important}
+#fcContainer .fc-indicator{display:none}
+#fcContainer .fc-text{font-size:clamp(19px,2vw,23px);font-weight:400;line-height:1.7;color:#f5f5f7;margin:auto 0;letter-spacing:0}
+#fcContainer #fcBackText{font-size:clamp(17px,1.8vw,21px)!important;font-weight:400!important;line-height:1.7;color:#f5f5f7;margin:auto 0 18px;overflow:auto}
+#fcContainer .fc-hint{font-size:13px;margin-top:auto;color:rgba(240,239,255,.5);display:flex;align-items:center;gap:8px}
+#fcContainer .fc-source{position:absolute;top:16px;right:20px;margin:0;font-size:11.5px;color:rgba(240,239,255,.4)}
+#fcContainer .fc-back .fc-conf{display:flex;width:100%;gap:10px;margin:0}
+#fcContainer .fc-conf-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 8px;border-radius:12px;font:500 15px 'Poppins',sans-serif;border-width:1px}
+#fcContainer .fc-conf-btn .fc-kbd{font-size:10px;padding:1px 6px;opacity:.7}
+#fcContainer .fc-hard{background:rgba(248,113,113,.10);border-color:rgba(248,113,113,.35);color:#f87171}
+#fcContainer .fc-review{background:rgba(251,191,36,.09);border-color:rgba(251,191,36,.32);color:#fbbf24}
+#fcContainer .fc-easy{background:rgba(52,211,153,.10);border-color:rgba(52,211,153,.35);color:#34d399}
+#fcContainer .fc-next-due{margin-top:0}
+#fcContainer .fc-nav{display:flex;align-items:center;justify-content:space-between;max-width:640px;margin:8px auto 4px;padding-top:14px;border-top:1px solid rgba(255,255,255,.07)}
+#fcContainer .fc-arrows{display:contents}
+#fcContainer .fc-arrows .fc-arrow:first-child{order:0}
+#fcContainer .fc-count{order:1;margin-left:auto;font-size:14px;font-weight:600;color:rgba(240,239,255,.85)}
+#fcContainer .fc-arrows>button{order:2;margin:0 auto 0 4px!important}
+#fcContainer .fc-arrows .fc-arrow:last-child{order:3}
+#fcContainer .fc-arrow{width:44px;height:40px;border-radius:10px;font-size:15px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+[data-theme="light"] .fc-topic{color:#4b3fa0;background:rgba(109,74,240,.08);border-color:rgba(109,74,240,.22)}
+[data-theme="light"] #fcContainer .fc-front,[data-theme="light"] #fcContainer .fc-back{background:#FFFFFF!important;border:1px solid rgba(19,18,30,.10)!important;box-shadow:0 6px 20px rgba(40,30,90,.06)!important}
+[data-theme="light"] #fcContainer .fc-text,[data-theme="light"] #fcContainer #fcBackText{color:#16151F!important}
+[data-theme="light"] #fcContainer .fc-hint{color:rgba(19,18,30,.5)}
+[data-theme="light"] #fcContainer .fc-source{color:rgba(19,18,30,.45)}
+[data-theme="light"] #fcContainer .fc-count{color:#16151F}
+[data-theme="light"] #fcContainer .fc-arrow{background:#fff;border-color:rgba(19,18,30,.12)}
+[data-theme="light"] #fcContainer .fc-nav{border-top-color:rgba(19,18,30,.08)}
+[data-theme="light"] #fcContainer .fc-hard{background:rgba(220,38,38,.06);color:#dc2626}
+[data-theme="light"] #fcContainer .fc-review{background:rgba(217,119,6,.07);color:#b45309}
+[data-theme="light"] #fcContainer .fc-easy{background:rgba(5,150,105,.07);color:#047857}
+@media(max-width:700px){#wzResultMain #fcContainer .flashcard,#fcContainer .flashcard{height:clamp(240px,44vh,300px)}#fcContainer .fc-face{padding:24px 18px 16px}#fcContainer .fc-conf-btn{font-size:13px}#fcContainer .fc-conf-btn .fc-kbd{display:none}}
 </style>
 
 </head>
@@ -5536,7 +5549,7 @@ function renderFlashcardsHTML(topic, d){
       <button class="fc-add-cancel-btn" onclick="fcToggleAddForm()">Cancel</button>
     </div>
   </div>`;
-  return`${resultHeader('flashcards',t,[{text:''+fcAllCards.length+' Cards',accent:true},{text:'Active Recall'}])}<div id="fcContainer">${masteryBar}${filterBar}<div class="fc-progress-bar-wrap"><div class="fc-progress-bar" id="fcBar" style="width:${100/fcCards.length}%"></div></div><div class="flashcard" id="flashcard" onclick="fcFlip()"><div class="fc-face fc-front"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><div class="fc-indicator" style="margin-bottom:0">Question</div>${fd0?`<span id="fcDiffBadge" style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;padding:2px 8px;border-radius:999px;border:1px solid;${fcDiffStyle(fd0)}">${fd0}</span>`:'<span id="fcDiffBadge"></span>'}</div><div class="fc-text" id="fcFrontText">${escHtml(fcCards[0].q)}</div><div class="fc-hint">Tap to reveal <kbd class="fc-kbd">space</kbd></div></div><div class="fc-face fc-back"><div class="fc-indicator">Answer</div><div class="fc-text" id="fcBackText" style="font-size:15px;font-weight:600;font-family:var(--font-body)">${escHtml(fcCards[0].a)}</div><div class="fc-source" id="fcSource">${fcCards[0].src?''+escHtml(fcCards[0].src):''}</div></div></div><div class="fc-conf"><button class="fc-conf-btn fc-hard" onclick="fcConfidence('hard')">Still learning</button><button class="fc-conf-btn fc-review" onclick="fcConfidence('review')">Getting there</button><button class="fc-conf-btn fc-easy" onclick="fcConfidence('easy')">Knew it</button></div><div class="fc-next-due" id="fcNextDue"></div><div class="fc-keyhints"><kbd class="fc-kbd">space</kbd> flip <kbd class="fc-kbd">1</kbd> <kbd class="fc-kbd">2</kbd> <kbd class="fc-kbd">3</kbd> rate <kbd class="fc-kbd">←</kbd> <kbd class="fc-kbd">→</kbd> move</div><div class="fc-nav"><div class="fc-count" id="fcCount">Card 1 of ${fcCards.length}</div><div class="fc-arrows"><div class="fc-arrow" onclick="fcPrev()">←</div><button onclick="fcSkip()" style="background:none;border:none;cursor:pointer;font-size:11px;color:rgba(240,239,255,0.3);padding:4px 8px;border-radius:10px;transition:color .15s" onmouseover="this.style.color='rgba(248,113,113,0.7)'" onmouseout="this.style.color='rgba(240,239,255,0.3)'" title="Remove this card">✕ skip</button><div class="fc-arrow" onclick="fcNext()">→</div></div></div>${addForm}</div>`;
+  return`${resultHeader('flashcards',t,[{text:''+fcAllCards.length+' Cards',accent:true},{text:'Active Recall'}])}<div id="fcContainer">${masteryBar}${filterBar}<div class="fc-progress-bar-wrap"><div class="fc-progress-bar" id="fcBar" style="width:${100/fcCards.length}%"></div></div><div class="fc-topic" id="fcTopic"${fcCards[0].topic?'':' hidden'}>${escHtml(fcCards[0].topic||'')}</div><div class="flashcard" id="flashcard" onclick="fcFlip()"><div class="fc-face fc-front"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><div class="fc-indicator" style="margin-bottom:0">Question</div>${fd0?`<span id="fcDiffBadge" style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;padding:2px 8px;border-radius:999px;border:1px solid;${fcDiffStyle(fd0)}">${fd0}</span>`:'<span id="fcDiffBadge"></span>'}</div><div class="fc-text" id="fcFrontText">${escHtml(fcCards[0].q)}</div><div class="fc-hint">Click to flip <kbd class="fc-kbd">space</kbd></div></div><div class="fc-face fc-back"><div class="fc-indicator">Answer</div><div class="fc-text" id="fcBackText" style="font-size:15px;font-weight:600;font-family:var(--font-body)">${escHtml(fcCards[0].a)}</div><div class="fc-conf" onclick="event.stopPropagation()"><button class="fc-conf-btn fc-hard" onclick="fcConfidence('hard')">Still learning <kbd class="fc-kbd">1</kbd></button><button class="fc-conf-btn fc-review" onclick="fcConfidence('review')">Getting there <kbd class="fc-kbd">2</kbd></button><button class="fc-conf-btn fc-easy" onclick="fcConfidence('easy')">Knew it <kbd class="fc-kbd">3</kbd></button></div><div class="fc-source" id="fcSource">${fcCards[0].src?''+escHtml(fcCards[0].src):''}</div></div></div><div class="fc-next-due" id="fcNextDue"></div><div class="fc-keyhints"><kbd class="fc-kbd">space</kbd> flip <kbd class="fc-kbd">1</kbd> <kbd class="fc-kbd">2</kbd> <kbd class="fc-kbd">3</kbd> rate <kbd class="fc-kbd">←</kbd> <kbd class="fc-kbd">→</kbd> move</div><div class="fc-nav"><div class="fc-count" id="fcCount">Card 1 of ${fcCards.length}</div><div class="fc-arrows"><div class="fc-arrow" onclick="fcPrev()">←</div><button onclick="fcSkip()" style="background:none;border:none;cursor:pointer;font-size:11px;color:rgba(240,239,255,0.3);padding:4px 8px;border-radius:10px;transition:color .15s" onmouseover="this.style.color='rgba(248,113,113,0.7)'" onmouseout="this.style.color='rgba(240,239,255,0.3)'" title="Remove this card">✕ skip</button><div class="fc-arrow" onclick="fcNext()">→</div></div></div>${addForm}</div>`;
 }
 
 function renderQuizHTML(topic, d){
@@ -5926,7 +5939,7 @@ function renderStudyPlanHTML(topic, d){
 }
 
 function fcFlip(){fcFlipped=!fcFlipped;document.getElementById('flashcard').classList.toggle('flipped',fcFlipped)}
-function fcUpdateCard(){const c=fcCards[fcIndex];document.getElementById('fcFrontText').textContent=c.q;document.getElementById('fcBackText').textContent=c.a;const _src=document.getElementById('fcSource');if(_src)_src.textContent=c.src?''+c.src:'';document.getElementById('fcCount').textContent=`Card ${fcIndex+1} of ${fcCards.length}`;document.getElementById('fcBar').style.width=`${(fcIndex+1)/fcCards.length*100}%`;fcFlipped=false;document.getElementById('flashcard').classList.remove('flipped');const badge=document.getElementById('fcDiffBadge');if(badge){const d=c.diff||'';const s=d==='easy'?'color:#4ade80;border-color:rgba(74,222,128,0.3);background:rgba(74,222,128,0.08)':d==='hard'?'color:#f87171;border-color:rgba(248,113,113,0.3);background:rgba(248,113,113,0.08)':d?'color:#f59e0b;border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.08)':'';badge.textContent=d;badge.style.cssText=d?`font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;padding:2px 8px;border-radius:999px;border:1px solid;${s}`:'';}}
+function fcUpdateCard(){const c=fcCards[fcIndex];const _tp=document.getElementById('fcTopic');if(_tp){_tp.textContent=c.topic||'';_tp.hidden=!c.topic;}document.getElementById('fcFrontText').textContent=c.q;document.getElementById('fcBackText').textContent=c.a;const _src=document.getElementById('fcSource');if(_src)_src.textContent=c.src?''+c.src:'';document.getElementById('fcCount').textContent=`Card ${fcIndex+1} of ${fcCards.length}`;document.getElementById('fcBar').style.width=`${(fcIndex+1)/fcCards.length*100}%`;fcFlipped=false;document.getElementById('flashcard').classList.remove('flipped');const badge=document.getElementById('fcDiffBadge');if(badge){const d=c.diff||'';const s=d==='easy'?'color:#4ade80;border-color:rgba(74,222,128,0.3);background:rgba(74,222,128,0.08)':d==='hard'?'color:#f87171;border-color:rgba(248,113,113,0.3);background:rgba(248,113,113,0.08)':d?'color:#f59e0b;border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.08)':'';badge.textContent=d;badge.style.cssText=d?`font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;padding:2px 8px;border-radius:999px;border:1px solid;${s}`:'';}}
 function fcNext(){fcIndex=(fcIndex+1)%fcCards.length;fcUpdateCard()}
 function fcPrev(){fcIndex=(fcIndex-1+fcCards.length)%fcCards.length;fcUpdateCard()}
 function fcConfidence(level){
