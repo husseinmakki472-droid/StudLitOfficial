@@ -4027,7 +4027,7 @@ async function slSendPasswordReset() {
     });
     if (typeof showInfoToast === 'function') showInfoToast('Password reset link sent to ' + email);
   } catch (err) {
-    if (typeof showInfoToast === 'function') showInfoToast('Could not send the reset email.');
+    if (typeof showInfoToast === 'function') showInfoToast('The reset email didn\'t send. Check the address and try again.');
   }
 }
 
@@ -4066,7 +4066,7 @@ async function slStartCheckout(plan) {
     if (d.url) { window.location.href = d.url; return; }
     if (typeof showInfoToast === 'function') showInfoToast(d.error || 'Could not start checkout.');
   } catch (e) {
-    if (typeof showInfoToast === 'function') showInfoToast('Could not reach checkout. Try again.');
+    if (typeof showInfoToast === 'function') showInfoToast('Checkout didn\'t load. Try again in a moment.');
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = 'Start My Free Trial'; }
   }
@@ -4081,7 +4081,7 @@ async function slOpenPortal() {
     if (d.url) { window.location.href = d.url; return; }
     if (typeof showInfoToast === 'function') showInfoToast(d.error || 'Could not open billing.');
   } catch (e) {
-    if (typeof showInfoToast === 'function') showInfoToast('Could not open billing. Try again.');
+    if (typeof showInfoToast === 'function') showInfoToast('Billing didn\'t open. Try again in a moment.');
   }
 }
 
@@ -4102,7 +4102,7 @@ function slHandleCheckoutReturn() {
   }
   if (outcome !== 'success') return;
 
-  if (typeof showInfoToast === 'function') showInfoToast('Welcome to Pro! Setting up your account…');
+  if (typeof showInfoToast === 'function') showInfoToast('Welcome to Pro. Setting up your account…');
   /* Poll briefly: the webhook usually lands within a second or two, but the
      redirect can beat it. Five tries over ten seconds, then give up quietly —
      the next page load will show the right plan either way. */
@@ -4955,7 +4955,7 @@ function deleteSet(id){if(!confirm('Delete this study set?'))return;studySets=st
 function updateSaveSelect(){}  // no-op: replaced by modal
 
 function openSaveModal() {
-  if (!lastResult) { showInfoToast('Nothing to save yet — generate content first.'); return; }
+  if (!lastResult) { showInfoToast('Make a study set first, then save it'); return; }
   const input = document.getElementById('saveModalNewName');
   if (input) input.value = '';
   const list = document.getElementById('saveModalSetsList');
@@ -5309,7 +5309,7 @@ async function regenerateMode(mode) {
     );
 
     if (!data || data.error || !data.results || !data.results[mode]) {
-      const errHtml = `<div class="error-card"><div class="error-card-label">⚠ Error</div><div class="error-card-body">${escHtml(data?.error||'Could not regenerate. Try again.')}</div></div>`;
+      const errHtml = slErrorHTML(data||{}, {where:'regenerate', action:"regenerateMode('"+mode+"')", refunded: data && data.refunded});
       if (isWizard) document.getElementById('wzResultMain').innerHTML = errHtml;
       else { const ra=document.getElementById('resultArea'); if(ra) ra.innerHTML=errHtml; }
       return;
@@ -5346,7 +5346,7 @@ async function regenerateMode(mode) {
     if (newDiffEl) newDiffEl.value = difficulty;
     if (activeSetContext) autoSaveSetContext();
   } catch(err) {
-    const errHtml = `<div class="error-card"><div class="error-card-label">⚠ Error</div><div class="error-card-body">${escHtml(err.message)}</div></div>`;
+    const errHtml = slErrorHTML(err, {where:'regenerate', action:"regenerateMode('"+mode+"')"});
     if (isWizard) document.getElementById('wzResultMain').innerHTML = errHtml;
     else { const ra=document.getElementById('resultArea'); if(ra) ra.innerHTML=errHtml; }
   } finally {
@@ -5365,7 +5365,7 @@ async function generate() {
   const btn = document.getElementById('generateBtn')||document.getElementById('generateBtn2');
   const filesPayload = uploadedFiles.map(f=>({name:f.name,type:f.type,mimeType:f.mimeType||null,textContent:f.textContent?String(f.textContent).replace(/[\uD800-\uDFFF]/g,'?'):null,imageData:f.imageData||null,pageCount:f.pageCount||null,lowTextPages:f.lowTextPages||null,visualPages:f.visualPages||null}));
   const failedFiles = uploadedFiles.filter(f=>f.readError&&!f.imageData);
-  if(failedFiles.length&&!uploadedFiles.some(f=>f.textContent||f.imageData)){showResult('<div class="error-card"><div class="error-card-label">⚠ File Read Error</div><div class="error-card-body">Could not read text from: '+escHtml(failedFiles.map(f=>f.name).join(', '))+'. Try a different file format or paste the text directly into the topic box.</div></div>');return;}
+  if(failedFiles.length&&!uploadedFiles.some(f=>f.textContent||f.imageData)){showResult(slFileFailHTML(failedFiles.map(f=>f.name).join(', ')));return;}
   if(btn){btn.disabled=true;btn.textContent='⏳ Generating...';}
   showLoading();
   try {
@@ -5374,14 +5374,14 @@ async function generate() {
       {topic:input,modes,files:filesPayload,urls:uploadedUrls||[],difficulty:genDiff,language:genLang},
       setGenProgress
     );
-    if(!data||data.error){const errMsg=(data&&(data.error||data.errorMessage))||'Server error — the request may have timed out. Try selecting just one mode and generating again.';showResult('<div class="error-card"><div class="error-card-label">⚠ Error</div><div class="error-card-body">'+escHtml(errMsg)+'</div></div>');return;}
+    if(!data||data.error){if(data&&data.handled)return;showResult(slErrorHTML(data||{},{where:'generate',action:'generate()',refunded:data&&data.refunded}));return;}
     const topic = data.topic||input||'Study Set';
     const modeLabel = modes.map(m=>({solve:'Solve',flashcards:'Cards',quiz:'Quiz',summary:'Summary',notes:'Notes',tutor:'Tutor',practicetest:'Test',fitb:'Fill',keyconcepts:'Concepts',studyplan:'Plan'}[m]||m)).join('+');
     let combined='';
     modes.forEach((mode,i)=>{
       if(modes.length>1)combined+=`<div style="margin-bottom:32px;${i>0?'border-top:1px solid rgba(255,255,255,0.08);padding-top:24px':''}">`;
       const d=data.results?.[mode];
-      if(!d){combined+='<div class="error-card"><div class="error-card-label">⚠ '+escHtml(mode)+'</div><div class="error-card-body">No data returned.</div></div>';}
+      if(!d){combined+=slModeFailHTML(mode);}
       else{
         switch(mode){
           case 'solve':combined+=renderSolveHTML(topic,d);break;
@@ -5406,14 +5406,14 @@ async function generate() {
       var _seen=((_s.topicHistory||{})[_tk]||[]).filter(function(d){return d===_today;}).length;
       scoreEventServer('set_generate',{topicSeenToday:_seen}).then(function(g){if(g.xp>0)addXP(g.xp,'set',{topic:_tk});});
     }catch(e){}
-  } catch(err){showResult('<div class="error-card"><div class="error-card-label">⚠ Error</div><div class="error-card-body">'+escHtml(err.message)+'</div></div>');}
+  } catch(err){showResult(slErrorHTML(err,{where:'generate',action:'generate()'}));}
   finally{if(btn){btn.disabled=false;btn.textContent='Generate Study Set';}}
 }
 function switchAndGenerate(mode){selectMode(document.querySelector(`[data-mode="${mode}"]`));generate()}
 
 function renderSolveHTML(topic, d){
   const t=topic||'your topic';
-  if(!d)return'<div class="error-card"><div class="error-card-label">⚠ No data</div><div class="error-card-body">No solve data returned.</div></div>';
+  if(!d)return slModeFailHTML('solve');
   const qa=d.quickAnswer?`<div class="content-card" style="animation-delay:0s"><div class="card-label">Quick Answer</div><div class="card-body">${escHtml(d.quickAnswer)}</div></div>`:'';
   const breakdown=(d.stepByStep||[]).map(s=>`<div class="solve-point"><div class="solve-point-title">${escHtml(s.title||'')}</div><div class="solve-point-body">${escHtml(s.content||'')}</div></div>`).join('');
   const breakdownHtml=breakdown?`<div class="content-card" style="animation-delay:.05s"><div class="card-label">Breakdown</div><div class="card-body">${breakdown}</div></div>`:'';
@@ -5479,7 +5479,7 @@ function renderQuizHTML(topic, d){
 
 function renderSummaryHTML(topic, d){
   const t=topic||'your topic';
-  if(!d)return'<div class="error-card"><div class="error-card-label">⚠ No data</div><div class="error-card-body">No summary data returned.</div></div>';
+  if(!d)return slModeFailHTML('summary');
   const overview=d.overview?`<div class="content-card"><div class="card-label">Overview</div><div class="card-body">${escHtml(d.overview)}</div></div>`:'';
   const kps=(d.keyPoints||[]);
   const kpHtml=kps.length?`<div class="content-card"><div class="card-label">Key Takeaways</div><div class="card-body"><ul style="padding-left:18px">${kps.map(p=>`<li style="margin-bottom:8px">${escHtml(p)}</li>`).join('')}</ul></div></div>`:'';
@@ -5547,7 +5547,7 @@ function notesCopyAll(){
     if(tk)lines.push('\nKey takeaway: '+tk.innerText.replace(/^Key takeaway/i,'').trim());
     lines.push('');
   });
-  navigator.clipboard.writeText(lines.join('\n')).then(()=>showInfoToast('Notes copied to clipboard!'));
+  navigator.clipboard.writeText(lines.join('\n')).then(()=>showInfoToast('Notes copied'));
 }
 /* Everything the notes prompt asks for beyond heading and body. Rendered
    read-only beneath the editable area: these are the model's findings, and
@@ -5607,7 +5607,7 @@ function notesExtrasHTML(s) {
 
 function renderNotesHTML(topic, d){
   const t=topic||'your topic';
-  if(!d)return'<div class="error-card"><div class="error-card-label">⚠ No data</div><div class="error-card-body">No notes data returned.</div></div>';
+  if(!d)return slModeFailHTML('notes');
   const sections=(d.sections||[]);
   if(!sections.length)return slModeFailHTML('notes');
   /* The generated extras are kept against the section index so an edit can
@@ -5643,7 +5643,7 @@ function renderTutorHTML(topic, d){
   const t=topic||'your topic';
   const title=(d&&d.title)||t;
   const sections=(d&&d.sections)||[];
-  if(!sections.length)return'<div class="error-card"><div class="error-card-label">⚠ No sections</div><div class="error-card-body">No tutor lesson data returned.</div></div>';
+  if(!sections.length)return slModeFailHTML('tutor');
   const secHtml=sections.map((s,i)=>{
     const paras=Array.isArray(s.paragraphs)&&s.paragraphs.length?s.paragraphs:(s.content?[s.content]:[]);
     const parasHtml=paras.map(p=>`<p class="lesson-content">${sanitizeLessonHtml(p)}</p>`).join('');
@@ -5728,9 +5728,9 @@ function ptPick(btn) {
 
 function renderPracticeTestHTML(topic, d){
   const t=topic||'your topic';
-  if(!d)return'<div class="error-card"><div class="error-card-label">⚠ No data</div><div class="error-card-body">No practice test data returned.</div></div>';
+  if(!d)return slModeFailHTML('practicetest');
   const sections=(d.sections||[]);
-  if(!sections.length)return'<div class="error-card"><div class="error-card-label">⚠ No sections</div><div class="error-card-body">No test sections returned.</div></div>';
+  if(!sections.length)return slModeFailHTML('practicetest');
   let qNum=0;
   let sHtml='';
   sections.forEach((sec,si)=>{
@@ -5776,7 +5776,7 @@ let fitbBlanks=[];
 function renderFITBHTML(topic, d){
   const t=topic||'your topic';
   const sentences=(d&&d.sentences)||[];
-  if(!sentences.length)return'<div class="error-card"><div class="error-card-label">⚠ No sentences</div><div class="error-card-body">No fill-in-the-blank data returned.</div></div>';
+  if(!sentences.length)return slModeFailHTML('fitb');
   fitbBlanks=[];
   let fitbCards='';
   sentences.forEach((item,si)=>{
@@ -5799,7 +5799,7 @@ function renderFITBHTML(topic, d){
 function renderKeyConceptsHTML(topic, d){
   const t=topic||'your topic';
   const concepts=(d&&d.concepts)||[];
-  if(!concepts.length)return'<div class="error-card"><div class="error-card-label">⚠ No concepts</div><div class="error-card-body">No key concepts data returned.</div></div>';
+  if(!concepts.length)return slModeFailHTML('keyconcepts');
   /* The dot reads `priority`, a field the model is now asked for explicitly.
      It used to be derived by sniffing the `importance` prose for words like
      "core" or "contextual" — but the prompt asks for a sentence explaining why
@@ -5828,9 +5828,9 @@ function renderKeyConceptsHTML(topic, d){
 
 function renderStudyPlanHTML(topic, d){
   const t=topic||'your topic';
-  if(!d)return'<div class="error-card"><div class="error-card-label">⚠ No data</div><div class="error-card-body">No study plan data returned.</div></div>';
+  if(!d)return slModeFailHTML('studyplan');
   const steps=(d.steps||[]);
-  if(!steps.length)return'<div class="error-card"><div class="error-card-label">⚠ No steps</div><div class="error-card-body">No study plan steps returned.</div></div>';
+  if(!steps.length)return slModeFailHTML('studyplan');
   const roadmap=steps.map((s,i)=>{
     const tasks=(s.tasks||[]);
     const taskHtml=tasks.length?`<ul style="margin-top:6px;padding-left:18px">${tasks.map(task=>`<li style="font-size:12px;color:var(--text-2);margin-bottom:3px">${escHtml(task)}</li>`).join('')}</ul>`:'';
@@ -6101,14 +6101,14 @@ function fcSaveNewCard(){
   const front=(document.getElementById('fcNewFront')?.value||'').trim();
   const back=(document.getElementById('fcNewBack')?.value||'').trim();
   const diff=document.getElementById('fcNewDiff')?.value||'medium';
-  if(!front||!back){showInfoToast('Please fill in both front and back.');return;}
+  if(!front||!back){showInfoToast('Fill in both sides of the card');return;}
   const newCard={q:front,a:back,diff};
   fcAllCards.push(newCard);
   if(fcDiffFilter==='all'||fcDiffFilter===diff){fcCards.push(newCard);fcIndex=fcCards.length-1;fcUpdateCard();}
   fcRefreshFilterBar();
   document.getElementById('fcNewFront').value='';document.getElementById('fcNewBack').value='';
   fcToggleAddForm();
-  showInfoToast('Card added!');
+  showInfoToast('Card added');
   if(activeSetContext)autoSaveSetContext();
 }
 
@@ -6819,9 +6819,9 @@ async function pasteGenerate(){
         if(!firstShown2){firstShown2=true;wzShowTab(mode);}
       });
     });
-    if(!firstShown2){document.getElementById('wzResultMain').innerHTML='<div class="error-card"><div class="error-card-label">⚠ Error</div><div class="error-card-body">Could not generate. Try again.</div></div>';return;}
+    if(!firstShown2){document.getElementById('wzResultMain').innerHTML=slErrorHTML({},{where:'wizard',action:'slRetryAll()'});return;}
     document.getElementById('wzResultTitleEl').textContent=resolvedTopic2;
-  }catch(err){document.getElementById('wzResultMain').innerHTML=`<div class="error-card"><div class="error-card-label">⚠ Error</div><div class="error-card-body">${escHtml(err.message)}</div></div>`;}
+  }catch(err){document.getElementById('wzResultMain').innerHTML=slErrorHTML(err,{where:'wizard',action:'slRetryAll()'});}
   finally{if(btn){btn.disabled=false;btn.textContent='Generate';}}
 }
 function removeFile(i){uploadedFiles.splice(i,1);renderFileList();renderPasteList();}
@@ -6864,13 +6864,13 @@ async function generatePodcast() {
     });
     const data=await res.json();
     if(!res.ok&&slHandleGateError(data,res.status)){showEmpty();return;}
-    if(!res.ok||data.error){showResult('<div class="error-card"><div class="error-card-label">⚠ Error</div><div class="error-card-body">'+escHtml(data.error||'Failed')+'</div></div>');return;}
+    if(!res.ok||data.error){showResult(slErrorHTML(data||{},{where:'podcast',title:'Something went wrong making your podcast',action:'generatePodcast()'}));return;}
     podcastScript=data.script||'';
     const topic=input||'Your Lesson';
     const minEst=Math.ceil(podcastScript.split(/\s+/).length/130);
     showResult(`<div class="podcast-bar"><div class="podcast-header"><div class="podcast-art"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10a7 7 0 0 1-14 0M12 17v5"/></svg></div><div class="podcast-info"><div class="podcast-title">StudLit Podcast: ${escHtml(topic)}</div><div class="podcast-subtitle">AI-narrated · ~${minEst} min</div></div></div><div class="podcast-controls"><button class="pod-play-btn" id="podPlayBtn" onclick="podToggle()">▶</button><button class="pod-speed-btn" id="podSpeedBtn" onclick="podCycleSpeed()">${podcastSpeed}x</button></div><div class="podcast-script">${escHtml(podcastScript.slice(0,300))}...</div></div>`);
     lastResult={topic,modes:'Podcast',html:''};
-  }catch(err){showResult('<div class="error-card"><div class="error-card-label">⚠ Error</div><div class="error-card-body">'+escHtml(err.message)+'</div></div>');}
+  }catch(err){showResult(slErrorHTML(err,{where:'podcast',title:'Something went wrong making your podcast',action:'generatePodcast()'}));}
 }
 
 function podToggle(){if(!('speechSynthesis'in window)){showInfoToast('Text-to-speech is not supported in this browser. Try Chrome or Edge.');return}if(podcastPlaying){speechSynthesis.pause();podcastPlaying=false;const b=document.getElementById('podPlayBtn');if(b)b.textContent='▶'}else{if(speechSynthesis.paused){speechSynthesis.resume()}else{speechSynthesis.cancel();podcastUtterance=new SpeechSynthesisUtterance(podcastScript);podcastUtterance.rate=podcastSpeed;podcastUtterance.lang='en-US';const voices=speechSynthesis.getVoices();const pref=voices.find(v=>v.name.includes('Google')&&v.lang==='en-US')||voices.find(v=>v.lang==='en-US');if(pref)podcastUtterance.voice=pref;podcastUtterance.onboundary=(e)=>{if(e.name==='word'){const pct=(e.charIndex/podcastScript.length)*100;const p=document.getElementById('podProgress');if(p)p.style.width=pct+'%'}};podcastUtterance.onend=()=>{podcastPlaying=false;const b=document.getElementById('podPlayBtn');if(b)b.textContent='▶'};speechSynthesis.speak(podcastUtterance)}podcastPlaying=true;const b=document.getElementById('podPlayBtn');if(b)b.textContent='⏸'}}
@@ -6918,7 +6918,7 @@ async function runGrader() {
     if (!resp.ok || data.error) throw new Error(data.error || 'Grading failed');
     renderGradeResult(data);
   } catch(e) {
-    document.getElementById('graderResults').innerHTML = '<div class="error-card"><div class="error-card-label">⚠ Error</div><div class="error-card-body">' + escHtml(e.message) + '</div></div>';
+    document.getElementById('graderResults').innerHTML = slErrorHTML(e, {where:'grader', title:'Something went wrong grading your paper'});
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = 'Grade My Paper'; }
   }
@@ -7038,12 +7038,12 @@ async function generatePodcastFromPanel() {
     });
     const data = await res.json();
     if (!res.ok && slHandleGateError(data, res.status)) { showEmpty(); return; }
-    if (!res.ok || data.error) { showResult('<div class="error-card"><div class="error-card-label">⚠ Error</div><div class="error-card-body">' + escHtml(data.error || 'Failed') + '</div></div>'); return; }
+    if (!res.ok || data.error) { showResult(slErrorHTML(data || {}, {where:'podcast', title:'Something went wrong making your podcast', action:'generatePodcastFromPanel()'})); return; }
     podcastScript = data.script || '';
     const minEst = Math.ceil(podcastScript.split(/\s+/).length / 130);
     showResult(`<div class="podcast-bar"><div class="podcast-header"><div class="podcast-art"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10a7 7 0 0 1-14 0M12 17v5"/></svg></div><div class="podcast-info"><div class="podcast-title">StudLit Podcast: ${escHtml(topic)}</div><div class="podcast-subtitle">${escHtml(style)} · ~${minEst} min</div></div></div><div class="podcast-controls"><button class="pod-play-btn" id="podPlayBtn" onclick="podToggle()">▶</button><button class="pod-speed-btn" id="podSpeedBtn" onclick="podCycleSpeed()">${podcastSpeed}x</button></div><div class="podcast-script">${escHtml(podcastScript.slice(0, 300))}...</div></div>`);
     lastResult = { topic, modes: 'Podcast', html: '' };
-  } catch (err) { showResult('<div class="error-card"><div class="error-card-label">⚠ Error</div><div class="error-card-body">' + escHtml(err.message) + '</div></div>'); }
+  } catch (err) { showResult(slErrorHTML(err, {where:'podcast', title:'Something went wrong making your podcast', action:'generatePodcastFromPanel()'})); }
 }
 
 function setResultMode(on) {
@@ -7860,7 +7860,7 @@ function handleImportFile(input) {
   const file = input && input.files && input.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onerror = function () { showInfoToast('Could not read that file.'); };
+  reader.onerror = function () { showInfoToast('That file couldn\'t be opened. Try a PDF or PowerPoint.'); };
   reader.onload = function () {
     const text = String(reader.result || '');
     const name = (file.name || 'Imported set').replace(/\.[^.]+$/, '');
@@ -8533,7 +8533,7 @@ async function wzGenerate() {
     ));
 
     if (!firstShown) {
-      document.getElementById('wzResultMain').innerHTML = `<div class="error-card"><div class="error-card-label">⚠ Error</div><div class="error-card-body">Could not generate. Try again.</div></div>`;
+      document.getElementById('wzResultMain').innerHTML = slErrorHTML({}, {where:'wzGenerate', action:'slRetryAll()'});
       return;
     }
     document.getElementById('wzResultTitleEl').textContent = resolvedTopic;
@@ -8549,7 +8549,7 @@ async function wzGenerate() {
       scoreEventServer('set_generate',{topicSeenToday:_seen}).then(function(g){if(g.xp>0)addXP(g.xp,'set',{topic:_tk});});
     }catch(e){}
   } catch(err) {
-    document.getElementById('wzResultMain').innerHTML = `<div class="error-card"><div class="error-card-label">⚠ Error</div><div class="error-card-body">${escHtml(err.message)}</div></div>`;
+    document.getElementById('wzResultMain').innerHTML = slErrorHTML(err, {where:'wzGenerate', action:'slRetryAll()'});
   }
 }
 
@@ -8694,6 +8694,31 @@ function slModeFailHTML(mode){
 /* One message for every failure, whatever the cause: students don't need to
    know why, only that trying again is the fix. The real reason is in the
    function log. */
+const SL_FAIL_ALERT='<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>';
+const SL_FAIL_REFRESH='<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0-15.5-2m-.5-4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>';
+const SL_FAIL_WIFI='<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 18h.01M9.17 15.17a4 4 0 0 1 5.66 0M6.34 12.34a8 8 0 0 1 4.2-2.2M14.3 10.2a8 8 0 0 1 3.36 2.14M3.5 9.5a12 12 0 0 1 4.3-2.7M3 3l18 18"/></svg>';
+const SL_FAIL_FILE='<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M10 12l4 4m0-4l-4 4"/></svg>';
+/* Every error in the app goes through here. Students get plain words; the
+   technical detail goes to the console for debugging. Messages the server
+   wrote for people (sign in, plan limits) are shown as they are. */
+const SL_FRIENDLY_CODES=['signin_required','upgrade_required','pro_cap','usage_unavailable'];
+function slIsNetworkError(msg){return /failed to fetch|networkerror|load failed|network request failed|internet connection/i.test(String(msg||''));}
+function slErrorHTML(err,opts){
+  const o=opts||{};
+  const msg=(err&&(err.message||err.error))||(typeof err==='string'?err:'');
+  try{console.error('[StudLit]',o.where||'',err);}catch(e){}
+  const retry=o.action?'<button class="sl-fail-btn" onclick="'+o.action+'">'+SL_FAIL_REFRESH+' Try again</button>':'';
+  if(slIsNetworkError(msg)){
+    return '<div class="sl-fail"><div class="sl-fail-icon">'+SL_FAIL_WIFI+'</div><h3>Couldn\'t connect</h3><p>Check your internet and try again.</p>'+retry+'</div>';
+  }
+  if(err&&err.code&&SL_FRIENDLY_CODES.indexOf(err.code)!==-1&&err.error){
+    return '<div class="sl-fail"><div class="sl-fail-icon">'+SL_FAIL_ALERT+'</div><h3>'+escHtml(err.error)+'</h3><p></p></div>';
+  }
+  return '<div class="sl-fail"><div class="sl-fail-icon">'+SL_FAIL_ALERT+'</div><h3>'+escHtml(o.title||'Something went wrong making your study set')+'</h3>'+(o.refunded?'<p>This didn\'t use a generation.</p>':'<p></p>')+retry+'</div>';
+}
+function slFileFailHTML(names){
+  return '<div class="sl-fail"><div class="sl-fail-icon">'+SL_FAIL_FILE+'</div><h3>We couldn\'t open '+escHtml(names)+'</h3><p>Try a PDF, PowerPoint or Word file.</p><button class="sl-fail-btn" onclick="document.getElementById(\'fileInputMain\').click()">Choose another file</button></div>';
+}
 function slSimpleFail(action,refunded){
   return '<div class="sl-fail"><div class="sl-fail-icon"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg></div>'+
     '<h3>Something went wrong making your study set</h3>'+
@@ -8839,7 +8864,7 @@ const WZ_MODE_DESCS = {notes:'Organized section-by-section notes',quiz:'Multiple
 
 function wzAddMethod() {
   const available = Object.keys(WZ_MODE_NAMES).filter(m => !wzResultTabs[m]);
-  if (!available.length) { showInfoToast('All methods already added!'); return; }
+  if (!available.length) { showInfoToast('All study methods are already added'); return; }
   const grid = document.getElementById('addMethodGrid');
   grid.innerHTML = available.map(m => `
     <button class="add-method-card" onclick="wzPickMethod('${m}')">
