@@ -1122,7 +1122,11 @@ const handler = async (event) => {
       if (gate.user && gate.units) {
         try { refunded = await refund(gate.user.id, gate.ent && gate.ent.isPro, gate.units, requestId); } catch (e) { /* reported below */ }
       }
-      failure = { kind: unread ? 'unread' : 'service', refunded, pagesTotal: pg.total || null };
+      // AI refusals win: with no credit, the pages also come back unread, but the
+      // file isn't the problem and telling the student it is would send them
+      // off re-exporting a perfectly good PDF.
+      const aiDown = AI_ERRORS.length > 0;
+      failure = { kind: (unread && !aiDown) ? 'unread' : 'service', refunded, pagesTotal: pg.total || null };
       console.error(JSON.stringify({ event: 'study_produced_nothing', requestId, failure, aiErrors: AI_ERRORS.slice(0, 3) }));
     }
 
