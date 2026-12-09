@@ -90,7 +90,7 @@ function splitIntoChunks(text, size) {
       addPiece(para);
     } else {
       // Paragraph itself exceeds the cap — fall back to sentence boundaries.
-      const sentences = para.split(/(?<=[.!?])\s+/);
+      const sentences = require('./lib/grounded').splitSentences(para);
       for (const sentence of sentences) addPiece(sentence);
     }
   }

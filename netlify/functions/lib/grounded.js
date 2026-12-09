@@ -228,7 +228,7 @@ function toPages(files) {
         if (cur && cur.length + p.length > 3000) flush();
         if (p.length > 4000) {
           // One enormous paragraph (common in pasted text): split on sentences.
-          for (const s of p.split(/(?<=[.!?])\s+/)) {
+          for (const s of splitSentences(p)) {
             if (cur && cur.length + s.length > 3000) flush();
             cur += (cur ? ' ' : '') + s;
           }
@@ -729,7 +729,7 @@ async function runGrounded(o) {
       const add = (field, idx, text) => { if (text && String(text).trim().length > 10) claims.push({ si, field, idx, text: String(text), pages: pg }); };
       add('overview', -1, s.overview);
       String(s.content || '').split(/\n{2,}/).forEach((para, pi) => {
-        para.split(/(?<=[.!?])\s+/).forEach((sent, k) => add('content', pi + ':' + k, sent));
+        splitSentences(para).forEach((sent, k) => add('content', pi + ':' + k, sent));
       });
       (s.bullets || []).forEach((b, i) => add('bullets', i, b));
       (s.keyTerms || []).forEach((k, i) => add('keyTerms', i, (k.term || '') + ' — ' + (k.definition || k.def || '')));
@@ -750,7 +750,7 @@ async function runGrounded(o) {
         if (Array.isArray(s[f])) s[f] = s[f].filter((x, i) => !gone(f, i));
       });
       s.content = String(s.content || '').split(/\n{2,}/).map((para, pi) =>
-        para.split(/(?<=[.!?])\s+/).filter((sent, k) => !gone('content', pi + ':' + k)).join(' ')
+        splitSentences(para).filter((sent, k) => !gone('content', pi + ':' + k)).join(' ')
       ).filter(p => p.trim()).join('\n\n');
       // Disclosed clarifications stay, but only as clearly separate notes.
       s.beyondSource = (Array.isArray(s.beyondSource) ? s.beyondSource : []).map(String).filter(x => x.trim()).slice(0, 3);
@@ -1076,6 +1076,25 @@ function mapKeyFor(files, images) {
   return 'map-' + h.digest('hex');
 }
 
+// Split into sentences without breaking on initials and common abbreviations
+// ("E. coli", "Dr. Smith", "e.g. weather", "Fig. 3"). Splitting on every full
+// stop cut "For example, E. coli…" into "For example, E." + "coli…", and the
+// slide check then dropped the stub, leaving "…J-shaped. coli, which…".
+// Titles never end a sentence; initials and e.g./i.e. only when the next word
+// is lowercase ("E. coli" joins, "…near K. Growth slows" stays two sentences).
+const TITLE_END = /(?:^|[\s(])(?:Dr|Mr|Mrs|Ms|Prof|St|Fig|Figs|Eq|No|Vol|approx|vs|cf)\.$/;
+const INITIAL_END = /(?:^|[\s(])(?:[A-Za-z]|e\.g|i\.e|etc|al|ca|sp|spp)\.$/;
+function splitSentences(text) {
+  const parts = String(text || '').split(/(?<=[.!?])\s+/);
+  const out = [];
+  for (const p of parts) {
+    const prev = out[out.length - 1];
+    if (prev && (TITLE_END.test(prev) || (INITIAL_END.test(prev) && /^[a-z(]/.test(p)))) out[out.length - 1] += ' ' + p;
+    else out.push(p);
+  }
+  return out;
+}
+
 // ── Merging duplicate note sections ─────────────────────────────────────────
 //
 // Two sections drawn from the same slide(s), next to each other after sorting,
@@ -1120,15 +1139,15 @@ function mergeNoteSections(sections) {
     merged.overview = prev.overview || s.overview || '';
     // Content: every sentence of the second section that is not already said.
     const said = [];
-    String(prev.content || '').split(/(?<=[.!?])\s+/).forEach(x => said.push(x));
+    splitSentences(String(prev.content || '')).forEach(x => said.push(x));
     (prev.bullets || []).forEach(x => said.push(x));
     if (merged.overview) said.push(merged.overview);
     const extraParas = String(s.content || '').split(/\n{2,}/).map(p =>
-      p.split(/(?<=[.!?])\s+/).filter(x => x.trim() && !said.some(y => nearDuplicate(y, x))).join(' ')
+      splitSentences(p).filter(x => x.trim() && !said.some(y => nearDuplicate(y, x))).join(' ')
     ).filter(p => p.trim());
     if (s.overview && !said.some(y => nearDuplicate(y, s.overview))) extraParas.unshift(s.overview);
     merged.content = [prev.content].concat(extraParas).filter(x => String(x || '').trim()).join('\n\n');
-    const allSaid = said.concat(extraParas.join(' ').split(/(?<=[.!?])\s+/));
+    const allSaid = said.concat(splitSentences(extraParas.join(' ')));
     merged.bullets = uniqueBy([].concat(prev.bullets || [], (s.bullets || []).filter(x => !allSaid.some(y => nearDuplicate(y, x)))), x => x);
     merged.keyTerms = uniqueBy([].concat(prev.keyTerms || [], s.keyTerms || []), k => (k && k.term) || '')
       .filter((k, i, arr) => arr.findIndex(o => norm(o.term) === norm(k.term)) === i);
@@ -1277,7 +1296,7 @@ async function checkAgainstSource({ apiKey, files, claims, hardStop, langInstr, 
   return verdicts;
 }
 
-module.exports = {
+module.exports = { splitSentences,
   AI_ERRORS, noteAiError, isFatalAiError,
   runGrounded, toPages, chunkPages, coveredBy, norm, fragmentsOf, contentWords,
   balanceAnswers, mergeNoteSections, checkAgainstSource, pagesForClaims, remapLetters,
