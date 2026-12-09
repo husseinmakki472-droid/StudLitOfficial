@@ -2403,6 +2403,8 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 .grade-rubric-bar{height:5px;border-radius:5px;background:rgba(124,92,252,0.15);margin:6px 0 5px;overflow:hidden}
 .grade-rubric-bar i{display:block;height:100%;background:#7c5cfc;border-radius:5px}
 .grade-rubric-note{font-size:12.5px;line-height:1.5;opacity:.75}
+.result-title{overflow-wrap:anywhere}
+@media(max-width:600px){.result-title{font-size:17px!important;line-height:1.3}}
 .grader-field-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;display:block}
 .grader-file-note{font-size:12px;font-weight:600;color:rgba(240,239,255,0.45);margin-top:6px;min-height:0}
@@ -3086,7 +3088,7 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
 .pod-qa-q{font-size:12.5px;color:#f59e0b;font-weight:600;margin:6px 0 2px}
 [data-theme="light"] .pod-menu{background:#fff;box-shadow:0 14px 40px rgba(40,30,90,.14)}
 [data-theme="light"] .pod-seek-knob{box-shadow:0 1px 4px rgba(40,30,90,.35)}
-@media(max-width:700px){.pod-head{flex-wrap:wrap}.pod-hand{order:3}.pod-vol{display:none}.pod-controls{grid-template-columns:1fr auto 1fr}}
+@media(max-width:700px){.pod-head{flex-wrap:wrap}.pod-titles{flex:1 1 0}.pod-title{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.pod-subline{white-space:nowrap}.pod-hand{order:3;flex:1 0 100%;justify-content:center}.pod-vol{display:none}.pod-controls{grid-template-columns:1fr auto 1fr}}
 </style>
 
 </head>
@@ -3727,7 +3729,7 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
   <div class="grader-input-card" style="margin-top:12px">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px">
       <div class="grader-label" style="margin-bottom:0">Your Paper or Essay</div>
-      <div style="display:flex;gap:6px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button type="button" class="grader-tool-btn" onclick="slGraderPick('graderInput')" title="Upload a PDF, Word file or photo"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></svg> Upload</button>
         <button class="grader-tool-btn danger" onclick="document.getElementById('graderInput').value='';document.getElementById('graderInputNote').textContent='';updateGraderWordCount()" title="Clear">✕ Clear</button>
         <button class="grader-tool-btn" onclick="navigator.clipboard.readText().then(t=>{document.getElementById('graderInput').value=t;updateGraderWordCount()})" title="Paste"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/></svg> Paste</button>
@@ -9918,6 +9920,19 @@ function wzBuildTabbedResult(topic, methods, results) {
   wzApplySetContext();
 }
 
+/* Sets made before titles were cleaned up show "Lesson from: file.pdf".
+   Show the set's name (or a tidied file name) instead. */
+(function(){
+  function tidy(root){
+    (root||document).querySelectorAll('#wzResultMain .result-title').forEach(function(el){
+      var t=el.textContent.trim(),m=t.match(/^Lesson from:\s*(.+)$/);if(!m)return;
+      var name=(typeof activeSetContext!=='undefined'&&activeSetContext&&activeSetContext.setName)||m[1].replace(/\.[a-z0-9]{1,5}$/i,'').replace(/_+/g,' ');
+      el.textContent=name;
+    });
+  }
+  function start(){var main=document.getElementById('wzResultMain');if(!main)return;new MutationObserver(function(){tidy(main);}).observe(main,{childList:true,subtree:true});tidy(main);}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
 function wzShowTab(mode) {
   document.querySelectorAll('#wzResultSidebar .wz-sidebar-item').forEach(el => {
     el.classList.toggle('active', el.dataset.mode === mode);
