@@ -45,7 +45,10 @@ const handler = async (event) => {
   }
 
   const screen = String(body.screen || '').slice(0, 2000);
-  const systemText = STUDLIT_SYSTEM_PROMPT +
+  // The Solve page sends no material: it's an open "ask anything" tutor, so it
+  // may walk through a problem step by step instead of staying very short.
+  const SOLVE_NOTE = '\n\nSOLVE PAGE: the student is asking a general question, not about an uploaded file. Same voice. For a homework-style problem, show the working step by step (numbered), then the answer, then one line on the idea being tested so it transfers to similar problems. For a concept question, keep to the short default.';
+  const systemText = STUDLIT_SYSTEM_PROMPT + (context ? '' : SOLVE_NOTE) +
     (context ? "\n\nSTUDY MATERIAL (the student's uploaded file; long files arrive as the passages most related to the question):\n" + String(context).slice(0, 60000) : '') +
     (screen ? "\n\nON SCREEN NOW (what the student is looking at; 'this one' or 'this question' means this):\n" + screen : '');
   const messages = [

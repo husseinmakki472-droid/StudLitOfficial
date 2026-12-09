@@ -8379,7 +8379,7 @@ async function sendChat(){
   }
   chatHistory.push({role:'user',content:msg});
   try{
-    var res=await fetch('/.netlify/functions/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg,history:chatHistory.slice(-10),context:''})});
+    var res=await fetch('/.netlify/functions/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg,history:chatHistory.slice(-11,-1),context:''})});
     var data=await res.json();
     if(!res.ok) slHandleGateError(data,res.status);
     var t=document.getElementById('ctyping');if(t)t.remove();
