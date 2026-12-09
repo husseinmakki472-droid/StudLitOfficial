@@ -10212,7 +10212,7 @@ function slChatMd(text){
     if(!l){flushP();flushL();return;}
     if((m=l.match(/^#{1,6}\s+(.*)$/))){flushP();flushL();out+='<p><b>'+inline(m[1].replace(/\*\*/g,''))+'</b></p>';return;}
     if((m=l.match(/^[-*•]\s+(.*)$/))){flushP();if(list!=='ul'){flushL();out+='<ul>';list='ul';}out+='<li>'+inline(m[1])+'</li>';return;}
-    if((m=l.match(/^\d+[.)]\s+(.*)$/))){flushP();if(list!=='ol'){flushL();out+='<ol>';list='ol';}out+='<li>'+inline(m[1])+'</li>';return;}
+    if((m=l.match(/^(\d+)[.)]\s+(.*)$/))){flushP();if(list!=='ol'){flushL();out+='<ol start="'+(parseInt(m[1],10)||1)+'">';list='ol';}out+='<li>'+inline(m[2])+'</li>';return;}
     flushL();para.push(l);
   });
   flushP();flushL();
