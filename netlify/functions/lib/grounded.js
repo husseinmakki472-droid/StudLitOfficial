@@ -26,6 +26,22 @@ const MODEL_VISION = 'gpt-4o';
 // $ per million tokens: [input, output]. OpenAI bills input it has seen
 // recently (a repeated prompt prefix) at half price; that is counted too.
 const PRICE = { 'gpt-4o': [2.5, 10], 'gpt-4o-mini': [0.15, 0.6], 'claude-haiku-4-5-20251001': [1, 5] };
+
+// The last few OpenAI refusals in this run, so a run that produces nothing can
+// log the real reason (no credit, bad key, outage) instead of a silent zero.
+const AI_ERRORS = [];
+function noteAiError(status, body) {
+  const e = (body && body.error) || {};
+  AI_ERRORS.push({ status, code: e.code || e.type || null, message: String(e.message || '').slice(0, 160) });
+  if (AI_ERRORS.length > 20) AI_ERRORS.shift();
+}
+// No credit left or a bad key won't fix itself in 15 seconds, so these fail
+// at once instead of burning a minute on retries.
+function isFatalAiError(status, body) {
+  const code = body && body.error && (body.error.code || body.error.type);
+  return status === 401 || status === 403 || code === 'insufficient_quota' || code === 'billing_hard_limit_reached';
+}
+
 function usageCost(model, usage) {
   if (!usage) return 0;
   const p = PRICE[model] || PRICE[String(model).replace(/-\d{4}-\d{2}-\d{2}$/, '')] || [0, 0];
@@ -135,6 +151,11 @@ function makeCaller(apiKey, meter) {
         throw e;
       }
       clearTimeout(tid);
+      if (res.status === 429 || res.status >= 500 || res.status === 401 || res.status === 403) {
+        const body = await res.clone().json().catch(() => ({}));
+        noteAiError(res.status, body);
+        if (isFatalAiError(res.status, body)) throw new Error('AI service unavailable: ' + ((body.error && body.error.message) || res.status));
+      }
       if (res.status === 429 || res.status >= 500) {
         const wait = Math.max(4000, parseInt(res.headers.get('retry-after') || '0', 10) * 1000) * (attempt + 1);
         if (attempt < 3) { await sleep(wait); continue; }
@@ -142,6 +163,7 @@ function makeCaller(apiKey, meter) {
       }
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
+        noteAiError(res.status, err);
         throw new Error((err.error && err.error.message) || 'OpenAI ' + res.status);
       }
       const data = await res.json();
@@ -1254,6 +1276,7 @@ async function checkAgainstSource({ apiKey, files, claims, hardStop, langInstr, 
 }
 
 module.exports = {
+  AI_ERRORS, noteAiError, isFatalAiError,
   runGrounded, toPages, chunkPages, coveredBy, norm, fragmentsOf, contentWords,
   balanceAnswers, mergeNoteSections, checkAgainstSource, pagesForClaims, remapLetters,
   makeMeter, usageCost, mapKeyFor, MAP_VERSION, rescueMissedLines,

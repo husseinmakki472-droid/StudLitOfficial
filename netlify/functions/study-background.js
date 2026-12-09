@@ -2,7 +2,26 @@
 // Frontend polls study-status.js every 3s for results stored in Netlify Blobs.
 
 const { originAllowed, rateLimit } = require('./lib/guard');
-const { requirePlan } = require('./lib/auth');
+const { requirePlan, refund } = require('./lib/auth');
+const { AI_ERRORS, noteAiError, isFatalAiError } = require('./lib/grounded');
+
+// Whether a mode's result has anything a student can use. An empty quiz
+// object is not a quiz.
+function hasContent(mode, d) {
+  if (!d) return false;
+  const n = a => Array.isArray(a) && a.length > 0;
+  switch (mode) {
+    case 'quiz': return n(d.questions);
+    case 'flashcards': return n(d.cards);
+    case 'notes': case 'tutor': case 'practicetest': return n(d.sections);
+    case 'fitb': return n(d.sentences);
+    case 'keyconcepts': return n(d.concepts);
+    case 'studyplan': return n(d.steps);
+    case 'summary': return !!(d.overview || n(d.keyPoints) || n(d.mustRemember) || n(d.sections));
+    case 'solve': return !!(d.quickAnswer || n(d.steps));
+    default: return true;
+  }
+}
 const { connectBlobs, blobStore } = require('./lib/blobs');
 const { runGrounded, balanceAnswers, checkAgainstSource, makeMeter } = require('./lib/grounded');
 
@@ -147,6 +166,11 @@ async function callOpenAI(apiKey, systemPrompt, userContent, maxTokens, model, t
       throw fetchErr;
     }
     clearTimeout(tid);
+    if (!response.ok) {
+      const body = await response.clone().json().catch(() => ({}));
+      noteAiError(response.status, body);
+      if (isFatalAiError(response.status, body)) throw new Error('AI service unavailable: ' + ((body.error && body.error.message) || response.status));
+    }
     if (response.status === 429) {
       const wait = Math.max(15000, parseInt(response.headers.get('retry-after') || '15', 10) * 1000);
       if (attempt < 3) { await sleep(wait); continue; }
@@ -1086,17 +1110,38 @@ const handler = async (event) => {
 
     // What this run cost, by what each call was for. In the function log, and
     // returned with the results so the page can print it to the console.
+    // Nothing usable at all: say why, and give the generation back. "unread"
+    // means the file never came through (no pages read), "service" means the
+    // file was fine but the AI calls failed (outage, rate limit, no credit).
+    let failure;
+    const produced = modesArr.filter(m => hasContent(m, combinedResults[m]));
+    if (!produced.length) {
+      const pg = (coverageReport && coverageReport.pages) || {};
+      const unread = (pg.total > 0 && !pg.processed) || (!fullText.trim() && !imageBlocks.length);
+      let refunded = false;
+      if (gate.user && gate.units) {
+        try { refunded = await refund(gate.user.id, gate.ent && gate.ent.isPro, gate.units, requestId); } catch (e) { /* reported below */ }
+      }
+      failure = { kind: unread ? 'unread' : 'service', refunded, pagesTotal: pg.total || null };
+      console.error(JSON.stringify({ event: 'study_produced_nothing', requestId, failure, aiErrors: AI_ERRORS.slice(0, 3) }));
+    }
+
     const costs = meter.summary();
     costs.mapReused = !!(coverageReport && coverageReport.mapReused);
     costs.seconds = Math.round((Date.now() - startedAt) / 1000);
     console.log(JSON.stringify({ event: 'study_cost', requestId, modes: modesArr, costs }));
     RUN_METER = null;
 
-    await store.setJSON(requestId, { status: 'done', data: { topic: resolvedTopic, results: combinedResults, coverage: coverageReport || undefined, costs }, flashcardStats: flashcardMeta || undefined }, { ttl: 7200 });
+    await store.setJSON(requestId, { status: 'done', data: { topic: resolvedTopic, results: combinedResults, coverage: coverageReport || undefined, costs, failure }, flashcardStats: flashcardMeta || undefined }, { ttl: 7200 });
 
   } catch (err) {
-    try { await store.setJSON(requestId, { status: 'error', error: err.message }, { ttl: 7200 }); } catch (e2) { /* ignore */ }
+    console.error(JSON.stringify({ event: 'study_bg_crashed', requestId, error: err.message, aiErrors: AI_ERRORS.slice(0, 3) }));
+    let refunded = false;
+    if (gate && gate.user && gate.units) {
+      try { refunded = await refund(gate.user.id, gate.ent && gate.ent.isPro, gate.units, requestId); } catch (e) { /* ignore */ }
+    }
+    try { await store.setJSON(requestId, { status: 'error', error: err.message, code: 'generation_failed', refunded }, { ttl: 7200 }); } catch (e2) { /* ignore */ }
   }
 };
 
-module.exports = { handler, checkLooseModes };
+module.exports = { handler, checkLooseModes, hasContent };

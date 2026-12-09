@@ -65,7 +65,12 @@ const handler = async (event) => {
     clearTimeout(tid);
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      return { statusCode: 502, headers: cors, body: JSON.stringify({ error: (err.error && err.error.message) || 'Could not read these pages.' }) };
+      const e = err.error || {};
+      // Logged so an outage (no credit, bad key, rate limit) is visible in the
+      // function log instead of a bare 502.
+      console.error(JSON.stringify({ event: 'read_pages_ai_error', status: res.status, code: e.code || e.type || null, message: String(e.message || '').slice(0, 160) }));
+      const unavailable = res.status === 401 || res.status === 403 || res.status === 429 || res.status >= 500 || e.code === 'insufficient_quota';
+      return { statusCode: 502, headers: cors, body: JSON.stringify({ error: 'Could not read these pages.', code: unavailable ? 'ai_unavailable' : 'read_failed' }) };
     }
     const data = await res.json();
     // What this read cost, for the page's per-generation cost report.

@@ -246,6 +246,23 @@ async function consume(userId, isPro, units, idemKey) {
   };
 }
 
+// Gives back what consume() took, for a run that produced nothing at all
+// (the AI service was down, or the file couldn't be read). Charging a student
+// for an empty screen is the fastest way to lose them. Never goes below zero,
+// and only once per request.
+async function refund(userId, isPro, units, idemKey) {
+  const u = typeof units === 'number' && units > 0 ? units : 1;
+  if (idemKey && await alreadyCharged(userId + ':refund:' + idemKey)) return false;
+  const rec = await readUsage(userId);
+  if (!rec) return false;
+  rec.lifetime = Math.max(0, round2((rec.lifetime || 0) - u));
+  if (rec.month === monthKey()) rec.monthUnits = Math.max(0, round2((rec.monthUnits || 0) - u));
+  rec.updatedAt = new Date().toISOString();
+  const ok = await writeUsage(userId, rec);
+  if (ok && idemKey) await markCharged(userId + ':refund:' + idemKey, -u);
+  return ok;
+}
+
 async function peekUsage(userId, isPro) {
   const rec = await readUsage(userId);
   if (!rec) return { used: 0, limit: isPro ? PRO_MONTHLY_UNITS : FREE_GENERATIONS, remaining: null };
@@ -339,11 +356,11 @@ async function requirePlan(event, headers, opts) {
     };
   }
 
-  return { ok: true, user, ent, usage };
+  return { ok: true, user, ent, usage, units };
 }
 
 module.exports = {
-  getUser, entitlement, requirePlan, consume, peekUsage, unitsFor,
+  getUser, entitlement, requirePlan, consume, refund, peekUsage, unitsFor,
   configured, admin, monthKey,
   FREE_GENERATIONS, PRO_MONTHLY_UNITS, TRIAL_DAYS, MODE_UNITS, CHAT_UNITS,
 };

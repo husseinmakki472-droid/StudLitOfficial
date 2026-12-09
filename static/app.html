@@ -2810,6 +2810,30 @@ body.light-mode .sl-user-info,[data-theme=”light”] .sl-user-info{border-top-
 .sl-oauth-btn:disabled{opacity:.6;cursor:default}
 .sl-auth-or{display:flex;align-items:center;gap:12px;margin:18px 0 14px;font-size:12.5px;opacity:.55}
 .sl-auth-or::before,.sl-auth-or::after{content:"";flex:1;height:1px;background:currentColor;opacity:.35}
+
+/* Empty / failed study set */
+.sl-fail{border:1px solid var(--sl-border,rgba(255,255,255,.08));border-radius:20px;padding:36px 24px;margin:8px 0;max-width:640px}
+.sl-fail h3{font-size:18px;font-weight:600;margin:0 0 6px;color:var(--text,#ece9f7)}
+.sl-fail p{font-size:14px;line-height:1.6;color:var(--text-dim,#8f8aa8);margin:0 0 18px}
+.sl-fail-service{text-align:center;margin:24px auto}
+.sl-fail-service p{max-width:400px;margin-left:auto;margin-right:auto}
+.sl-fail-icon{width:52px;height:52px;border-radius:50%;background:rgba(245,176,65,.12);color:#f5b041;display:inline-flex;align-items:center;justify-content:center;font-size:26px;margin-bottom:14px}
+.sl-fail-file{display:flex;gap:20px;align-items:flex-start}
+.sl-fail-thumb{width:72px;height:90px;border-radius:10px;background:rgba(139,92,246,.1);color:#f5b041;display:flex;align-items:center;justify-content:center;font-size:30px;flex-shrink:0}
+.sl-fail-body ul{margin:0 0 18px;padding-left:18px;color:var(--text-dim,#8f8aa8);font-size:13px;line-height:1.8}
+.sl-fail-actions{display:flex;gap:10px;flex-wrap:wrap}
+.sl-fail-service .sl-fail-actions{justify-content:center}
+.sl-fail-btn{font-family:inherit;font-size:13px;font-weight:500;padding:9px 18px;border-radius:999px;border:1px solid var(--sl-border,rgba(255,255,255,.14));background:transparent;color:var(--text,#ece9f7);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.sl-fail-btn:hover{background:rgba(139,92,246,.12)}
+.sl-fail-btn.primary{background:#8b5cf6;border-color:#8b5cf6;color:#fff}
+.sl-fail-btn.primary:hover{background:#7c4ef0}
+.sl-fail-btn:disabled{opacity:.7;cursor:default}
+.sl-mode-fail{display:flex;align-items:center;gap:14px;border:1px solid rgba(245,176,65,.28);background:rgba(245,176,65,.05);border-radius:14px;padding:16px 18px;margin:8px 0;max-width:640px}
+.sl-mode-fail>svg{color:#f5b041;font-size:22px;flex-shrink:0}
+.sl-mode-fail>div{flex:1;display:flex;flex-direction:column;gap:2px}
+.sl-mode-fail b{font-size:14px;font-weight:600;color:var(--text,#ece9f7)}
+.sl-mode-fail span{font-size:13px;color:var(--text-dim,#8f8aa8)}
+@media (max-width:700px){.sl-fail-file{flex-direction:column}.sl-mode-fail{flex-wrap:wrap}}
 </style>
 
 </head>
@@ -5241,7 +5265,7 @@ async function runStudyJob(payload, onProgress, onPartial){
       // The background function cannot return an HTTP status, so a plan
       // rejection arrives here carrying the code the gate assigned it.
       if(st.code && slHandleGateError(st, 0)) return {error: st.error, handled:true};
-      return {error: st.error || 'Generation failed.'};
+      return {error: st.error || 'Generation failed.', code: st.code, refunded: st.refunded};
     }
 
     if(st.status === 'processing') everStarted = true;
@@ -5421,7 +5445,7 @@ function renderSolveHTML(topic, d){
 function renderFlashcardsHTML(topic, d){
   const t=topic||'your topic';
   const cards=(d&&d.cards)||[];
-  if(!cards.length)return'<div class="error-card"><div class="error-card-label">⚠ No cards</div><div class="error-card-body">No flashcard data returned.</div></div>';
+  if(!cards.length)return slModeFailHTML('flashcards');
   fcAllCards=cards.map(c=>({q:c.front||'',a:c.back||'',diff:(c.difficulty||'').toLowerCase(),topic:c.topic||'',subtopic:c.subtopic||'',bloom:(c.bloom||'').toLowerCase(),src:c.pageLabel||''}));
   fcDiffFilter='all';
   fcCards=[...fcAllCards];
@@ -5458,7 +5482,7 @@ function renderFlashcardsHTML(topic, d){
 function renderQuizHTML(topic, d){
   const t=topic||'your topic';
   const questions=(d&&d.questions)||[];
-  if(!questions.length)return'<div class="error-card"><div class="error-card-label">⚠ Quiz unavailable</div><div class="error-card-body">No questions were generated. Try selecting only Quiz mode (not combined with other modes) so the AI can focus its full response on questions.</div></div>';
+  if(!questions.length)return slModeFailHTML('quiz');
   quizData=questions.map(q=>{const LETTERS=['A','B','C','D'];let opts,correct;if(Array.isArray(q.options)){opts=q.options;correct=typeof q.correct==='number'?q.correct:0;}else if(q.options&&typeof q.options==='object'){opts=LETTERS.map(l=>q.options[l]?l+') '+q.options[l]:null).filter(Boolean);const ltr=(q.correct_answer||'A').toUpperCase().charAt(0);correct=Math.max(0,LETTERS.indexOf(ltr));}else{opts=[];correct=0;}return{q:q.question||'',opts,correct,difficulty:q.difficulty||'Medium',explanation:q.explanation||'',topic:q.topic||'',subtopic:q.subtopic||'',bloom:(q.bloom||'').toLowerCase(),src:q.pageLabel||''};});
   quizAllData=quizData.slice();
   quizMode='all';
@@ -5600,7 +5624,7 @@ function renderNotesHTML(topic, d){
   const t=topic||'your topic';
   if(!d)return'<div class="error-card"><div class="error-card-label">⚠ No data</div><div class="error-card-body">No notes data returned.</div></div>';
   const sections=(d.sections||[]);
-  if(!sections.length)return'<div class="error-card"><div class="error-card-label">⚠ No sections</div><div class="error-card-body">No notes were generated. Try selecting only Notes mode so the AI can dedicate the full response to detailed notes.</div></div>';
+  if(!sections.length)return slModeFailHTML('notes');
   /* The generated extras are kept against the section index so an edit can
      put them back — notesSaveEdits rebuilds each section from the DOM, and
      the DOM only holds the heading and the body. Before this they were simply
@@ -6787,7 +6811,7 @@ async function pasteGenerate(){
       if(!results)return;
       if(pt&&pt!=='the uploaded content'){resolvedTopic2=pt;document.getElementById('wzResultTitleEl').textContent=resolvedTopic2;}
       Object.keys(results).forEach(mode=>{
-        if(!results[mode]||modes.indexOf(mode)===-1)return;
+        if(!slHasContent(mode,results[mode])||modes.indexOf(mode)===-1)return;
         if(_shown2.has(mode)){ slMergeLate(mode, results[mode]); return; }
         _shown2.add(mode);
         wzResultTabs[mode]=wzRenderMode(mode,resolvedTopic2,results[mode]);
@@ -6796,6 +6820,8 @@ async function pasteGenerate(){
       });
     }
     await runStudyJob({topic:topic,modes:modes,files:filesPayload,urls:[],difficulty:genDiff,language:genLang},setGenProgress,_showReady2).then(data=>{
+      const _fail=slFailureOf(data);
+      if(_fail){slShowSetFailure(modes,_fail);firstShown2=true;modes.forEach(m=>_shown2.add(m));return;}
       if(data&&!data.error&&data.topic&&data.topic!=='the uploaded content'){resolvedTopic2=data.topic;document.getElementById('wzResultTitleEl').textContent=resolvedTopic2;}
       modes.forEach(mode=>{
         if(_shown2.has(mode)){
@@ -6803,7 +6829,7 @@ async function pasteGenerate(){
           return;
         }
         if(data&&!data.error&&data.results&&data.results[mode]){_shown2.add(mode);wzResultTabs[mode]=wzRenderMode(mode,resolvedTopic2,data.results[mode]);}
-        else{wzResultTabs[mode]=`<div class="error-card"><div class="error-card-label">⚠ ${escHtml(mode)}</div><div class="error-card-body">${escHtml((data&&data.error)||'No data.')}</div></div>`;}
+        else{wzResultTabs[mode]=(data&&data.error&&!data.results)?slFailHTML('service',{refunded:!!data.refunded}):slModeFailHTML(mode);}
         wzMarkTabLoaded(mode);
         if(!firstShown2){firstShown2=true;wzShowTab(mode);}
       });
@@ -8476,7 +8502,7 @@ async function wzGenerate() {
         document.getElementById('wzResultTitleEl').textContent = resolvedTopic;
       }
       Object.keys(results).forEach(mode => {
-        if(!results[mode]) return;
+        if(!slHasContent(mode, results[mode])) return;
         if(methods.indexOf(mode) === -1) return;
         // Already on screen: take the new items rather than discarding them.
         if(shownModes.has(mode)){ slMergeLate(mode, results[mode]); return; }
@@ -8495,6 +8521,8 @@ async function wzGenerate() {
 
     await Promise.all(batches.map(batchModes =>
       fetchBatch(batchModes).then(data => {
+        const failure = slFailureOf(data);
+        if (failure) { slShowSetFailure(batchModes, failure); batchModes.forEach(m => shownModes.add(m)); firstShown = true; return; }
         if (data && !data.error && data.coverage) setTimeout(() => slAttachCoverage(data.coverage), 0);
         if (data && !data.error && data.topic && data.topic !== 'the uploaded content') {
           resolvedTopic = data.topic;
@@ -8511,8 +8539,7 @@ async function wzGenerate() {
             shownModes.add(mode);
             wzResultTabs[mode] = wzRenderMode(mode, resolvedTopic, data.results[mode]);
           } else {
-            const errMsg = (data && data.error) || 'No data returned.';
-            wzResultTabs[mode] = `<div class="error-card"><div class="error-card-label">⚠ ${escHtml(mode)}</div><div class="error-card-body">${escHtml(errMsg)} <button class="regen-btn" style="margin-top:8px;display:inline-flex" onclick="regenerateMode('${mode}')"><span class="regen-icon">↺</span> Retry</button></div></div>`;
+            wzResultTabs[mode] = (data && data.error && !data.results) ? slFailHTML('service', {refunded: !!data.refunded}) : slModeFailHTML(mode);
           }
           wzMarkTabLoaded(mode);
           if (!firstShown) { firstShown = true; wzShowTab(mode); }
@@ -8596,6 +8623,8 @@ function slCoverageCardHTML(mode, cov){
 }
 function slAttachCoverage(cov){
   if(!cov||!cov.modes)return;
+  const _pg=cov.pages||{};
+  if((_pg.total>0&&!_pg.processed)||!cov.concepts)return;
   Object.keys(cov.modes).forEach(mode=>{
     const card=slCoverageCardHTML(mode,cov);
     if(!card||!wzResultTabs[mode])return;
@@ -8648,8 +8677,82 @@ function wzBuildSidebar(methods) {
   }, 0);
 }
 
+/* ── When a study set comes back empty ─────────────────────────────────────
+   Three cases, each with its own screen. "unread": the file never came
+   through, so nothing could be made from it. "service": the file was fine but
+   the AI calls failed. One mode empty while others worked: a quiet row with
+   its own retry, so one failure doesn't make the whole set look broken. The
+   refund line only appears when the server says the generation was given
+   back. */
+function slHasContent(mode,d){
+  if(!d)return false;
+  const n=a=>Array.isArray(a)&&a.length>0;
+  switch(mode){
+    case 'quiz':return n(d.questions);
+    case 'flashcards':return n(d.cards);
+    case 'notes':case 'tutor':case 'practicetest':return n(d.sections);
+    case 'fitb':return n(d.sentences);
+    case 'keyconcepts':return n(d.concepts);
+    case 'studyplan':return n(d.steps);
+    case 'summary':return !!(d.overview||n(d.keyPoints)||n(d.mustRemember)||n(d.sections));
+    case 'solve':return !!(d.quickAnswer||n(d.steps));
+    default:return true;
+  }
+}
+const SL_MODE_NAMES={quiz:'Multiple choice',flashcards:'Flashcards',notes:'Notes',tutor:'Tutor lesson',practicetest:'Written test',fitb:'Fill in the blanks',summary:'Summary',keyconcepts:'Key concepts',studyplan:'Study plan',solve:'Solve'};
+function slFailHTML(kind,opts){
+  const o=opts||{};
+  const refundLine=o.refunded?' This didn\'t use a generation.':'';
+  if(kind==='unread'){
+    const pages=o.pagesTotal?('0 of '+o.pagesTotal+' pages came through'):'None of the pages came through';
+    return '<div class="sl-fail sl-fail-file">'+
+      '<div class="sl-fail-thumb"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M12 11v3M12 17h.01"/></svg></div>'+
+      '<div class="sl-fail-body"><h3>We couldn\'t read your file</h3>'+
+      '<p>'+pages+', so there\'s nothing to study from yet.'+refundLine+'</p>'+
+      '<ul><li>Large files: try one chapter at a time</li><li>Scanned pages: upload the original slides if you have them</li></ul>'+
+      '<div class="sl-fail-actions"><button class="sl-fail-btn primary" onclick="slRetryAll()"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0-15.5-2m-.5-4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg> Try again</button><button class="sl-fail-btn" onclick="slBackToUpload()">Upload another file</button></div></div></div>';
+  }
+  return '<div class="sl-fail sl-fail-service">'+
+    '<div class="sl-fail-icon"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M18 18H7a4.6 4.4 0 0 1-1.6-8.6M8.9 5.4A6 6 0 0 1 17.5 9h.5a4 4 0 0 1 2.8 6.9"/></svg></div>'+
+    '<h3>We couldn\'t make this study set</h3>'+
+    '<p>Our AI service didn\'t respond. Your file is fine.'+refundLine+' Try again in a minute.</p>'+
+    '<div class="sl-fail-actions"><button class="sl-fail-btn primary" onclick="slRetryAll()"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0-15.5-2m-.5-4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg> Try again</button><button class="sl-fail-btn" onclick="slBackToUpload()">Back to uploads</button></div></div>';
+}
+function slModeFailHTML(mode){
+  const name=SL_MODE_NAMES[mode]||mode;
+  return '<div class="sl-mode-fail"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>'+
+    '<div><b>'+escHtml(name)+' didn\'t finish</b><span>Nothing came back for this part. You can make it again on its own.</span></div>'+
+    '<button class="sl-fail-btn" onclick="regenerateMode(\''+mode+'\')"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0-15.5-2m-.5-4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg> Retry</button></div>';
+}
+/* Whole-set failure: every tab shows the same explanation, and the coverage
+   banner is left off because "0% covered" only adds alarm. */
+function slShowSetFailure(modes,failure){
+  window.slLastFailure=failure;
+  const html=slFailHTML(failure.kind,failure);
+  modes.forEach(m=>{wzResultTabs[m]=html;try{wzMarkTabLoaded(m);}catch(e){}});
+  const main=document.getElementById('wzResultMain');
+  if(main)main.innerHTML=html;
+}
+function slRetryAll(){
+  const btn=document.querySelector('#wzResultMain .sl-fail-btn.primary');
+  if(btn){btn.disabled=true;btn.innerHTML='<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/></svg> Trying again…';}
+  const modes=Object.keys(wzResultTabs||{});
+  if(typeof wzSelectedMethods!=='undefined'&&wzSelectedMethods&&wzSelectedMethods.size){try{wzGenerate();return;}catch(e){}}
+  if(modes.length)regenerateMode(modes[0]);
+}
+function slBackToUpload(){
+  if(typeof slShowHome==='function'){slShowHome();return;}
+  location.reload();
+}
+function slFailureOf(data){
+  if(!data)return null;
+  if(data.failure)return data.failure;
+  if(data.error&&data.code==='generation_failed')return {kind:'service',refunded:!!data.refunded};
+  return null;
+}
+
 function wzRenderMode(mode, topic, d) {
-  if (!d) return `<div class="error-card"><div class="error-card-label">⚠ Content unavailable</div><div class="error-card-body">This mode didn't return data. <button class="regen-btn" style="margin-top:10px" onclick="regenerateMode('${mode}')"><span class="regen-icon">↺</span> Try again</button></div></div>`;
+  if (!slHasContent(mode, d)) return slModeFailHTML(mode);
   switch(mode) {
     case 'notes': return renderNotesHTML(topic,d);
     case 'quiz': return renderQuizHTML(topic,d);
