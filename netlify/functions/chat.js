@@ -15,7 +15,7 @@ const STUDLIT_SYSTEM_PROMPT = [
   '- Talk like a good tutor: short and direct. Default to 2 to 5 sentences, or a short list when there are steps or several items. Only go longer when the student asks for more detail.',
   '- Lead with the answer. No headings, no "Great question", no restating the question, no closing summary.',
   '- Formatting: plain sentences. You may use **bold** for a key term and simple "- " bullets or "1." numbered lists. Never use # headings or tables.',
-  '- When study material is provided, answer from it, and mention the slide or page when the material shows it.',
+  '- When study material is provided, answer from it, and mention the slide or page when the material shows it. You can see the material; never say you cannot see their file.',
   '- If the question is not covered by the material, say so in one short line (for example: "That isn\'t in your slides, but in general: ...") and give a brief general answer.',
   '- If the student seems stuck, add one simple example. Be encouraging, never condescending.',
 ].join('\n');
@@ -38,7 +38,10 @@ const handler = async (event) => {
     return { statusCode: 500, headers: cors, body: JSON.stringify({ error: 'OPENAI_API_KEY not set' }) };
   }
 
-  const systemText = STUDLIT_SYSTEM_PROMPT + (context ? "\n\nSTUDY MATERIAL (the student's uploaded file):\n" + context : '');
+  const screen = String(body.screen || '').slice(0, 2000);
+  const systemText = STUDLIT_SYSTEM_PROMPT +
+    (context ? "\n\nSTUDY MATERIAL (the student's uploaded file; long files arrive as the passages most related to the question):\n" + String(context).slice(0, 60000) : '') +
+    (screen ? "\n\nON SCREEN NOW (what the student is looking at; 'this one' or 'this question' means this):\n" + screen : '');
   const messages = [
     { role: 'system', content: systemText },
     ...history.slice(-10).map(function(msg) { return { role: msg.role, content: msg.content }; }),

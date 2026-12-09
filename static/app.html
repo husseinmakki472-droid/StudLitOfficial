@@ -2982,6 +2982,11 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 [data-theme="light"] #timerWidget .slt-toggle{color:rgba(19,18,30,.7);border-top-color:rgba(19,18,30,.08)}
 [data-theme="light"] #timerWidget .slt-toggle i{background:rgba(19,18,30,.18)}
 @media(max-width:700px){.slt-chip-time{padding:0 8px}}
+
+.wz-chat-sub{font-size:12px;color:var(--text-3);margin-top:4px;text-align:center}
+.wz-chat-sugs{display:flex;flex-direction:column;gap:8px;margin-top:16px;width:100%;max-width:280px}
+.wz-chat-sugs button{font:500 12.5px 'Poppins',sans-serif;text-align:left;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text-2);cursor:pointer}
+.wz-chat-sugs button:hover{color:var(--text);border-color:rgba(139,92,246,.45)}
 </style>
 
 </head>
@@ -9427,11 +9432,49 @@ function slChatMd(text){
   flushP();flushL();
   return out;
 }
+/* What the tutor chat is shown with each question.
+   - The uploaded file. Short files go whole. Long ones (a 266-page PDF is
+     well past what one message can carry) are cut into passages and the ones
+     that share the most words with the question are sent, in file order,
+     plus the opening passage for orientation. A question with no keywords
+     ("what should I focus on?") gets an even spread across the whole file.
+   - What's on screen: the flashcard or quiz question the student is on, so
+     "explain this one" works. */
+const SL_CHAT_STOP=new Set('the,and,for,are,but,not,you,your,with,this,that,what,which,when,where,who,why,how,does,did,can,could,would,should,about,from,into,there,their,them,they,have,has,had,was,were,will,just,like,than,then,also,some,more,most,very,much,many,explain,tell,give,mean,means,please,help,understand,slide,slides,question,answer,again'.split(','));
+function slChatTerms(t){return (String(t||'').toLowerCase().match(/[a-z0-9]{3,}/g)||[]).filter(w=>!SL_CHAT_STOP.has(w)).map(w=>w.replace(/(ies|es|s)$/,''));}
+function slChatMaterial(question,history){
+  const text=String(wzChatContext||'');
+  const BUDGET=36000;
+  if(text.length<=BUDGET+4000)return text;
+  const parts=[];let buf='';
+  text.split(/\n\s*\n|\n(?=---|Page \d|Slide \d)/).forEach(p=>{if((buf+'\n'+p).length>1600&&buf){parts.push(buf);buf=p;}else buf=buf?buf+'\n'+p:p;});
+  if(buf)parts.push(buf);
+  const recent=(history||[]).filter(m=>m.role==='user').slice(-2).map(m=>m.content).join(' ');
+  const q=slChatTerms(question).concat(slChatTerms(recent));
+  const df={};const toks=parts.map(p=>{const ts=slChatTerms(p);new Set(ts).forEach(w=>df[w]=(df[w]||0)+1);return ts;});
+  const scored=parts.map((p,i)=>{let sc=0;const tf={};toks[i].forEach(w=>tf[w]=(tf[w]||0)+1);new Set(q).forEach(w=>{if(tf[w])sc+=(1+Math.log(tf[w]))*Math.log(1+parts.length/(df[w]||1));});return {i,sc};});
+  let pick=scored.filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc).map(x=>x.i);
+  if(!pick.length){const step=Math.max(1,Math.floor(parts.length/(BUDGET/1600)));pick=parts.map((_,i)=>i).filter(i=>i%step===0);}
+  else{const near=[];pick.forEach(i=>{near.push(i);if(i>0)near.push(i-1);if(i<parts.length-1)near.push(i+1);});pick=near;}
+  const chosen=new Set([0]);let size=parts[0].length;
+  for(const i of pick){if(size+parts[i].length>BUDGET)continue;chosen.add(i);size+=parts[i].length;}
+  return '[Excerpts from a long file, the passages most related to the question]\n\n'+[...chosen].sort((a,b)=>a-b).map(i=>parts[i]).join('\n\n[…]\n\n');
+}
+function slChatOnScreen(){
+  try{
+    const act=document.querySelector('#wzResultSidebar .wz-sidebar-item.active');
+    const mode=act&&act.dataset.mode;
+    if(mode==='flashcards'&&typeof fcCards!=='undefined'&&fcCards[fcIndex]){const c=fcCards[fcIndex];return 'Flashcard: "'+c.q+'" — answer: "'+c.a+'"';}
+    if(mode==='quiz'&&typeof quizData!=='undefined'&&quizData[quizCurrent]){const q=quizData[quizCurrent];return 'Quiz question '+(quizCurrent+1)+': "'+q.q+'" Options: '+(q.opts||[]).join(' | ')+' (correct: '+q.correct+')';}
+  }catch(e){}
+  return '';
+}
+function slChatAsk(text){const i=document.getElementById('wzChatInput');if(!i)return;i.value=text;wzSendChat();}
 function wzInitChat(ctx) {
   wzChatContext = ctx;
   wzChatHistory = [];
   const msgs = document.getElementById('wzChatMsgs');
-  if (msgs) msgs.innerHTML = '<div class="wz-right-empty"><div class="wz-right-empty-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg></div><div class="wz-right-empty-text">Here to help you learn</div></div>';
+  if (msgs) msgs.innerHTML = '<div class="wz-right-empty"><div class="wz-right-empty-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg></div><div class="wz-right-empty-text">'+(ctx&&ctx.trim()?'Ask anything about your file':'Here to help you learn')+'</div>'+(ctx&&ctx.trim()?'<div class="wz-chat-sub">The tutor has read what you uploaded.</div><div class="wz-chat-sugs"><button onclick="slChatAsk(this.textContent)">Explain the main idea simply</button><button onclick="slChatAsk(this.textContent)">What should I focus on for the exam?</button><button onclick="slChatAsk(this.textContent)">Explain the one I\'m on</button></div>':'')+'</div>';
   // Content is now shown in the left sidebar __content__ tab, not in the right panel
   const src = document.getElementById('wzSourceContent');
   if (!src) return;
@@ -9484,7 +9527,7 @@ async function wzSendChat() {
   msgs.scrollTop = msgs.scrollHeight;
   wzChatHistory.push({role:'user',content:msg});
   try {
-    const res = await fetch('/.netlify/functions/chat', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg,history:wzChatHistory.slice(-10),context:wzChatContext})});
+    const res = await fetch('/.netlify/functions/chat', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg,history:wzChatHistory.slice(-11,-1),context:slChatMaterial(msg,wzChatHistory),screen:slChatOnScreen()})});
     const data = await res.json();
     if(!res.ok) slHandleGateError(data,res.status);
     const reply = data.reply || data.error || 'The tutor couldn\'t answer right now. Try again in a moment.';
