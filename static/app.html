@@ -2858,6 +2858,42 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 [data-theme="light"] .lb-tab.active{background:#7c5cfc!important;border-color:#7c5cfc!important;color:#fff!important}
 [data-theme="light"] .grader-prompt-toggle{color:#6d3fc9!important}
 [data-theme="light"] .grader-textarea,[data-theme="light"] #graderInput{background:#fff!important}
+
+/* ── Flashcards, lighter design ───────────────────────────────────────────
+   A compact index card instead of a screen-filling slab: capped width and
+   height, a flat surface with a hairline border, one small label row, and
+   lighter type. The flip and every control are unchanged. */
+#fcContainer{max-width:600px}
+#wzResultMain #fcContainer .flashcard,#fcContainer .flashcard{height:clamp(210px,32vh,280px);max-width:560px;margin:14px auto 16px}
+#fcContainer .fc-face{border-radius:16px;padding:20px 24px;justify-content:flex-start;box-shadow:none}
+#fcContainer .fc-front{background:#15132A;border:1px solid rgba(255,255,255,.09)}
+#fcContainer .fc-back{background:#1A1633;border:1px solid rgba(139,92,246,.35)}
+#fcContainer .fc-face>div:first-child{align-self:stretch}
+#fcContainer .fc-back .fc-indicator{align-self:flex-start}
+#fcContainer .fc-indicator{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:none;opacity:1;color:rgba(240,239,255,.45);margin-bottom:0}
+#fcContainer .fc-back .fc-indicator{color:#b9a4ff}
+#fcContainer .fc-text{font-size:clamp(17px,1.9vw,21px);font-weight:600;line-height:1.4;color:#f0efff;margin:auto 0}
+#fcContainer #fcBackText{font-size:clamp(15px,1.6vw,17px)!important;font-weight:400!important;line-height:1.55;color:rgba(240,239,255,.88)}
+#fcContainer .fc-hint{font-size:11.5px;margin-top:0;color:rgba(240,239,255,.32)}
+#fcContainer .fc-source{margin-top:0;font-size:11.5px}
+#fcContainer .fc-conf{max-width:560px;margin:0 auto 4px;gap:8px}
+#fcContainer .fc-conf-btn{padding:10px 8px;border-radius:12px;font:500 13.5px 'Poppins',sans-serif}
+#fcContainer .fc-progress-bar-wrap{max-width:560px;margin:0 auto 4px;height:3px}
+#fcContainer .fc-mastery-bar{gap:6px;margin-bottom:10px}
+#fcContainer .fc-mastery-pill{font-size:11.5px;padding:4px 10px}
+#fcContainer .fc-filter-bar{margin-bottom:10px}
+#fcContainer .fc-nav{margin:12px 0 4px;gap:14px}
+#fcContainer .fc-count{font-size:13px;font-weight:500}
+#fcContainer .fc-arrow{width:36px;height:36px;border-radius:10px;font-size:14px}
+#fcContainer .fc-keyhints{font-size:10.5px;opacity:.5}
+[data-theme="light"] #fcContainer .fc-front{background:#FFFFFF!important;border:1px solid rgba(19,18,30,.10)!important;box-shadow:0 6px 20px rgba(40,30,90,.06)!important}
+[data-theme="light"] #fcContainer .fc-back{background:#F7F4FF!important;border:1px solid rgba(109,74,240,.30)!important;box-shadow:none!important}
+[data-theme="light"] #fcContainer .fc-text{color:#13121E!important}
+[data-theme="light"] #fcContainer #fcBackText{color:rgba(19,18,30,.82)!important}
+[data-theme="light"] #fcContainer .fc-indicator{color:rgba(19,18,30,.45)}
+[data-theme="light"] #fcContainer .fc-back .fc-indicator{color:#6D4AF0}
+[data-theme="light"] #fcContainer .fc-hint{color:rgba(19,18,30,.38)}
+@media(max-width:700px){#wzResultMain #fcContainer .flashcard,#fcContainer .flashcard{height:clamp(200px,38vh,260px)}#fcContainer .fc-face{padding:18px}}
 </style>
 
 </head>
