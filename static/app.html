@@ -7609,6 +7609,32 @@ function setResultMode(on) {
   }
 }
 
+/* Safety net: the Study page has four parts (start, options, loading
+   results, study set). Several flows hide them all and then show one; if a
+   flow is interrupted (a click mid-load, a failed request) the page would be
+   left blank. Whenever that happens while the Study page is on screen, show
+   the start screen instead. */
+(function(){
+  var IDS=['slHomeView','slStep2View','slResultView','wzResultView'];
+  var queued=false;
+  function shown(el){return !!el&&getComputedStyle(el).display!=='none';}
+  function check(){
+    queued=false;
+    var home=document.getElementById('slHomeView');if(!home)return;
+    var host=home.parentElement;if(!host||!host.getClientRects().length)return; // Study page not on screen
+    if(IDS.some(function(id){return shown(document.getElementById(id));}))return;
+    home.style.display='block';
+    try{setResultMode(false);}catch(e){}
+  }
+  function soon(){if(queued)return;queued=true;setTimeout(check,400);}
+  function start(){
+    var mo=new MutationObserver(soon);
+    IDS.concat(['view-workspace']).forEach(function(id){var el=document.getElementById(id);if(el)mo.observe(el,{attributes:true,attributeFilter:['style','class']});});
+    var home=document.getElementById('slHomeView');if(home&&home.parentElement)mo.observe(home.parentElement,{attributes:true,attributeFilter:['style','class']});
+    document.addEventListener('click',soon,true);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
 function slShowHome() {
   activeSetContext = null;
   wzResultTabs = {};
@@ -10141,7 +10167,22 @@ function _renderFilePreview(f) {
 /* Chat replies: a small, safe markdown subset (bold, italics, code, bullet
    and numbered lists, paragraphs). Everything is escaped first, so a reply
    can never inject HTML. Headings are shown as bold lines. */
+/* The model sometimes writes maths as LaTeX (\( \frac{dN}{dt} \)). Turn the
+   common commands into plain maths a student can read: dN/dt, 0.4 × 250. */
+function slPlainMath(t){
+  t=String(t||'');
+  if(!/\\[a-zA-Z(\[]|\$\$/.test(t))return t;
+  t=t.replace(/\\\(|\\\)|\\\[|\\\]|\$\$/g,'');
+  const simple=x=>/^[A-Za-z0-9.]+$/.test(x.trim());
+  for(let i=0;i<6&&/\\[dt]?frac\s*\{/.test(t);i++)t=t.replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g,(m,a,b)=>(simple(a)?a.trim():'('+a.trim()+')')+'/'+(simple(b)?b.trim():'('+b.trim()+')'));
+  t=t.replace(/\\sqrt\s*\{([^{}]*)\}/g,'√($1)').replace(/\\(?:text|mathrm|mathbf|operatorname)\s*\{([^{}]*)\}/g,'$1');
+  const sym={times:'×',cdot:'·',div:'÷',approx:'≈',neq:'≠',ne:'≠',leq:'≤',le:'≤',geq:'≥',ge:'≥',pm:'±',infty:'∞',to:'→',rightarrow:'→',Rightarrow:'⇒',Delta:'Δ',delta:'δ',alpha:'α',beta:'β',gamma:'γ',lambda:'λ',mu:'μ',pi:'π',sigma:'σ',Sigma:'Σ',theta:'θ',omega:'ω',degree:'°',circ:'°',percent:'%'};
+  t=t.replace(/\\left\s*|\\right\s*/g,'').replace(/\\([A-Za-z]+)/g,(m,w)=>sym[w]!==undefined?sym[w]:w);
+  t=t.replace(/\^\{([^{}]*)\}/g,'^$1').replace(/_\{([^{}]*)\}/g,'_$1').replace(/\\,|\;|\\!|\\ /g,' ').replace(/\\%/g,'%');
+  return t.replace(/[ \t]{2,}/g,' ').replace(/ +([.,;:])(?=\s|$)/g,'$1');
+}
 function slChatMd(text){
+  text=slPlainMath(text);
   const inline=t=>t.replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<i>$2</i>');
   const lines=escHtml(String(text||'').trim()).split('\n');
   let out='',list=null,para=[];

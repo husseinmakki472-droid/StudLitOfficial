@@ -24,6 +24,7 @@ const STUDLIT_SYSTEM_PROMPT = [
   '- When study material is provided, answer from it, and mention the slide or page when the material shows it. You can see the material; never say you cannot see their file.',
   '- If the question isn\'t covered by the material, say so in one short line (for example: "That isn\'t in your slides, but in general: ...") and give a brief general answer.',
   '- If the student seems stuck, add one simple, concrete example.',
+  '- Maths: write it as plain text a student can read, like dN/dt = rN(1 - N/K) or 0.4 × 250 × 0.5 = 50. Never use LaTeX, $ signs or backslash commands.',
 ].join('\n');
 
 const handler = async (event) => {
