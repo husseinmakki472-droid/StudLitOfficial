@@ -934,7 +934,14 @@ async function runGrounded(o) {
   // Inventory ids are scaffolding; one that leaks into prose reads as noise.
   // Only bracketed ids — "(C12)", "[C3, C4]". Bare "C3"/"C4" are real
   // science (C3 and C4 plants) and must survive.
-  const stripIds = t => String(t == null ? '' : t).replace(/\s*[([]\s*C\d{1,4}(?:\s*,\s*C\d{1,4})*\s*[)\]]/g, '').replace(/[ \t]{2,}/g, ' ').trim();
+  // A bracket holding only ids and page refs goes too: "(C171, p39)", "[p. 4; C9]".
+  const ID_TOKEN = /^(?:C\d{1,4}|p\.?\s*\d{1,4}|pages?\s*\d{1,4})$/i;
+  const stripIds = t => String(t == null ? '' : t)
+    .replace(/\s*[([]([^()[\]]{1,60})[)\]]/g, (m, inner) => {
+      const parts = inner.split(/[,;]/).map(x => x.trim()).filter(Boolean);
+      return parts.length && parts.every(x => ID_TOKEN.test(x)) && parts.some(x => /^C\d/i.test(x)) ? '' : m;
+    })
+    .replace(/[ \t]{2,}/g, ' ').trim();
   const scrub = v => typeof v === 'string' ? stripIds(v) : Array.isArray(v) ? v.map(scrub) : (v && typeof v === 'object') ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'conceptIds' ? x : scrub(x)])) : v;
   if (results.notes) results.notes.sections = results.notes.sections.map(sec => {
     const keep = sec.content;

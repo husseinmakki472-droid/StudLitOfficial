@@ -15,8 +15,8 @@ function repairJson(str) {
   return str + stack.reverse().join('');
 }
 
-// These modes always use gpt-4o; everything else always uses gpt-4o-mini
-const GPT4O_MODES = new Set(['quiz', 'solve', 'tutor', 'practicetest']);
+// These modes use gpt-4o; everything else uses gpt-4o-mini
+const GPT4O_MODES = new Set(['quiz', 'solve', 'practicetest']);   // tutor moved to gpt-4o-mini, same as study-background.js
 
 function detectSubject(topic, fileCtx) {
   const text = ((topic || '') + ' ' + (fileCtx || '')).toLowerCase();

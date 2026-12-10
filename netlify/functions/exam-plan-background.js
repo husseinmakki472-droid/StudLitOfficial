@@ -30,7 +30,7 @@ function buildPrompt({ today, examDate, examName, about, minutes }) {
     'WHAT THE STUDENT SAYS IS ON THE EXAM (typed by them or from their exam outline):',
     '"""', about, '"""',
     '',
-    'Step 1 - topics: list every topic the exam covers, in the order given, using the student\'s / outline\'s own words. Split a range ("Chapters 2-5", "Lectures 17-22") into one topic per chapter or lecture. Split a listed chapter into its subtopics only when the text names them. Never invent course content the text does not mention. Mark a topic "heavy": true when the text says it is worth more, a focus, or obviously the biggest part.',
+    'Step 1 - topics: list every topic the exam covers, in the order given, using the student\'s / outline\'s own words. Split a range ("Chapters 2-5", "Lectures 17-22") into one topic per chapter or lecture; a range with no word for what it counts ("midterm 2-6") becomes "Part 2", "Part 3" and so on, never the exam name repeated. Split a listed chapter into its subtopics only when the text names them. Never invent course content the text does not mention. Mark a topic "heavy": true only when the text itself says it is worth more, a focus, or the biggest part; otherwise false.',
     'Step 2 - plan every day from today to the exam day like an expert tutor:',
     '- First learn every topic once, in roughly the first 60% of the days (all of them in the first days if time is short). Heavy topics get more time and come early.',
     '- Spaced review: revisit each topic about 1-3 days after learning it and again about a week later or closer to the exam, always with active recall (close the notes and write out what you remember, then check; practice questions; flashcards made from your notes; explain it out loud; redo examples/problems without looking).',
@@ -38,6 +38,8 @@ function buildPrompt({ today, examDate, examName, about, minutes }) {
     '- Day before: light mixed review of every topic, then rest. Exam day: one 10-20 minute warm-up.',
     '- Every topic must appear in at least one learn task and one review task.',
     '- If there are many days, some days can be light or rest days (empty tasks).',
+    '- "what" always starts with an action (Learn, Review, Practice, Redo, Test yourself on, Warm up with) and names the topic.',
+    '- If the text is too vague to know the actual topics (e.g. only a range of numbers), say so kindly in the summary and suggest adding the lecture or chapter titles for a sharper plan.',
     '- "how" must be concrete and specific to the topic and subject (e.g. for a biology mechanism: "draw the pathway from memory, then compare with your slides"; for math/physics: "redo 5 problems from the lecture without looking"). Use the student\'s own materials (notes, slides, textbook, past questions); never pretend to know what their slides say.',
     '',
     'Write in a warm, plain tutor voice for a university student. Short sentences.',
@@ -67,11 +69,12 @@ async function callModel(prompt, apiKey) {
   } finally { clearTimeout(t); }
 }
 
-function cleanPlan(out, { today, examDate }) {
+function cleanPlan(out, { today, examDate, about }) {
+  const weighted = /%|worth|weight|focus|emphasi|heav|most of|majority|important|key topic/i.test(String(about || ''));
   const txt = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
   const topics = (Array.isArray(out && out.topics) ? out.topics : []).slice(0, 60)
     .map(t => (typeof t === 'string' ? { name: t } : t || {}))
-    .map(t => ({ name: txt(t.name, 90), heavy: !!t.heavy })).filter(t => t.name);
+    .map(t => ({ name: txt(t.name, 90), heavy: weighted && !!t.heavy })).filter(t => t.name);
   const seen = new Set();
   const days = [];
   (Array.isArray(out && out.days) ? out.days : []).forEach(d => {
