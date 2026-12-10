@@ -142,7 +142,10 @@ function dedupeFlashcards(cards) {
 
 // These modes need the stronger model — matches the split study.js has always
 // used. Everything else stays on mini.
-const GPT4O_MODES = new Set(['quiz', 'solve', 'tutor', 'practicetest']);
+// The tutor lesson moved to mini: on the same slides it taught more of the
+// material, as clearly, and stayed closer to the file than gpt-4o, at ~1/17
+// of the cost. Every sentence is still checked against the upload.
+const GPT4O_MODES = new Set(['quiz', 'solve', 'practicetest']);
 function modelFor(mode) { return GPT4O_MODES.has(mode) ? 'gpt-4o' : 'gpt-4o-mini'; }
 
 async function callOpenAI(apiKey, systemPrompt, userContent, maxTokens, model, tag) {
@@ -260,6 +263,17 @@ const STUDLIT_CORE = [
 ].join('\n');
 
 const SYS_NOTES = STUDLIT_CORE + '\nGenerate COMPREHENSIVE textbook-quality notes. Expand every concept fully with examples, mechanisms, cause-effect, and key takeaways. Never summarise.';
+// The tutor gets its own voice: complete but not padded. The shared core
+// says "depth over brevity" and notes add "never summarise", which made the
+// lesson long and repetitive without teaching more.
+const SYS_TUTOR = [
+  'You are StudLit AI, a patient, clear tutor inside StudLit, an AI study platform.',
+  '- Teach so a student who missed the lecture can follow: plain words, short sentences, one idea at a time, from simple to harder.',
+  '- Be complete, not padded: teach every point the material makes, never repeat yourself, and never write filler about why a topic is important unless the material says so.',
+  CORE_EXPLAIN_LINE,
+  '- If the material is thin or unclear, say so rather than inventing facts.',
+  'Return ONLY valid JSON — no markdown, no backticks, no prose outside the JSON.',
+].join('\n');
 const SYS_BATCH = STUDLIT_CORE + '\nGenerate EXACTLY the number of items specified. Every item must be fully complete. Do not stop early.';
 const SYS_OTHER = STUDLIT_CORE + '\nGenerate rich comprehensive content with detailed explanations.';
 const SYS_REVIEW = STUDLIT_CORE + '\nOnly generate flashcards for concepts that are genuinely missing from the existing set. It is correct and expected to return zero cards if everything important is already covered. Every item you do generate must be fully complete.';
@@ -956,27 +970,53 @@ const handler = async (event) => {
     // ── OTHER MODES — independent of each other, so run them concurrently ──
     // ── TUTOR — chunked, so a long upload becomes a full lesson ───────────
     if (modesArr.indexOf('tutor') !== -1) {
-      const tChunks = fullText.trim().length > 8000
-        ? capChunks(splitIntoChunks(fullText, 8000), 18) : null;
-      const lessonQty = '\n\nFor THIS material produce one section per main idea it contains. Every section needs: its defined key terms, explanatory paragraphs, worked examples taken from the material (none if it has none), the misconception students hit, a key takeaway and a reflective question. Teach someone who has never seen this before — never skip a step, never summarise, and never add content the material does not contain.';
+      // About ten slides a part: with ~25 the model taught the first half and
+      // stopped (seen with both gpt-4o and mini on a real lecture).
+      const tChunks = fullText.trim().length > 4500
+        ? capChunks(splitIntoChunks(fullText, 3500), 40) : null;
+      const lessonQty = '\n\nFor THIS material produce one section per main idea it contains, in the order the material gives them. Teach EVERY page of this part: each [Page N] or [Slide N] must be covered by a section, and each section lists the pages it covers in a "pages" field, e.g. "pages":["Page 27","Page 28"]. Every section needs: its defined key terms, explanatory paragraphs, worked examples taken from the material (none if it has none), the misconception students hit, a key takeaway and a reflective question. Teach someone who has never seen this before — never skip a step, and never add content the material does not contain.';
 
       if (tChunks) {
         const allSections = [];
         let tDone = 0;
-        await runPool(tChunks.length, 3, async function (ci) {
-          const prompt = 'Topic: ' + topicStr + '\n\n[Part ' + (ci + 1) + ' of ' + tChunks.length + ' of the material]\n' + tChunks[ci] +
+        const byChunk = new Array(tChunks.length);
+        const pageMarks = t => (String(t).match(/\[(?:Page|Slide) \d+\]/g) || []).map(m => m.slice(1, -1));
+        // The text of the named pages only, for a second pass over what the
+        // first one skipped.
+        const pagesText = (t, names) => {
+          const parts = String(t).split(/(?=\[(?:Page|Slide) \d+\])/);
+          return parts.filter(p => names.some(n => p.startsWith('[' + n + ']'))).join('\n');
+        };
+        const writePart = async (ci, text, label) => {
+          const prompt = 'Topic: ' + topicStr + '\n\n[' + label + ' of the material]\n' + text +
             lessonQty + uploadRule('tutor') + '\n\nCover ONLY what is in this part. Return JSON:\n{\n  "topic": "name",\n  "results": {\n    ' + tutorMap + '\n  }\n}';
+          const r = useClaudeFor('tutor')
+            ? await callClaude(anthropicKey, sysWithLang(SYS_TUTOR), prompt, 8000, 'tutor')
+            : await callOpenAI(openaiKey, sysWithLang(SYS_TUTOR), [...imageBlocks, { type: 'text', text: prompt }], 8000, modelFor('tutor'), 'tutor');
+          if (r && r.topic && r.topic !== 'the uploaded content') resolvedTopic = r.topic;
+          return (r && r.results && r.results.tutor && r.results.tutor.sections) || [];
+        };
+        await runPool(tChunks.length, 6, async function (ci) {
           try {
-            const r = useClaudeFor('tutor')
-              ? await callClaude(anthropicKey, sysWithLang(SYS_NOTES), prompt, 10000, 'tutor')
-              : await callOpenAI(openaiKey, sysWithLang(SYS_NOTES), [...imageBlocks, { type: 'text', text: prompt }], 10000, modelFor('tutor'), 'tutor');
-            const sec = (r && r.results && r.results.tutor && r.results.tutor.sections) || [];
-            allSections.push(...sec);
-            if (r && r.topic && r.topic !== 'the uploaded content') resolvedTopic = r.topic;
+            const sec = await writePart(ci, tChunks[ci], 'Part ' + (ci + 1) + ' of ' + tChunks.length);
+            // Pages the part holds that no section claims: one more pass for
+            // just those, so the lesson does not quietly skip slides.
+            const marks = pageMarks(tChunks[ci]);
+            const claimed = new Set(sec.flatMap(x => Array.isArray(x.pages) ? x.pages.map(String) : []));
+            const missed = marks.filter(m => !claimed.has(m) && !Array.from(claimed).some(c => c.replace(/\s+/g, ' ').toLowerCase() === m.toLowerCase()));
+            const missedText = missed.length ? pagesText(tChunks[ci], missed) : '';
+            if (missed.length && missedText.replace(/\[(?:Page|Slide) \d+\]/g, '').trim().length > 120) {
+              try { sec.push(...await writePart(ci, missedText, 'More of part ' + (ci + 1))); } catch (e) { /* keep what we have */ }
+            }
+            byChunk[ci] = sec;
           } catch (e) { /* a lost part must not sink the lesson */ }
           tDone++;
           await saveProgress('Tutor lesson: ' + tDone + ' of ' + tChunks.length + ' parts…');
         });
+        // In the material's order, whatever order the parts finished in;
+        // within a part, by the first page each section covers.
+        const firstPage = x => { const m = String((Array.isArray(x.pages) && x.pages[0]) || '').match(/\d+/); return m ? +m[0] : Infinity; };
+        byChunk.forEach(sec => { if (Array.isArray(sec)) allSections.push(...sec.map((x, i) => ({ x, i })).sort((a, b) => (firstPage(a.x) - firstPage(b.x)) || (a.i - b.i)).map(o => o.x)); });
 
         if (allSections.length) {
           allSections.forEach((sec, i) => { sec.number = i + 1; });
@@ -1001,7 +1041,7 @@ const handler = async (event) => {
         const prompt = 'Topic: ' + topicStr + (MODE_QTY.tutor ? '\n\n' + (shortUpload ? 'OUTPUT GUIDE: ' + qtyFromSource(MODE_QTY.tutor) : 'REQUIRED OUTPUT: ' + MODE_QTY.tutor) : '') +
           uploadRule('tutor') + '\n\nReturn JSON:\n{\n  "topic": "name",\n  "results": {\n    ' + tutorMap + '\n  }\n}';
         try {
-          const r = await callAI(sysWithLang(SYS_NOTES), prompt, 14000, 'tutor');
+          const r = await callAI(sysWithLang(SYS_TUTOR), prompt, 10000, 'tutor');
           if (r && r.results && r.results.tutor) combinedResults.tutor = r.results.tutor;
           if (r && r.topic && r.topic !== 'the uploaded content') resolvedTopic = r.topic;
         } catch (e) { /* skip */ }

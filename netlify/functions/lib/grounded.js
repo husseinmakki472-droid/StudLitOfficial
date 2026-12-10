@@ -649,12 +649,13 @@ async function runGrounded(o) {
             'STRUCTURE\n' +
             '- Follow the source\'s own headings and order: one section per heading or slide topic. A section normally holds several points; never split one idea into its own tiny section.\n' +
             '- overview: ONE plain-language sentence giving the big idea of the section (it is shown as "In short"). Never begin with "This section".\n' +
-            '- bullets: the main body. Each bullet teaches one point in one or two short sentences and starts with the key term or idea in **bold**, then a colon. Example: "**Carrying capacity (K)**: the largest population the environment can sustain." Put every fact, number, step and named example from the inventory in a bullet.\n' +
+            '- bullets: the main body. Each bullet teaches one point in one or two short sentences and starts with the key term in **bold**, then a colon. Example: "**Carrying capacity (K)**: the largest population the environment can sustain." The bold part is the term itself (a name or concept from the source), never a label that the sentence then repeats: not "**Chemical energy storage**: Photosynthesis stores chemical energy" but "**Photosynthesis**: stores chemical energy and adds biomass". Put every fact, number and step from the inventory in a bullet.\n' +
             '- content: OPTIONAL. At most two short sentences that connect the bullets (how the ideas relate). Never repeat the overview or a bullet. Use "" when the bullets already say it all.\n' +
             '- keyTerms: each definition from the source, word for word where possible.\n' +
-            '- formulas: every equation in the source, written exactly, with "where" lines explaining each symbol using the source\'s own words. [] when there are none.\n' +
-            '- table: ONLY when the source compares two or more things on the same features (for example two strategies or three types). Columns are the features; each row is one thing; every cell states only what the source says ("" when the source is silent). Otherwise null.\n' +
-            '- examples: only examples the source names. [] when it has none.\n' +
+            '- formulas: every equation or chemical reaction in the source (it has = or →), written exactly, with "where" lines explaining each symbol using the source\'s own words. A number or a fact is not a formula: it goes in a bullet. [] when there are none.\n' +
+            '- table: whenever the source sets two or more things side by side on the same features (closed vs open systems, three types of boundary, r vs K strategies). Columns are the features; each row is one thing; every cell states only what the source says ("" when the source is silent). Otherwise null.\n' +
+            '- examples: every example, case or named instance the source gives for this section (a place, species, event or object), each as a short sentence saying what it shows. Examples go here, not in the bullets. [] when it has none.\n' +
+            '- Pictures: when a page includes "From the page image", teach what the picture shows (a pattern, a comparison, the parts it labels and what they do). Never describe its colours, legend, arrows or layout.\n' +
             '- beyondSource: optional, rare. Only a short clarification genuinely needed to understand the source; each entry must say plainly that it is not from the material.\n' +
             'TONE\n' +
             '- Short sentences, plain words, active voice. Explain the way a good tutor talks, not the way a textbook reads.\n' +
@@ -973,7 +974,7 @@ async function runGrounded(o) {
       .map((s, i) => Object.assign(s, { _i: i }))
       .sort((a, b) => (firstOrder(a) - firstOrder(b)) || (a._i - b._i))
       .map(s => { delete s._i; delete s._g; s.pages = pagesOf(s); return s; });
-    results.notes.sections = mergeNoteSections(results.notes.sections).map(withLabel);
+    results.notes.sections = mergeNoteSections(results.notes.sections.map(tidyNoteFields)).map(withLabel);
     results.notes.sections.forEach(tidyOverview);
     if (Date.now() < hardStop - 45 * 1000) {
       try { await groupNoteTopics(call, results.notes.sections, lang); }
@@ -1246,6 +1247,39 @@ function capItems(items, cap, conceptById) {
   return items.filter((_, i) => keep.has(i));
 }
 
+/* The model sometimes files things in the wrong place. Examples written as
+   "**Example of X**: …" bullets go to the Examples box; a "formula" with no
+   = or → is a fact and goes back to the bullets; a bullet that is really an
+   equation goes to the formula box. Only moves text: nothing new, nothing lost. */
+const EQUATION = /(→|⟶|⇌|->|=)/;
+const CHEMISTRY = /\b(?:[A-Z][a-z]?\d*){2,}\b|\b[A-Z][a-z]?\d\b/;
+function tidyNoteFields(s) {
+  if (!s) return s;
+  s.bullets = Array.isArray(s.bullets) ? s.bullets : [];
+  s.examples = Array.isArray(s.examples) ? s.examples : [];
+  s.formulas = Array.isArray(s.formulas) ? s.formulas : [];
+  const keep = [];
+  s.bullets.forEach(b => {
+    const t = String(b || '');
+    const ex = t.match(/^\s*\*\*\s*([^*]*\bexamples?\b[^*]*)\*\*\s*:?\s*(.+)$/i);
+    if (ex) { s.examples.push(ex[2].replace(/^(?:an?|another|one)\s+example\s+(?:of [^,]+\s+)?is\s+/i, '').replace(/^./, c => c.toUpperCase())); return; }
+    const body = t.replace(/^\s*\*\*[^*]+\*\*\s*:?\s*/, '');
+    const eq = body.match(/([^:]*?(?:→|⟶|⇌|->)[^.;]*)/);
+    if (eq && CHEMISTRY.test(eq[1]) && !s.formulas.some(f => norm(f && f.expr || '') === norm(eq[1]))) { s.formulas.push({ expr: eq[1].trim(), where: [] }); return; }
+    keep.push(t);
+  });
+  s.bullets = keep;
+  s.formulas = s.formulas.filter(f => {
+    const e = String((f && f.expr) || '').trim();
+    if (!e) return false;
+    if (EQUATION.test(e)) return true;
+    s.bullets.push(e + (f.where && f.where.length ? ' (' + f.where.join('; ') + ')' : ''));
+    return false;
+  });
+  s.examples = s.examples.filter((x, i, a) => x && a.findIndex(y => norm(y) === norm(x)) === i);
+  return s;
+}
+
 function mergeNoteSections(sections) {
   const out = [];
   const pageSet = s => new Set(Array.isArray(s.pages) ? s.pages : []);
@@ -1425,7 +1459,7 @@ async function checkAgainstSource({ apiKey, files, claims, hardStop, langInstr, 
   return verdicts;
 }
 
-module.exports = { capItems, splitSentences, tidyOverview, groupNoteTopics,
+module.exports = { capItems, tidyNoteFields, splitSentences, tidyOverview, groupNoteTopics,
   AI_ERRORS, noteAiError, isFatalAiError,
   runGrounded, toPages, chunkPages, coveredBy, norm, fragmentsOf, contentWords,
   balanceAnswers, mergeNoteSections, checkAgainstSource, pagesForClaims, remapLetters,
