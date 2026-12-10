@@ -7,6 +7,10 @@
 //   u/<uid>/set/<setId>   the set as the page packed it (opaque string)
 //   u/<uid>/index         { sets: { <setId>: { t } }, deleted: { <setId>: t } }
 //   u/<uid>/srs           flashcard progress: { <cardKey>: { ..., last } }
+//   u/<uid>/extras        exam plans, folders and the questions the student
+//                         got wrong: { exams: { <id>: {..., t} }, examsGone:
+//                         { <id>: t }, folders: { <name>: t }, foldersGone:
+//                         { <name>: t }, missed: { <setId>|<key>: {..., last} } }
 //
 // Why every request carries the device's own list: reads from Blobs here are
 // only eventually consistent (and listing keys isn't available to these
@@ -20,10 +24,11 @@
 // beats any older copy. Flashcard progress merges card by card.
 //
 // Actions (POST { action, have?, gone?, ... }):
-//   index                     -> { sets, deleted, srs }
+//   index                     -> { sets, deleted, srs, extras }
 //   get    { ids: [...] }     -> { sets: { id: packed }, more: [...] }
 //   put    { sets: [{ id, t, data }], deletes: [{ id, t }], srs }
-//                             -> { ok, skipped, srs }
+//      extras? (merged item by item, newest wins; a delete beats older copies)
+//                             -> { ok, skipped, srs, extras }
 
 const { guard } = require('./lib/guard');
 const { requirePlan } = require('./lib/auth');
@@ -33,6 +38,7 @@ const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_SET_BYTES = 4.5 * 1024 * 1024;   // one packed set, after compression
 const MAX_GET_BYTES = 4.5 * 1024 * 1024;   // per response, under the 6MB limit
 const MAX_SETS = 3000;
+const MAX_EXTRAS_BYTES = 1.5 * 1024 * 1024;
 
 function store() { return blobStore('user-data'); }
 const k = (uid, rest) => 'u/' + uid + '/' + rest;
@@ -49,6 +55,40 @@ function mergeSrs(a, b) {
     if (!y || typeof y !== 'object') return;
     if (!x || (y.last || 0) >= (x.last || 0)) out[key] = y;
   });
+  return out;
+}
+
+// Exam plans, folders and missed questions from two places, item by item.
+// The newer copy of each item wins; a delete wins over anything older.
+function mergeExtras(a, b) {
+  const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const A = obj(a), B = obj(b);
+  const out = { exams: {}, examsGone: {}, folders: {}, foldersGone: {}, missed: {} };
+  const maxMap = (x, y, cap) => {
+    const m = Object.assign({}, obj(x));
+    Object.keys(obj(y)).forEach((key) => { const t = Number(y[key]) || 0; if (t > (Number(m[key]) || 0)) m[key] = t; });
+    const keys = Object.keys(m);
+    if (keys.length > cap) keys.sort((p, q) => m[q] - m[p]).slice(cap).forEach((key) => delete m[key]);
+    return m;
+  };
+  out.examsGone = maxMap(A.examsGone, B.examsGone, 500);
+  out.foldersGone = maxMap(A.foldersGone, B.foldersGone, 500);
+  [obj(A.exams), obj(B.exams)].forEach((src) => Object.keys(src).forEach((id) => {
+    const e = src[id];
+    if (!ID_RE.test(id) || !e || typeof e !== 'object') return;
+    if (!out.exams[id] || (Number(e.t) || 0) > (Number(out.exams[id].t) || 0)) out.exams[id] = e;
+  }));
+  Object.keys(out.exams).forEach((id) => { if ((out.examsGone[id] || 0) >= (Number(out.exams[id].t) || 0)) delete out.exams[id]; else delete out.examsGone[id]; });
+  out.folders = maxMap(A.folders, B.folders, 300);
+  Object.keys(out.folders).forEach((n) => { if (!n || n.length > 60 || (out.foldersGone[n] || 0) >= out.folders[n]) delete out.folders[n]; else delete out.foldersGone[n]; });
+  const when = (m) => Math.max(Number(m && m.last) || 0, Number(m && m.fixed) || 0);
+  [obj(A.missed), obj(B.missed)].forEach((src) => Object.keys(src).forEach((key) => {
+    const m = src[key];
+    if (!m || typeof m !== 'object' || key.length > 400) return;
+    if (!out.missed[key] || when(m) > when(out.missed[key])) out.missed[key] = m;
+  }));
+  const mk = Object.keys(out.missed);
+  if (mk.length > 6000) mk.sort((p, q) => when(out.missed[q]) - when(out.missed[p])).slice(6000).forEach((key) => delete out.missed[key]);
   return out;
 }
 
@@ -106,7 +146,8 @@ const handler = async (event) => {
     if (action === 'index') {
       if (dirty) await s.setJSON(k(uid, 'index'), idx);
       const srs = await readJSON(s, k(uid, 'srs'), {});
-      return reply(200, { sets: idx.sets, deleted: idx.deleted, srs });
+      const extras = await readJSON(s, k(uid, 'extras'), null);
+      return reply(200, { sets: idx.sets, deleted: idx.deleted, srs, extras });
     }
 
     if (action === 'get') {
@@ -158,8 +199,19 @@ const handler = async (event) => {
         await s.setJSON(k(uid, 'srs'), srs);
       }
 
+      let extras;
+      if (body.extras && typeof body.extras === 'object') {
+        extras = mergeExtras(await readJSON(s, k(uid, 'extras'), {}), body.extras);
+        if (JSON.stringify(extras).length > MAX_EXTRAS_BYTES) {
+          // Too big to keep: drop the oldest exam plans' day-by-day detail first.
+          const ids = Object.keys(extras.exams).sort((p, q) => (extras.exams[p].t || 0) - (extras.exams[q].t || 0));
+          for (const id of ids) { if (JSON.stringify(extras).length <= MAX_EXTRAS_BYTES) break; delete extras.exams[id]; }
+        }
+        await s.setJSON(k(uid, 'extras'), extras);
+      }
+
       if (dirty) await s.setJSON(k(uid, 'index'), idx);
-      return reply(200, { ok: true, skipped, srs });
+      return reply(200, { ok: true, skipped, srs, extras });
     }
 
     return reply(400, { error: 'Unknown action.' });
@@ -169,4 +221,4 @@ const handler = async (event) => {
   }
 };
 
-module.exports = { handler, mergeSrs, mergeDevice };
+module.exports = { handler, mergeSrs, mergeDevice, mergeExtras };

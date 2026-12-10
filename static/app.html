@@ -2746,7 +2746,7 @@ body.sl-set-dragging .sl-folder-chip:not(.on){border-style:dashed}
 .sl-ex-topics em{font-style:normal;font-size:11.5px;font-weight:700;color:#ffd08a;margin-left:4px}
 .sl-ex-mins{float:right;font-size:12px;font-weight:600;color:rgba(240,239,255,0.5)}
 .sl-ex-row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.sl-folder-exams{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:10px}
+.sl-folder-exams{width:100%;margin:12px 0 0}
 .sl-folder-exam{display:flex;align-items:center;gap:8px;font:inherit;font-size:13.5px;padding:9px 13px;border-radius:12px;border:1px solid rgba(124,92,252,0.45);background:rgba(124,92,252,0.12);color:#f0efff;cursor:pointer}
 .sl-folder-exam .ic{width:16px;height:16px;color:#a98bff}.sl-folder-exam .n{font-weight:700}.sl-folder-exam .m{color:rgba(240,239,255,0.6);font-size:12.5px}
 .sl-folder-exam:focus-visible{outline:2px solid #a98bff;outline-offset:2px}
@@ -5646,6 +5646,53 @@ function slSyncWriteLocal(){
   SL_SYNC.quiet=false;
   try{renderSets();}catch(e){}try{renderSlSets();}catch(e){}
 }
+/* ── Exam plans, folders and missed questions follow the account too ──
+   Each exam plan carries `t` (when it last changed); deleted plans and
+   folders leave a dated note so a delete on one device removes them on the
+   others. The server merges item by item (netlify/functions/sync.js). */
+const SL_EXTRA_KEYS=['sl-exams','sl-exams-gone','sl-folders','sl-folders-t','sl-folders-gone','sl-missed'];
+function slJGet(k,d){try{const v=JSON.parse(localStorage.getItem(k)||'null');return v==null?d:v;}catch(e){return d;}}
+function slJSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+/* Packs this browser's exams, folders and missed questions for the server. */
+function slExtrasLocal(){
+  const exams={};slExams().forEach(e=>{if(e&&e.id)exams[e.id]=Object.assign({},e,{t:e.t||e.created||1});});
+  const ft=slJGet('sl-folders-t',{});const folders={};(slJGet('sl-folders',[])||[]).forEach(n=>{if(n)folders[n]=ft[n]||1;});
+  const missed={};const m=slMissedAll();Object.keys(m).forEach(sid=>Object.keys(m[sid]||{}).forEach(k=>{missed[sid+'|'+k]=m[sid][k];}));
+  return {exams,examsGone:slJGet('sl-exams-gone',{}),folders,foldersGone:slJGet('sl-folders-gone',{}),missed};
+}
+function slExtrasMergeLocal(a,b){
+  const obj=v=>(v&&typeof v==='object'&&!Array.isArray(v)?v:{});
+  const out={exams:{},examsGone:{},folders:{},foldersGone:{},missed:{}};
+  const maxMap=(x,y)=>{const m=Object.assign({},obj(x));Object.keys(obj(y)).forEach(k=>{const t=Number(y[k])||0;if(t>(Number(m[k])||0))m[k]=t;});return m;};
+  out.examsGone=maxMap(a.examsGone,b.examsGone);out.foldersGone=maxMap(a.foldersGone,b.foldersGone);
+  [obj(a.exams),obj(b.exams)].forEach(src=>Object.keys(src).forEach(id=>{const e=src[id];if(e&&(!out.exams[id]||(e.t||0)>(out.exams[id].t||0)))out.exams[id]=e;}));
+  Object.keys(out.exams).forEach(id=>{if((out.examsGone[id]||0)>=(out.exams[id].t||0))delete out.exams[id];else delete out.examsGone[id];});
+  out.folders=maxMap(a.folders,b.folders);
+  Object.keys(out.folders).forEach(n=>{if((out.foldersGone[n]||0)>=out.folders[n])delete out.folders[n];else delete out.foldersGone[n];});
+  const when=m=>Math.max(Number(m&&m.last)||0,Number(m&&m.fixed)||0);
+  [obj(a.missed),obj(b.missed)].forEach(src=>Object.keys(src).forEach(k=>{const m=src[k];if(m&&(!out.missed[k]||when(m)>when(out.missed[k])))out.missed[k]=m;}));
+  return out;
+}
+/* Writes the merged copy from the server back to this browser (no re-stamping). */
+function slExtrasApply(x){
+  if(!x||typeof x!=='object')return;
+  const exams=Object.values(x.exams||{}).filter(e=>e&&e.id&&/^\d{4}-\d{2}-\d{2}$/.test(String(e.date)));
+  slJSet('sl-exams',exams);slJSet('sl-exams-gone',x.examsGone||{});
+  slJSet('sl-folders',Object.keys(x.folders||{}));slJSet('sl-folders-t',x.folders||{});slJSet('sl-folders-gone',x.foldersGone||{});
+  const missed={};Object.keys(x.missed||{}).forEach(key=>{const i=key.indexOf('|');if(i<1)return;const sid=key.slice(0,i),k=key.slice(i+1);(missed[sid]=missed[sid]||{})[k]=x.missed[key];});
+  slJSet('sl-missed',missed);
+  try{renderSlExamHome();}catch(e){}try{renderSlSets();}catch(e){}
+  try{const v=document.getElementById('view-exams');if(v&&v.classList.contains('active'))renderSlExamsPage();}catch(e){}
+}
+/* A different account on this browser: set the old account's extras aside. */
+function slExtrasSwap(oldOwner,uid){
+  SL_EXTRA_KEYS.forEach(k=>{try{
+    if(oldOwner)localStorage.setItem(k+'-'+oldOwner,localStorage.getItem(k)||'');
+    const mine=localStorage.getItem(k+'-'+uid);
+    if(mine)localStorage.setItem(k,mine);else localStorage.removeItem(k);
+  }catch(e){}});
+  try{renderSlExamHome();}catch(e){}
+}
 async function slSyncRun(full){
   const uid=slSyncUid();if(!uid)return;
   if(SL_SYNC.running){SL_SYNC.again=SL_SYNC.again||full||'push';return;}
@@ -5658,7 +5705,7 @@ async function slSyncRun(full){
       const fromKey=st.owner===uid?'sl-sets':'sl-sets-'+uid;
       const mine=(function(){try{return JSON.parse(localStorage.getItem(fromKey)||'[]')}catch(e){return []}})();
       studySets=Array.isArray(mine)?mine:[];
-      if(st.owner!==uid){try{localStorage.setItem('sl-srs',localStorage.getItem('sl-srs-'+uid)||'{}');}catch(e){}st={owner:uid,hashes:{},times:{},deleted:{}};slSyncWriteLocal();}
+      if(st.owner!==uid){try{localStorage.setItem('sl-srs',localStorage.getItem('sl-srs-'+uid)||'{}');}catch(e){}slExtrasSwap(null,uid);st={owner:uid,hashes:{},times:{},deleted:{}};slSyncWriteLocal();}
       else{try{renderSets();}catch(e){}try{renderSlSets();}catch(e){}}
     }
     // A different account on this browser: set the old account's sets aside.
@@ -5667,6 +5714,7 @@ async function slSyncRun(full){
       const mine=(function(){try{return JSON.parse(localStorage.getItem('sl-sets-'+uid)||'[]')}catch(e){return []}})();
       studySets=Array.isArray(mine)?mine:[];
       try{localStorage.setItem('sl-srs',localStorage.getItem('sl-srs-'+uid)||'{}');}catch(e){}
+      slExtrasSwap(st.owner,uid);
       st={owner:uid,hashes:{},times:{},deleted:{}};
       slSyncWriteLocal();
     }
@@ -5714,6 +5762,7 @@ async function slSyncRun(full){
         Object.keys(idx.srs).forEach(key=>{const r=idx.srs[key],l=merged[key];if(r&&(!l||(r.last||0)>(l.last||0)))merged[key]=r;});
         SL_SYNC.quiet=true;srsSave(merged);SL_SYNC.quiet=false;
       }
+      if(idx.extras){try{SL_SYNC.quiet=true;slExtrasApply(slExtrasMergeLocal(slExtrasLocal(),idx.extras));}finally{SL_SYNC.quiet=false;}}
       if(changed){studySets.sort((a,b)=>(Number(b.id)||0)-(Number(a.id)||0));slSyncWriteLocal();}
       SL_SYNC.lastFull=Date.now();
     }
@@ -5744,11 +5793,19 @@ async function slSyncRun(full){
       if(sk&&sk.reason==='too_large')console.warn('[StudLit] sync: set too large to back up',p.set.id);
       st.hashes[p.set.id]=p.h;slSyncSaveState(st);
     }
-    if(deletes.length||srsChanged||full){
+    const extrasNow=slExtrasLocal();const extrasHash=slSyncHash(extrasNow);
+    const extrasChanged=st.extrasHash!==extrasHash;
+    if(deletes.length||srsChanged||extrasChanged||full){
       const body=slSyncDevice(st,{action:'put',deletes});
       if(srsChanged){try{body.srs=JSON.parse(srsNow);}catch(e){}}
-      await slSyncCall(body);
+      if(extrasChanged||full)body.extras=extrasNow;
+      const r=await slSyncCall(body);
       st.srsHash=srsHash;
+      if(r&&r.extras){
+        // Only take the server's copy if nothing changed here meanwhile.
+        if(slSyncHash(slExtrasLocal())===extrasHash){SL_SYNC.quiet=true;try{slExtrasApply(r.extras);}finally{SL_SYNC.quiet=false;}}
+        st.extrasHash=slSyncHash(slExtrasLocal());
+      }else st.extrasHash=extrasHash;
     }
     slSyncSaveState(st);
   }catch(e){
@@ -5812,14 +5869,22 @@ function slFolderNames(){
   studySets.forEach(s=>{if(slValidSet(s)&&s.folder)names.add(s.folder);});
   return [...names].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
 }
-function slSaveFolderList(names){try{localStorage.setItem('sl-folders',JSON.stringify([...new Set(names)]));}catch(e){}}
+function slSaveFolderList(names){
+  names=[...new Set(names.filter(Boolean))];const prev=slJGet('sl-folders',[])||[];
+  const ft=slJGet('sl-folders-t',{}),gone=slJGet('sl-folders-gone',{});const now=Date.now();
+  names.forEach(n=>{if(!prev.includes(n)||gone[n]){ft[n]=Math.max(now,(gone[n]||0)+1);delete gone[n];}else if(!ft[n])ft[n]=1;});
+  prev.forEach(n=>{if(!names.includes(n)){gone[n]=now;delete ft[n];}});
+  try{localStorage.setItem('sl-folders',JSON.stringify(names));}catch(e){}
+  slJSet('sl-folders-t',ft);slJSet('sl-folders-gone',gone);slSyncSoon();
+}
 function slCleanFolderName(v){return String(v||'').replace(/\s+/g,' ').trim().slice(0,60);}
 function slRenderFolderBar(){
   const bar=document.getElementById('slFolderBar');if(!bar)return;
   const sets=studySets.filter(slValidSet);
   const names=slFolderNames();
   if(slActiveFolder&&slActiveFolder!=='__none'&&names.indexOf(slActiveFolder)===-1)slActiveFolder='';
-  const count=n=>sets.filter(s=>s.folder===n).length;
+  const exAll=slExams().filter(e=>e.date>=slTodayKey());
+  const count=n=>sets.filter(s=>s.folder===n).length+exAll.filter(e=>e.folder===n).length;
   const unsorted=sets.filter(s=>!s.folder).length;
   const ico='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>';
   const chip=(key,label,n,icon)=>'<button type="button" class="sl-folder-chip'+(slActiveFolder===key?' on':'')+'" data-folder="'+escHtml(key)+'" aria-pressed="'+(slActiveFolder===key)+'" ondragover="slFolderDragOver(event)" ondragleave="this.classList.remove(\'drop\')" ondrop="slFolderDrop(event)">'+(icon||'')+'<span>'+escHtml(label)+'</span><span class="n">'+n+'</span></button>';
@@ -5835,10 +5900,9 @@ function slRenderFolderBar(){
       // This folder's exams, right above its sets.
       const today=slTodayKey();
       const fx=slExams().filter(e=>e.folder===slActiveFolder&&e.date>=today).sort((a,b)=>a.date<b.date?-1:1);
-      if(fx.length){const box=document.createElement('div');box.className='sl-folder-exams';
-        fx.forEach(e=>{const l=slDaysBetween(today,e.date);const b=document.createElement('button');b.type='button';b.className='sl-folder-exam';
-          b.innerHTML='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span class="n"></span><span class="m">'+(l===0?'Exam today':l===1?'Exam tomorrow':l+' days to go')+'</span>';
-          b.querySelector('.n').textContent=e.name;b.onclick=()=>slShowExamPlanner(e.id);box.appendChild(b);});
+      if(fx.length){const box=document.createElement('div');box.className='sl-folder-exams sl-ex-home-wrap';
+        box.innerHTML=fx.map(slExamCardHTML).join('');
+        box.querySelectorAll('.sl-ex-home-n').forEach(el=>{const e=fx.find(x=>x.id===el.dataset.id);if(e)el.textContent=e.name;});
         head.appendChild(box);}
     }else{head.hidden=true;head.innerHTML='';}
   }
@@ -5947,7 +6011,7 @@ function slFolderDrop(e){
    again. Answering it right later (or rating the card easy) clears it.
    The exam plan's final review day asks them all again. */
 function slMissedAll(){try{const o=JSON.parse(localStorage.getItem('sl-missed')||'{}');return o&&typeof o==='object'?o:{};}catch(e){return {};}}
-function slMissedSave(o){try{localStorage.setItem('sl-missed',JSON.stringify(o));}catch(e){}}
+function slMissedSave(o){try{localStorage.setItem('sl-missed',JSON.stringify(o));}catch(e){}slSyncSoon();}
 function slMissedKey(t,q){let h=5381;const s=t+'|'+String(q||'').trim().toLowerCase();for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return t+(h>>>0).toString(36);}
 function slCurrentSetId(){try{return (typeof activeSetContext!=='undefined'&&activeSetContext&&activeSetContext.setId)||null;}catch(e){return null;}}
 function slMissedRecord(type,item,wrong){
@@ -6031,7 +6095,14 @@ function slMistakesReview(setIds,title){
    mode of the right set. Missed tasks move to today as catch-up.
    Plans are kept on this device. */
 function slExams(){try{const a=JSON.parse(localStorage.getItem('sl-exams')||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
-function slSaveExams(a){try{localStorage.setItem('sl-exams',JSON.stringify(a));}catch(e){}}
+function slSaveExams(a){
+  const prev=slExams();const gone=slJGet('sl-exams-gone',{});const now=Date.now();
+  const strip=e=>{const c=Object.assign({},e);delete c.t;return JSON.stringify(c);};
+  a.forEach(e=>{const p=prev.find(x=>x.id===e.id);if(!p||strip(p)!==strip(e)||gone[e.id])e.t=Math.max(now,(gone[e.id]||0)+1);delete gone[e.id];});
+  prev.forEach(p=>{if(!a.some(e=>e.id===p.id))gone[p.id]=now;});
+  try{localStorage.setItem('sl-exams',JSON.stringify(a));}catch(e){}
+  slJSet('sl-exams-gone',gone);slSyncSoon();
+}
 function slDayKey(d){const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');}
 function slDayFromKey(k){const [y,m,d]=String(k).split('-').map(Number);return new Date(y,m-1,d);}
 function slTodayKey(){return slDayKey(new Date());}
@@ -9021,7 +9092,7 @@ function renderSlSets(filter = '') {
   const inFolder = s => slActiveFolder==='' ? true : slActiveFolder==='__none' ? !s.folder : s.folder===slActiveFolder;
   const f = studySets.filter(s => slValidSet(s) && inFolder(s) && s.name.toLowerCase().includes((filter||'').toLowerCase()));
   if (!f.length && slActiveFolder) {
-    grid.innerHTML = '<div class="sl-sets-empty sl-folder-empty"><div style="font-weight:700;margin-bottom:6px">'+(slActiveFolder==='__none'?'Every set is in a folder':'No sets in this folder yet')+'</div><div style="font-size:13px;opacity:.7">Open the ⋯ menu on any set and choose <b>Move to folder</b>'+(matchMedia('(hover:hover)').matches?', or drag a set onto a folder above':'')+'.</div></div>';
+    grid.innerHTML = '<div class="sl-sets-empty sl-folder-empty"><div style="font-weight:700;margin-bottom:6px">'+(slActiveFolder==='__none'?'Every set is in a folder':slExams().some(e=>e.folder===slActiveFolder&&e.date>=slTodayKey())?'No study sets in this folder yet':'No sets in this folder yet')+'</div><div style="font-size:13px;opacity:.7">Open the ⋯ menu on any set and choose <b>Move to folder</b>'+(matchMedia('(hover:hover)').matches?', or drag a set onto a folder above':'')+'.</div></div>';
     renderSlSetsHome();
     return;
   }
