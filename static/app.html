@@ -6019,6 +6019,7 @@ async function regenerateMode(mode) {
 }
 
 async function generate() {
+  try{await slLinksReady();}catch(e){}
   const input = getInput();
   if (!input && !uploadedFiles.length) {
     const ta = document.getElementById('studyInput');
@@ -7613,17 +7614,46 @@ async function handleFileUpload(input){
   try{await slReadFileContent(file,fileObj);}catch(e){fileObj.readError=e.message||'Read failed';console.warn('File read error:',e);}
   fileObj.reading=false;renderFileList();
 }
+/* A pasted link is read on the server (web page text, YouTube captions or
+   PDF pages) and studied like an upload. It used to be sent as just the
+   address, so nothing generated came from the page. */
 function addUrlLesson(){
   const input=document.getElementById('lessonUrlInput');
-  const url=input.value.trim();
+  let url=input.value.trim();
   if(!url)return;
+  if(!/^https?:\/\//i.test(url))url='https://'+url;
+  if(uploadedFiles.some(f=>f.type==='URL'&&f.url===url)){input.value='';showInfoToast('That link is already added');return;}
   let icon='🔗';
-  if(url.includes('youtube.com')||url.includes('youtu.be'))icon='▶️';
-  else if(url.includes('twitter.com')||url.includes('x.com'))icon='🐦';
-  uploadedFiles.push({name:url,type:'URL',icon,textContent:'URL:'+url});
+  if(/youtube\.com|youtu\.be/i.test(url))icon='▶️';
+  const item={name:url,url,type:'URL',icon,textContent:null,reading:true};
+  uploadedFiles.push(item);
   input.value='';
-  renderFileList();
-  renderPasteList();
+  renderFileList();renderPasteList();
+  item._read=(async()=>{
+    try{
+      const res=await fetch('/.netlify/functions/read-url',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});
+      const j=await res.json().catch(()=>({}));
+      if(res.status===401){slOpenAuth('signin');item.readError='Sign in to add links';}
+      else if(!res.ok||!j.text){item.readError=j.error||'That link could not be read.';}
+      else{
+        item.textContent=j.text;item.name=j.title||url;item.title=j.title||'';item.linkKind=j.kind;
+        if(j.pageCount)item.pageCount=j.pageCount;
+        if(j.kind==='youtube'&&j.auto)item.note='Auto-generated captions';
+      }
+    }catch(e){item.readError='Could not reach the link reader. Check your connection and try again.';}
+    item.reading=false;
+    renderFileList();renderPasteList();
+    if(item.readError)showInfoToast(item.readError);
+  })();
+}
+/* Generating waits for links that are still being read, and leaves out any
+   that could not be read rather than sending an empty "file". */
+async function slLinksReady(){
+  const pending=uploadedFiles.filter(f=>f.type==='URL'&&f.reading&&f._read);
+  if(pending.length){showInfoToast('Reading your link…');await Promise.all(pending.map(f=>f._read.catch(()=>{})));}
+  const bad=uploadedFiles.filter(f=>f.type==='URL'&&f.readError);
+  if(bad.length)uploadedFiles=uploadedFiles.filter(f=>!(f.type==='URL'&&f.readError));
+  return bad.length;
 }
 function addPasteText(){
   const ta=document.getElementById('pasteTextInput');
@@ -7647,7 +7677,7 @@ function renderPasteList(){
   if(!pasteItems.length){list.innerHTML='';wzUpdatePasteNextBtn();return;}
   list.innerHTML=pasteItems.map((f)=>{
     const i=uploadedFiles.indexOf(f);
-    return`<div class="upload-file-item"><span class="upload-file-icon">${slIco(f.icon)}</span><div style="flex:1;min-width:0"><div style="display:flex;align-items:center;gap:6px;overflow:hidden"><span class="upload-file-name">${escHtml(f.name)}</span><span class="upload-file-type">${f.type}</span><span style="color:#4ade80;font-size:10px;font-weight:700">✓ ready</span></div><div class="upload-file-progress"><div class="upload-file-progress-fill ready"></div></div></div><button class="upload-file-remove" onclick="removeFile(${i})">✕</button></div>`;
+    return`<div class="upload-file-item"><span class="upload-file-icon">${slIco(f.icon)}</span><div style="flex:1;min-width:0"><div style="display:flex;align-items:center;gap:6px;overflow:hidden"><span class="upload-file-name">${escHtml(f.name)}</span><span class="upload-file-type">${f.type==='URL'?(f.linkKind==='youtube'?'Video':f.linkKind==='pdf'?'PDF link':'Link'):f.type}</span>${f.reading?'<span style="color:#a98bff;font-size:10px;font-weight:700">Reading…</span>':f.readError?'<span style="color:#ff8a9b;font-size:10px;font-weight:700">Couldn\'t read</span>':'<span style="color:#4ade80;font-size:10px;font-weight:700">✓ ready</span>'}</div>${f.readError?'<div style="font-size:11.5px;color:#ff8a9b;margin-top:3px;white-space:normal">'+escHtml(f.readError)+'</div>':f.note?'<div style="font-size:11px;color:rgba(240,239,255,0.5);margin-top:2px">'+escHtml(f.note)+'</div>':''}<div class="upload-file-progress"><div class="upload-file-progress-fill ${f.reading?'':'ready'}"></div></div></div><button class="upload-file-remove" onclick="removeFile(${i})" aria-label="Remove">✕</button></div>`;
   }).join('');
   wzUpdatePasteNextBtn();
 }
@@ -7659,11 +7689,12 @@ function wzUpdatePasteNextBtn(){
   if(gb)gb.disabled=!hasItems;
 }
 async function pasteGenerate(){
-  if(!uploadedFiles.some(f=>f.type==='URL'||f.type==='Text'))return;
+  await slLinksReady();
+  if(!uploadedFiles.some(f=>f.type==='URL'||f.type==='Text')){showInfoToast('Nothing to study yet: the link could not be read.');renderPasteList();return;}
   const btn=document.getElementById('pasteGenBtn');
   if(btn){btn.disabled=true;btn.textContent='⏳ Generating...';}
   // Build topic from pasted items
-  const topic=uploadedFiles.filter(f=>f.type==='URL'||f.type==='Text').map(f=>f.textContent||f.name).join('\n\n').slice(0,3000)||'Uploaded content';
+  const topic=uploadedFiles.filter(f=>f.type==='URL'||f.type==='Text').map(f=>f.type==='URL'?(f.title||f.name):(f.textContent||f.name)).join('\n\n').slice(0,3000)||'Uploaded content';
   const si=document.getElementById('studyInput');if(si&&!si.value)si.value=topic.slice(0,200);
   // Use default modes from prefs
   let modes;try{modes=JSON.parse(localStorage.getItem('sl-default-modes')||'[]');}catch(e){modes=[];}
@@ -9861,6 +9892,7 @@ async function wzModalGenerate() {
 
 // ---- Wizard Generate (standalone, builds 3-panel result) ----
 async function wzGenerate() {
+  try{await slLinksReady();}catch(e){}
   if (wzSelectedMethods.size === 0) return;
   const lang = (function(){ try { return JSON.parse(localStorage.getItem('sl-prefs')||'{}').language||'English'; } catch(e){ return 'English'; } })();
   const methods = [...wzSelectedMethods];
