@@ -2707,6 +2707,14 @@ body.sl-set-dragging .sl-folder-chip:not(.on){border-style:dashed}
 [data-theme="light"] .sl-ex-chip[aria-pressed="true"]{background:#7c5cfc;color:#fff}
 [data-theme="light"] .sl-ex-gap-line{color:#7a4206}
 [data-theme="light"] .sl-paste-link{color:#5b37d6}
+.sl-ex-task-text .why{font-size:12.5px;line-height:1.4;color:rgba(240,239,255,0.7);margin-top:3px}
+.sl-ex-focus{font-weight:500;color:rgba(240,239,255,0.55);font-size:.9em;margin-left:6px}
+.sl-ex-coach{display:flex;gap:12px;align-items:flex-start;margin:16px 0 4px;padding:13px 15px;border-radius:14px;background:rgba(124,92,252,0.1);border:1px solid rgba(124,92,252,0.35)}
+.sl-ex-coach{flex-direction:column;gap:4px}
+.sl-ex-coach b{font-size:14px;color:#f0efff}.sl-ex-coach p{margin:0;font-size:13.5px;line-height:1.5;color:rgba(240,239,255,0.8)}
+[data-theme="light"] .sl-ex-coach{background:#f2eeff;border-color:#cfc3fb}
+[data-theme="light"] .sl-ex-coach b{color:#15122a}[data-theme="light"] .sl-ex-coach p,[data-theme="light"] .sl-ex-task-text .why{color:#4a4566}
+[data-theme="light"] .sl-ex-focus{color:#6b6688}
 .grader-field-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;display:block}
 .grader-file-note{font-size:12px;font-weight:600;color:rgba(240,239,255,0.45);margin-top:6px;min-height:0}
@@ -6006,7 +6014,9 @@ function slBuildPlan(exam){
   const last=slAddDays(exam.date,-1);
   const span=Math.max(0,slDaysBetween(today,last));        // days we can schedule on, minus the final review day
   const workDays=Math.max(1,span);                          // days before "the day before"
-  const sets=exam.setIds.map(id=>studySets.find(s=>String(s.id)===String(id))).filter(slValidSet);
+  // Sets the outline stresses, or that the student keeps getting wrong, are learned first.
+  const sets=exam.setIds.map(id=>studySets.find(s=>String(s.id)===String(id))).filter(slValidSet)
+    .map((s,i)=>({s,i,p:slSetPriority(exam,s)})).sort((a,b)=>(b.p.stressed-a.p.stressed)||((b.p.missed>=3)-(a.p.missed>=3))||(b.p.missed-a.p.missed)||(a.i-b.i)).map(x=>x.s);
   const tasks=[];
   const learnSpan=Math.max(1,Math.ceil(workDays*0.5));
   sets.forEach((set,i)=>{
@@ -6034,6 +6044,83 @@ function slBuildPlan(exam){
   }
   return plan;
 }
+/* The plan, written on the device (no AI, no cost) the way a tutor would:
+   sets the student struggles with or the outline stresses go first, each
+   task says why and roughly how long, and the plan opens with a short
+   "how to study for this". */
+function slSetPriority(exam,set){
+  const missed=Object.values(slMissedAll()[set.id]||{}).filter(m=>!m.fixed).length;
+  const norm=x=>String(x||'').toLowerCase();
+  const nums=String(set.name).match(/\d+/g)||[];
+  const stressed=(exam.emphasis||[]).some(e=>{const en=norm(e);return en.includes(norm(set.name).slice(0,18))||nums.some(n=>new RegExp('(lecture|chapter|ch\\.?|unit|week|l)\\s*'+n+'\\b').test(en));});
+  return {missed,stressed,score:(stressed?100:0)+missed*3+slSetModes(set).size};
+}
+const SL_TASK_MIN={learn:{notes:40,tutor:40,summary:20,flashcards:25},review:{quiz:20,flashcards:15,fitb:15},test:{practicetest:40,quiz:20,fitb:15},final:45,mistakes:25,warmup:10};
+function slExamPlan(exam){
+  const plan=slBuildPlan(exam);
+  const sets=exam.setIds.map(id=>studySets.find(s=>String(s.id)===String(id))).filter(slValidSet);
+  const pri={};sets.forEach(s=>pri[s.id]=slSetPriority(exam,s));
+  plan.forEach(t=>{
+    const p=pri[t.setId]||{};
+    if(t.kind==='learn'){t.minutes=(SL_TASK_MIN.learn[t.mode]||30)+(/flashcards/.test(t.label)?10:0);
+      t.why=p.stressed?'Your outline says this is a focus, so it comes early.':p.missed>=3?'You’ve missed '+p.missed+' questions here, so it gets extra time.':'Learn it now so there’s time to review it before the exam.';
+      t.focus=t.setName;}
+    else if(t.kind==='review'){t.minutes=SL_TASK_MIN.review[t.mode]||20;t.why='Testing yourself a couple of days after learning makes it stick.';}
+    else if(t.kind==='test'){t.minutes=SL_TASK_MIN.test[t.mode]||25;t.why=t.mode==='practicetest'?'A full practice run shows what still needs work.':'A second round, closer to the exam, locks it in.';}
+    else if(t.kind==='final'){t.minutes=SL_TASK_MIN.final;t.why='Mixing every set is the closest thing to the real exam.';t.focus='Final review';}
+    else if(t.kind==='mistakes'){t.minutes=SL_TASK_MIN.mistakes;t.why='The questions you got wrong are the ones most likely to trip you up.';t.focus='Final review';}
+    else if(t.kind==='warmup'){t.minutes=SL_TASK_MIN.warmup;t.why='Wakes up your memory without tiring you out.';t.focus='Exam day';}
+  });
+  const byDay={};plan.forEach(t=>{(byDay[t.date]=byDay[t.date]||[]).push(t);});
+  Object.values(byDay).forEach(list=>{const f=(list.find(t=>t.focus)||{}).focus||'Review';list.forEach(t=>t.focus=f);});
+  return plan;
+}
+function slExamSummary(exam){
+  const sets=exam.setIds.map(id=>studySets.find(s=>String(s.id)===String(id))).filter(slValidSet);
+  if(!sets.length)return '';
+  const ranked=sets.map(s=>Object.assign({set:s},slSetPriority(exam,s))).sort((a,b)=>b.score-a.score);
+  const top=ranked[0];const left=slDaysBetween(slTodayKey(),exam.date);
+  let out='Learn each set once, then test yourself on it a few days later so it sticks.';
+  if(sets.length>1&&(top.stressed||top.missed>=3))out+=' Start with “'+top.set.name+'”'+(top.stressed?': your outline says it’s a focus.':': you’ve missed '+top.missed+' questions there.');
+  if(left<=3)out+=' Time is short, so each day packs in more.';
+  out+=' The day before is mixed review plus the questions you got wrong, and exam day is a short warm-up.';
+  return out;
+}
+/* Reads an exam outline on the device: finds lecture/chapter/unit/week
+   numbers (single, lists and ranges like "Lectures 17-22") and title words,
+   then picks the sets that match. Numbers the outline names that no set has
+   are listed as missing. Lines with %, "focus" or "emphasis" are the stress. */
+function slMatchOutline(outline,sets){
+  const KIND='(lectures?|lecs?|chapters?|chaps?|ch|units?|weeks?|modules?|l)';
+  const kindOf=w=>{w=w.toLowerCase();return /^(l|lecs?|lectures?)$/.test(w)?'lecture':/^ch/.test(w)?'chapter':/^unit/.test(w)?'unit':/^week/.test(w)?'week':'module';};
+  const want={};const add=(k,n)=>{(want[k]=want[k]||new Set()).add(n);};
+  const re=new RegExp('\\b'+KIND+'\\.?\\s*((?:\\d+\\s*(?:[-–—]|to|,|&|and)?\\s*)+)','gi');let m;
+  while((m=re.exec(outline))){const k=kindOf(m[1]);
+    m[2].replace(/(\d+)\s*(?:[-–—]|to)\s*(\d+)/gi,(x,a,b)=>{a=+a;b=+b;if(b>=a&&b-a<60)for(let i=a;i<=b;i++)add(k,i);return '';})
+        .replace(/\d+/g,x=>{add(k,+x);return '';});}
+  const setNums=s=>{const out={};const r2=new RegExp('\\b'+KIND+'\\.?\\s*(\\d+)','gi');let q;
+    while((q=r2.exec(s.name))){const k=kindOf(q[1]);(out[k]=out[k]||new Set()).add(+q[2]);}
+    if(!Object.keys(out).length){const lead=String(s.name).match(/^\s*(\d+)[.)\s]/);if(lead)out.any=new Set([+lead[1]]);}return out;};
+  const words=t=>String(t).toLowerCase().match(/[a-z]{5,}/g)||[];
+  const stop=new Set(['lecture','lectures','chapter','chapters','final','exam','midterm','covers','cover','including','material','questions','multiple','choice','section','topics','review','about','their','there','which','these','those','study','notes']);
+  const owords=new Set(words(outline).filter(w=>!stop.has(w)));
+  const covered=[];const found={};
+  sets.forEach(s=>{
+    const sn=setNums(s);let hit=false;
+    Object.keys(sn).forEach(k=>sn[k].forEach(n=>{
+      (k==='any'?Object.keys(want):[k]).forEach(kk=>{if(want[kk]&&want[kk].has(n)){hit=true;(found[kk]=found[kk]||new Set()).add(n);}});
+    }));
+    if(!hit){const sw=[...new Set(words(s.name+' '+(s.topics||[]).join(' ')).filter(w=>!stop.has(w)))];
+      const overlap=sw.filter(w=>owords.has(w)).length;if(!Object.keys(sn).length&&sw.length&&overlap>=Math.min(2,sw.length))hit=true;}
+    if(hit)covered.push(s.id);
+  });
+  const label={lecture:'Lecture',chapter:'Chapter',unit:'Unit',week:'Week',module:'Module'};
+  const missing=[];
+  Object.keys(want).forEach(k=>{const miss=[...want[k]].filter(n=>!(found[k]&&found[k].has(n))).sort((a,b)=>a-b);
+    let i=0;while(i<miss.length){let j=i;while(j+1<miss.length&&miss[j+1]===miss[j]+1)j++;missing.push(label[k]+(j>i?'s '+miss[i]+'–'+miss[j]:' '+miss[i]));i=j+1;}});
+  const emphasis=outline.split(/\n|\.\s+/).map(l=>l.trim()).filter(l=>l&&/%|focus|emphasi|worth|heavily|most of/i.test(l)).map(l=>l.slice(0,120)).slice(0,8);
+  return {covered,missing:missing.slice(0,20),emphasis};
+}
 function slExamProgress(exam,plan){const done=plan.filter(t=>exam.done&&exam.done[t.key]).length;return {done,total:plan.length};}
 
 /* Opens a set at the mode a task needs. */
@@ -6059,7 +6146,7 @@ function renderSlExamView(){
   if(!slExamOpenId){view.hidden=true;others.forEach(o=>o.style.display='');return;}
   others.forEach(o=>o.style.display='none');view.hidden=false;
   if(!exam){view.innerHTML='';slCloseExamPlanner();return;}
-  const plan=slBuildPlan(exam);const today=slTodayKey();
+  const plan=slExamPlan(exam);const today=slTodayKey();
   const left=slDaysBetween(today,exam.date);
   const prog=slExamProgress(exam,plan);
   const pct=prog.total?Math.round(100*prog.done/prog.total):0;
@@ -6071,9 +6158,9 @@ function renderSlExamView(){
   const todays=plan.filter(t=>(t.date===today)||(t.date<today&&!isDone(t)));
   const nextDay=plan.map(t=>t.date).filter(d=>d>today).sort()[0];
   const nexts=nextDay?plan.filter(t=>t.date===nextDay):[];
-  const row=t=>'<li class="sl-ex-task'+(isDone(t)?' done':'')+'"><label class="sl-ex-check"><input type="checkbox" '+(isDone(t)?'checked':'')+' onchange="slExamToggle(\''+exam.id+'\',\''+escHtml(t.key)+'\',this.checked)"><span class="box" aria-hidden="true"></span><span class="sr-only">Mark done</span></label><div class="sl-ex-task-text"><div class="what">'+escHtml(t.label)+'</div><div class="which">'+escHtml(t.kind==='mistakes'?'From all your quizzes and flashcards':(t.setName||''))+(t.date<today&&!isDone(t)?' · from '+slNiceDay(t.date).toLowerCase():'')+'</div></div>'+
+  const row=t=>'<li class="sl-ex-task'+(isDone(t)?' done':'')+'"><label class="sl-ex-check"><input type="checkbox" '+(isDone(t)?'checked':'')+' onchange="slExamToggle(\''+exam.id+'\',\''+escHtml(t.key)+'\',this.checked)"><span class="box" aria-hidden="true"></span><span class="sr-only">Mark done</span></label><div class="sl-ex-task-text"><div class="what">'+escHtml(t.label)+'</div><div class="which">'+escHtml(t.kind==='mistakes'?'From all your quizzes and flashcards':(t.setName||''))+(t.minutes?' · '+t.minutes+' min':'')+(t.date<today&&!isDone(t)?' · from '+slNiceDay(t.date).toLowerCase():'')+'</div>'+(t.why?'<div class="why">'+escHtml(t.why)+'</div>':'')+'</div>'+
     (t.kind==='mistakes'?'<button type="button" class="sl-ex-open" onclick="slMistakesReview(slExams().find(e=>e.id===\''+exam.id+'\').setIds,\'Your mistakes\')"'+(missN?'':' disabled')+'>Start</button>':'<button type="button" class="sl-ex-open" onclick="slOpenSetAt(\''+t.setId+'\',\''+t.mode+'\')">Start</button>')+'</li>';
-  const groupDays=list=>{const g={};list.forEach(t=>{(g[t.date]=g[t.date]||[]).push(t);});return Object.keys(g).sort().map(d=>'<div class="sl-ex-day"><div class="sl-ex-day-h">'+slNiceDay(d)+(d===exam.date?' · Exam day':'')+'</div><ul>'+g[d].map(row).join('')+'</ul></div>').join('');};
+  const groupDays=list=>{const g={};list.forEach(t=>{(g[t.date]=g[t.date]||[]).push(t);});return Object.keys(g).sort().map(d=>'<div class="sl-ex-day"><div class="sl-ex-day-h">'+slNiceDay(d)+(d===exam.date?' · Exam day':'')+(g[d][0].focus?' · '+escHtml(g[d][0].focus):'')+'</div><ul>'+g[d].map(row).join('')+'</ul></div>').join('');};
   const countdown=left>1?left+' days to go':left===1?'Exam tomorrow':left===0?'Exam today':'Exam done';
   const allDone=todays.length&&todays.every(isDone);
   view.innerHTML='<div class="sl-ex-top"><button type="button" class="ws-back" onclick="slCloseExamPlanner()" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>'+
@@ -6081,10 +6168,12 @@ function renderSlExamView(){
     '<button type="button" class="sl-set-card-menu" aria-label="Plan options" aria-haspopup="menu" onclick="slExamMenu(this,\''+exam.id+'\')"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>'+
     '<div class="sl-ex-prog" role="progressbar" aria-valuenow="'+pct+'" aria-valuemin="0" aria-valuemax="100" aria-label="Plan progress"><div style="width:'+pct+'%"></div></div>'+
     ((exam.missing&&exam.missing.length)?'<div class="sl-ex-gap-line">Not in your sets yet: <span class="sl-ex-gap-names"></span></div>':'')+
-    '<section class="sl-ex-sec today"><h3>Today</h3>'+(todays.length?'<ul>'+todays.map(row).join('')+'</ul>'+(allDone?'<p class="sl-ex-free">All done for today. Nice!</p>':''):'<p class="sl-ex-free">Nothing today. Enjoy the break!</p>')+'</section>'+
-    (nexts.length?'<section class="sl-ex-sec"><h3>'+slNiceDay(nextDay)+(nextDay===exam.date?' · Exam day':'')+'</h3><ul>'+nexts.map(row).join('')+'</ul></section>':'')+
+    '<div class="sl-ex-coach"><b>How to study for this</b><p class="sl-ex-coach-text"></p></div>'+
+    '<section class="sl-ex-sec today"><h3>Today'+(todays[0]&&todays[0].focus&&todays[0].date===today?' <span class="sl-ex-focus">'+escHtml(todays[0].focus)+'</span>':'')+'</h3>'+(todays.length?'<ul>'+todays.map(row).join('')+'</ul>'+(allDone?'<p class="sl-ex-free">All done for today. Nice!</p>':''):'<p class="sl-ex-free">Nothing today. Enjoy the break!</p>')+'</section>'+
+    (nexts.length?'<section class="sl-ex-sec"><h3>'+slNiceDay(nextDay)+(nextDay===exam.date?' · Exam day':'')+(nexts[0].focus?' <span class="sl-ex-focus">'+escHtml(nexts[0].focus)+'</span>':'')+'</h3><ul>'+nexts.map(row).join('')+'</ul></section>':'')+
     '<details class="sl-ex-sec past"><summary>See full plan</summary>'+groupDays(plan)+'</details>';
   view.querySelector('.sl-ex-name').textContent=exam.name;
+  const ct=view.querySelector('.sl-ex-coach-text');if(ct)ct.textContent=slExamSummary(exam);
   const gn=view.querySelector('.sl-ex-gap-names');if(gn)gn.textContent=exam.missing.join(', ');
 }
 
@@ -6135,23 +6224,16 @@ function slExamDialog(editId,presetFolder){
   let olMissing=ex&&ex.missing?ex.missing.slice():[],olEmphasis=ex&&ex.emphasis?ex.emphasis.slice():[],lastMatched='';
   nameI.value=ex?ex.name:(presetFolder||'');dateI.value=ex?ex.date:'';olI.value=ex&&ex.outline?ex.outline:'';
   const setTopics=s=>{const out=[];(s.sessions||[]).slice(0,1).forEach(se=>{if(se.topic)out.push(String(se.topic).slice(0,90));const h=String((se.tabs&&se.tabs.notes)||'');const re=/class="notes-(?:topic|editable-heading)"[^>]*>([^<]{2,90})</g;let m;while((m=re.exec(h))&&out.length<14)out.push(m[1].replace(/&amp;/g,'&').trim());});return [...new Set(out)];};
-  const matchOutline=async()=>{
+  const matchOutline=()=>{
     const outline=olI.value.trim();if(outline.length<15||outline===lastMatched)return;lastMatched=outline;
-    olStatus.textContent='Reading your outline…';olRes.textContent='';
-    try{
-      const r=await fetch('/.netlify/functions/exam-outline',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({outline,sets:sets.map(s=>({id:String(s.id),name:s.name,topics:setTopics(s)}))})});
-      const j=await r.json().catch(()=>({}));
-      if(r.status===401){slOpenAuth('signin');olStatus.textContent='Sign in to read outlines.';lastMatched='';return;}
-      if(!r.ok){olStatus.textContent=j.error||'Couldn’t read it. Tap your sets above instead.';lastMatched='';return;}
-      const cov=new Set(j.covered||[]);
-      chips.querySelectorAll('.sl-ex-chip').forEach(b=>b.setAttribute('aria-pressed',cov.has(b.dataset.id)?'true':'false'));
-      olMissing=j.missing||[];olEmphasis=j.emphasis||[];
-      olStatus.textContent=cov.size?'Picked '+cov.size+' set'+(cov.size>1?'s':'')+' for you.':'None of your sets match yet.';
-      if(olMissing.length){const d=document.createElement('div');d.className='sl-ex-ol-miss';d.textContent='Not in your sets yet: '+olMissing.join(', ');olRes.appendChild(d);}
-      if(!nameI.value.trim()){const first=outline.split('\n')[0].replace(/[:–—-].*$/,'').trim();if(first.length>=3&&first.length<=50)nameI.value=first;}
-    }catch(e){olStatus.textContent='Couldn’t reach StudLit. Check your connection.';lastMatched='';}
+    const r=slMatchOutline(outline,sets.map(s=>({id:String(s.id),name:s.name,topics:setTopics(s)})));
+    chips.querySelectorAll('.sl-ex-chip').forEach(b=>b.setAttribute('aria-pressed',r.covered.includes(b.dataset.id)?'true':'false'));
+    olMissing=r.missing;olEmphasis=r.emphasis;olRes.textContent='';
+    olStatus.textContent=r.covered.length?'Picked '+r.covered.length+' set'+(r.covered.length>1?'s':'')+' for you. Tap to change.':'Couldn’t match any sets. Tap the ones on your exam.';
+    if(olMissing.length){const d=document.createElement('div');d.className='sl-ex-ol-miss';d.textContent='Not in your sets yet: '+olMissing.join(', ');olRes.appendChild(d);}
+    if(!nameI.value.trim()){const first=outline.split('\n')[0].replace(/[:–—-].*$/,'').trim();if(first.length>=3&&first.length<=50)nameI.value=first;}
   };
-  let tmr=null;olI.addEventListener('input',()=>{clearTimeout(tmr);tmr=setTimeout(matchOutline,1200);});
+  let tmr=null;olI.addEventListener('input',()=>{clearTimeout(tmr);tmr=setTimeout(matchOutline,600);});
   olI.addEventListener('paste',()=>{clearTimeout(tmr);tmr=setTimeout(matchOutline,300);});
   w.querySelector('.sl-ex-ol-up').onclick=()=>olFile.click();
   olFile.onchange=async()=>{const f=olFile.files[0];olFile.value='';if(!f)return;olStatus.textContent='Reading '+f.name+'…';
@@ -6198,7 +6280,7 @@ function renderSlExamHome(){
   if(!exams.length){box.innerHTML='';box.hidden=true;return;}
   box.hidden=false;
   box.innerHTML=exams.slice(0,3).map(e=>{
-    const plan=slBuildPlan(e);const isDone=t=>!!(e.done&&e.done[t.key]);
+    const plan=slExamPlan(e);const isDone=t=>!!(e.done&&e.done[t.key]);
     const due=plan.filter(t=>t.date<=today&&!isDone(t));
     const left=slDaysBetween(today,e.date);
     const prog=slExamProgress(e,plan);
