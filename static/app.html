@@ -3326,7 +3326,7 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
             <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="font-size:30px"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
             <b>Drop your lecture here</b>
             <span>We read every slide, including the diagrams</span>
-            <span class="lp-chips"><span class="lp-chip">Lecture.pdf</span><span class="lp-chip">Slides.pptx</span><span class="lp-chip">Notes</span><span class="lp-chip">Photo of the board</span><span class="lp-chip">YouTube link</span></span>
+            <span class="lp-chips"><span class="lp-chip">Lecture.pdf</span><span class="lp-chip">Slides.pptx</span><span class="lp-chip">Notes</span><span class="lp-chip">Photo of the board</span><span class="lp-chip">Word doc</span></span>
           </button>
         </div>
         <div class="lp-pane" data-lp="notes"><div class="lp-demo">
@@ -3506,12 +3506,12 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
       <div class="sl-input-card" id="cardUpload" onclick="wzOpenUploadModal()">
         <div class="sl-input-card-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg></div>
         <div class="sl-input-card-title">Upload</div>
-        <div class="sl-input-card-sub">Image, file, audio, video</div>
+        <div class="sl-input-card-sub">PDF, slides, docs, photos</div>
       </div>
       <div class="sl-input-card" id="cardPaste" onclick="slOpenPanel('paste')">
-        <div class="sl-input-card-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></div>
+        <div class="sl-input-card-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M8 11h8M8 15h6"/></svg></div>
         <div class="sl-input-card-title">Paste</div>
-        <div class="sl-input-card-sub">YouTube, website, text</div>
+        <div class="sl-input-card-sub">Notes or any text</div>
       </div>
       <div class="sl-input-card" id="cardPodcast" onclick="slOpenPanel('podcast')">
         <div class="sl-input-card-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10a7 7 0 0 1-14 0M12 17v5"/></svg></div>
@@ -3528,15 +3528,15 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
           onclick="document.getElementById('fileInputMain').click()">
           <div class="sl-upload-zone-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/></svg></div>
           <div class="sl-upload-zone-title">Drop your lesson here</div>
-          <div class="sl-upload-zone-sub">Videos · Images · PDFs · Text files</div>
+          <div class="sl-upload-zone-sub">PDFs · Slides · Word docs · Photos · Text files</div>
           <div class="sl-upload-btns" onclick="event.stopPropagation()">
             <button class="sl-upload-btn" onclick="document.getElementById('fileInputMain').click()"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg> Files</button>
-            <button class="sl-upload-btn" onclick="document.getElementById('videoInputMain').click()"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="2"/><path d="M7 3v18M17 3v18M2 8h5M2 16h5M17 8h5M17 16h5M2 12h20"/></svg> Video</button>
+            <button class="sl-upload-btn" style="display:none" onclick="document.getElementById('videoInputMain').click()"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="2"/><path d="M7 3v18M17 3v18M2 8h5M2 16h5M17 8h5M17 16h5M2 12h20"/></svg> Video</button>
             <button class="sl-upload-btn" onclick="document.getElementById('imgInputMain').click()"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg> Photos</button>
             <button class="sl-upload-btn" onclick="document.getElementById('cameraInputMain').click()"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-3h6l2 3h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/></svg> Camera</button>
           </div>
         </div>
-        <input type="file" id="fileInputMain" style="display:none" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.rtf,.odt,.txt,.md,.html,.htm,.xml,.json,.yaml,.yml,.py,.js,.ts,.jsx,.tsx,.java,.c,.cpp,.cs,.go,.rb,.php,.swift,.kt,.rs,.sh,.sql,image/*,video/*" onchange="handleFileUpload(this)">
+        <input type="file" id="fileInputMain" style="display:none" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.rtf,.odt,.txt,.md,.html,.htm,.xml,.json,.yaml,.yml,.py,.js,.ts,.jsx,.tsx,.java,.c,.cpp,.cs,.go,.rb,.php,.swift,.kt,.rs,.sh,.sql,image/*" onchange="handleFileUpload(this)">
         <input type="file" id="videoInputMain" style="display:none" accept="video/*" onchange="handleFileUpload(this)">
         <input type="file" id="imgInputMain" style="display:none" accept="image/*" onchange="handleFileUpload(this)">
         <input type="file" id="cameraInputMain" style="display:none" accept="image/*" capture="environment" onchange="handleFileUpload(this)">
@@ -3585,12 +3585,15 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
     <!-- Paste/topic panel -->
     <div class="sl-input-panel" id="panelPaste">
       <div class="sl-panel-card">
-        <div class="paste-section-label"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg> URL</div>
+        <!-- Links are hidden for now: most lessons are slides behind a login or too
+             big for a link, and YouTube blocks servers. The reader (read-url) stays
+             ready if links come back. -->
+        <div hidden><div class="paste-section-label"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg> URL</div>
         <div class="sl-url-row">
           <input class="sl-url-input" id="lessonUrlInput" type="url" placeholder="Paste a URL…" onkeydown="if(event.key==='Enter')addUrlLesson()">
           <button class="sl-url-add" onclick="addUrlLesson()">Add</button>
-        </div>
-        <div class="paste-section-label" style="margin-top:14px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></svg> Notes</div>
+        </div></div>
+        <div class="paste-section-label"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></svg> Notes</div>
         <div class="paste-text-zone">
           <textarea class="paste-text-area" id="pasteTextInput"
             placeholder="Paste notes, paragraphs, or any text you want to study…"
@@ -3854,7 +3857,7 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
   <h2 class="lp-hd lp-h2s" id="lpFaqH">Questions</h2>
   <div class="lp-qs">
     <details class="lp-q"><summary>Is StudLit free?</summary><p>You can try it free, no card needed. Pro starts with a 3-day free trial, then costs $14.99 CAD a month or $99.99 CAD a year. You can cancel any time.</p></details>
-    <details class="lp-q"><summary>What can I upload?</summary><p>PDFs, PowerPoint slides, typed or handwritten notes, photos, YouTube links and web pages.</p></details>
+    <details class="lp-q"><summary>What can I upload?</summary><p>PDFs, PowerPoint slides, Word documents, typed or handwritten notes and photos (like a picture of the board). You can also paste text straight in.</p></details>
     <details class="lp-q"><summary>Does it make things up?</summary><p>Notes, quizzes and flashcards come only from your file, and each item is checked against the slide it cites before you see it. The tutor can add general background, and when it does, it is labelled as not from your file.</p></details>
     <details class="lp-q"><summary>How long does it take?</summary><p>Most lectures are ready in a few minutes. Long decks with lots of diagrams take a little longer.</p></details>
     <details class="lp-q"><summary>Does it work on my phone?</summary><p>Yes. Open StudLit in your phone’s browser and sign in.</p></details>
@@ -12237,7 +12240,7 @@ document.addEventListener('fullscreenchange', function() {
     <button class="wz-drop" id="wzDrop" onclick="document.getElementById('wzFileInputModal').click()" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="event.preventDefault();this.classList.remove('over');wzHandleModalFiles({files:event.dataTransfer.files,value:''})"><span class="wz-drop-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg></span><b>Click to upload, or drag and drop</b><span>PDF, PowerPoint, Word, text, images, audio or video</span></button>
     <div id="wzModalFileList"></div>
     <button class="wz-add-another-btn" id="wzAddAnother" onclick="document.getElementById('wzFileInputModal').click()">+ Add another file</button>
-    <input type="file" id="wzFileInputModal" style="display:none" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.rtf,.odt,.txt,.md,.html,.htm,.xml,.json,.yaml,.yml,.py,.js,.ts,.jsx,.tsx,.java,.c,.cpp,.cs,.go,.rb,.php,.swift,.kt,.rs,.sh,.sql,image/*,video/*" multiple onchange="wzHandleModalFiles(this)">
+    <input type="file" id="wzFileInputModal" style="display:none" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.rtf,.odt,.txt,.md,.html,.htm,.xml,.json,.yaml,.yml,.py,.js,.ts,.jsx,.tsx,.java,.c,.cpp,.cs,.go,.rb,.php,.swift,.kt,.rs,.sh,.sql,image/*" multiple onchange="wzHandleModalFiles(this)">
     <div class="wz-modal-footer">
       <button class="wz-modal-next-btn" id="wzModalNextBtn" onclick="wzGoStep2()" disabled>Next</button>
     </div>
