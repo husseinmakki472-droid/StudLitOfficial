@@ -155,7 +155,6 @@ const clock = s => { s = Math.floor(s); return Math.floor(s / 60) + ':' + String
 const YT_CLIENTS = [
   { name: 'ANDROID', id: '3', version: '20.10.38', ua: 'com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip', extra: { androidSdkVersion: 34 } },
   { name: 'IOS', id: '5', version: '20.10.4', ua: 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)', extra: { deviceMake: 'Apple', deviceModel: 'iPhone16,2', osName: 'iPhone', osVersion: '18.3.2.22D82' } },
-  { name: 'TVHTML5_SIMPLY_EMBEDDED_PLAYER', id: '85', version: '2.0', ua: UA, extra: {}, thirdParty: { embedUrl: 'https://www.youtube.com/' } },
 ];
 async function youtubeTracksViaApp(id) {
   let last = null;
@@ -172,6 +171,8 @@ async function youtubeTracksViaApp(id) {
       if (tracks.length) return { title: ((j.videoDetails || {}).title) || '', tracks };
       if (ps.status && ps.status !== 'OK') {
         const why = String(ps.reason || '') + ' ' + JSON.stringify(ps.errorScreen || '').slice(0, 300);
+        // A client YouTube has retired says "no longer supported": try the next.
+        if (/no longer supported/i.test(why)) { last = last || codeErr('yt_blocked'); continue; }
         last = codeErr(/bot/i.test(why) ? 'yt_blocked' : /private|age|inappropriate|sign in/i.test(why) ? 'yt_private' : 'yt_unavailable');
         last.detail = c.name + ': ' + ps.status + (ps.reason ? ' ' + String(ps.reason).slice(0, 80) : '');
         if (last.code === 'yt_private' || last.code === 'yt_unavailable') throw last;
