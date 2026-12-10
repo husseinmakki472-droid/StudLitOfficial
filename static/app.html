@@ -2570,6 +2570,76 @@ body.sl-set-dragging .sl-folder-chip:not(.on){border-style:dashed}
 [data-theme="light"] .sl-move-opt{background:#faf9fd;border-color:#e4e0f0;color:#15122a}
 [data-theme="light"] .sl-folder-new{color:#5b37d6}
 .sl-set-mode-more{font-variant-numeric:tabular-nums;opacity:.85}
+
+/* ── Exam planner ── */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.sl-folder-sep{width:1px;height:22px;background:rgba(255,255,255,0.12);margin:0 4px}
+.sl-exam-chip,.sl-exam-new{display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:13px;font-weight:700;padding:7px 12px;border-radius:999px;cursor:pointer}
+.sl-exam-chip{border:1px solid rgba(61,214,140,0.35);background:rgba(61,214,140,0.08);color:#d9fbe9;max-width:260px}
+.sl-exam-chip span:not(.n){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sl-exam-chip .n{font-size:11.5px;opacity:.7;font-variant-numeric:tabular-nums}
+.sl-exam-chip:hover{background:rgba(61,214,140,0.16)}
+.sl-exam-new{border:none;background:#7c5cfc;color:#fff}
+.sl-exam-new:hover{background:#8d70ff}
+.sl-exam-chip .ic,.sl-exam-new .ic{width:15px;height:15px}
+.sl-exam-chip:focus-visible,.sl-exam-new:focus-visible{outline:2px solid #a98bff;outline-offset:2px}
+.sl-ex-view{max-width:760px}
+.sl-ex-view[hidden]{display:none}
+.sl-ex-top{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.sl-ex-head{flex:1;min-width:0}
+.sl-ex-name{font-size:22px;font-weight:800;color:#f0efff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sl-ex-meta{font-size:13.5px;color:rgba(240,239,255,0.6);margin-top:2px}
+.sl-ex-prog{height:8px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden}
+.sl-ex-prog>div{height:100%;background:linear-gradient(90deg,#7c5cfc,#3dd68c);border-radius:999px;transition:width .3s}
+.sl-ex-prog-t{font-size:12.5px;color:rgba(240,239,255,0.55);margin:6px 0 18px;font-variant-numeric:tabular-nums}
+.sl-ex-sec{margin:0 0 22px}
+.sl-ex-sec h3,.sl-ex-sec summary{font-size:15px;font-weight:800;color:#f0efff;margin:0 0 10px}
+.sl-ex-sec summary{cursor:pointer;color:rgba(240,239,255,0.65)}
+.sl-ex-sec.catch h3{color:#ffb86b}
+.sl-ex-sec ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.sl-ex-day{margin-bottom:14px}
+.sl-ex-day-h{font-size:12.5px;font-weight:700;color:rgba(240,239,255,0.55);margin:0 0 7px}
+.sl-ex-task{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03)}
+.sl-ex-sec.today .sl-ex-task{border-color:rgba(124,92,252,0.35);background:rgba(124,92,252,0.07)}
+.sl-ex-sec.catch .sl-ex-task{border-color:rgba(255,184,107,0.35)}
+.sl-ex-task.done .what{text-decoration:line-through;opacity:.55}
+.sl-ex-check{position:relative;display:inline-flex;cursor:pointer}
+.sl-ex-check input{position:absolute;opacity:0;width:22px;height:22px;margin:0;cursor:pointer}
+.sl-ex-check .box{width:20px;height:20px;border-radius:6px;border:2px solid rgba(169,139,255,0.6);display:inline-block}
+.sl-ex-check input:checked+.box{background:#3dd68c;border-color:#3dd68c;box-shadow:inset 0 0 0 3px #0e0c1a}
+.sl-ex-check input:focus-visible+.box{outline:2px solid #a98bff;outline-offset:2px}
+.sl-ex-task-text{flex:1;min-width:0}
+.sl-ex-task-text .what{font-size:14px;font-weight:600;color:#f0efff}
+.sl-ex-task-text .which{font-size:12.5px;color:rgba(240,239,255,0.55);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sl-ex-open{font:inherit;font-size:13px;font-weight:700;padding:7px 14px;border-radius:10px;border:1px solid rgba(124,92,252,0.5);background:none;color:#c9b6ff;cursor:pointer;flex-shrink:0}
+.sl-ex-open:hover{background:rgba(124,92,252,0.15)}
+.sl-ex-free{font-size:13.5px;color:rgba(240,239,255,0.6);margin:0}
+.sl-ex-modal{max-width:480px}
+.sl-ex-field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.sl-ex-field>span{font-size:12.5px;font-weight:700;color:rgba(240,239,255,0.65)}
+.sl-ex-field input[type=date]{font:inherit;font-size:15px;color:#f0efff;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.15);border-radius:10px;padding:10px 12px;color-scheme:dark}
+.sl-ex-field input[type=text]{width:100%;box-sizing:border-box;font:inherit;font-size:15px;color:#f0efff;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.15);border-radius:10px;padding:11px 13px}
+.sl-ex-sets{max-height:38vh;overflow:auto;border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:6px 10px}
+.sl-ex-grp{padding:4px 0}
+.sl-ex-grp-h{display:flex;align-items:center;gap:8px;font-size:13px;color:#c9b6ff;padding:6px 0;cursor:pointer}
+.sl-ex-grp-h.plain{color:rgba(240,239,255,0.55);cursor:default}
+.sl-ex-set{display:flex;align-items:center;gap:9px;font-size:14px;color:#f0efff;padding:6px 0 6px 18px;cursor:pointer}
+.sl-ex-set input,.sl-ex-grp-h input{width:16px;height:16px;accent-color:#7c5cfc}
+.sl-ex-home-wrap{display:flex;flex-direction:column;gap:10px;margin:0 0 22px}
+.sl-ex-home-wrap[hidden]{display:none}
+.sl-ex-home{display:flex;align-items:center;gap:14px;width:100%;text-align:left;font:inherit;padding:14px 16px;border-radius:14px;border:1px solid rgba(124,92,252,0.3);background:linear-gradient(90deg,rgba(124,92,252,0.12),rgba(61,214,140,0.06));color:#f0efff;cursor:pointer}
+.sl-ex-home:hover{border-color:rgba(124,92,252,0.6)}
+.sl-ex-home:focus-visible{outline:2px solid #a98bff;outline-offset:2px}
+.sl-ex-home-l{flex:1;min-width:0}
+.sl-ex-home-n{font-size:15.5px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sl-ex-home-m{font-size:12.5px;color:rgba(240,239,255,0.6);margin-top:2px}
+.sl-ex-home-r{font-size:13px;font-weight:700;color:#3dd68c;flex-shrink:0}
+.sl-ex-home-r.due{color:#fff;background:#7c5cfc;padding:6px 12px;border-radius:999px}
+[data-theme="light"] .sl-ex-name,[data-theme="light"] .sl-ex-sec h3,[data-theme="light"] .sl-ex-task-text .what,[data-theme="light"] .sl-ex-home,[data-theme="light"] .sl-ex-set{color:#15122a}
+[data-theme="light"] .sl-ex-task{background:#fff;border-color:#e4e0f0}
+[data-theme="light"] .sl-ex-meta,[data-theme="light"] .sl-ex-task-text .which,[data-theme="light"] .sl-ex-home-m,[data-theme="light"] .sl-ex-day-h{color:#5d5874}
+[data-theme="light"] .sl-ex-field input{color:#15122a;background:#faf9fd;border-color:#dcd7ea;color-scheme:light}
+[data-theme="light"] .sl-exam-chip{color:#14653d;background:#e9faf1}
 .grader-field-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;display:block}
 .grader-file-note{font-size:12px;font-weight:600;color:rgba(240,239,255,0.45);margin-top:6px;min-height:0}
@@ -3452,6 +3522,7 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
     <button class="ws-back" onclick="slGo('study')" aria-label="Back to Study"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg> Back</button>
     <div class="ws-title">Your Study Sets</div>
   </div>
+  <div id="slExamView" class="sl-ex-view" hidden></div>
   <div id="slFolderBar" class="sl-folder-bar" role="toolbar" aria-label="Folders"></div>
   <div id="slFolderHead" class="sl-folder-head" hidden></div>
   <div id="slSetsGrid" class="sl-sets-grid">
@@ -3609,6 +3680,8 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
     </div>
   </div>
 
+  <!-- Exam plans: countdown and today's tasks -->
+  <div id="slExamHome" class="sl-ex-home-wrap" hidden></div>
   <!-- Recent Study Sets on home -->
   <div class="sl-home-sets-section" id="slHomeSetsSection">
     <div class="sl-home-sets-header">
@@ -5611,7 +5684,7 @@ function createNewSet(){const n=document.getElementById('newSetName').value.trim
 /* ── Folders for study sets ("Biology 1st year") ──────────────────────────
    A set's folder is a name stored on the set, so it syncs with the set.
    Folders with no sets yet are remembered on this device until used. */
-let slActiveFolder='';
+var slActiveFolder='';
 function slFolderNames(){
   let extra=[];try{extra=JSON.parse(localStorage.getItem('sl-folders')||'[]');}catch(e){}
   const names=new Set((Array.isArray(extra)?extra:[]).filter(Boolean));
@@ -5630,7 +5703,11 @@ function slRenderFolderBar(){
   const ico='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>';
   const chip=(key,label,n,icon)=>'<button type="button" class="sl-folder-chip'+(slActiveFolder===key?' on':'')+'" data-folder="'+escHtml(key)+'" aria-pressed="'+(slActiveFolder===key)+'" ondragover="slFolderDragOver(event)" ondragleave="this.classList.remove(\'drop\')" ondrop="slFolderDrop(event)">'+(icon||'')+'<span>'+escHtml(label)+'</span><span class="n">'+n+'</span></button>';
   bar.innerHTML=chip('','All sets',sets.length)+names.map(n=>chip(n,n,count(n),ico)).join('')+(names.length&&unsorted?chip('__none','Not in a folder',unsorted):'')+
-    '<button type="button" class="sl-folder-new" onclick="slNewFolderDialog()">+ New folder</button>';
+    '<button type="button" class="sl-folder-new" onclick="slNewFolderDialog()">+ New folder</button>'+
+    '<span class="sl-folder-sep" aria-hidden="true"></span>'+
+    slExams().filter(e=>e.date>=slTodayKey()).sort((a,b)=>a.date<b.date?-1:1).map(e=>'<button type="button" class="sl-exam-chip" data-exam="'+escHtml(e.id)+'"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span></span><span class="n">'+(slDaysBetween(slTodayKey(),e.date)||'today')+(slDaysBetween(slTodayKey(),e.date)?'d':'')+'</span></button>').join('')+
+    '<button type="button" class="sl-exam-new" onclick="slExamDialog(null, slActiveFolder&&slActiveFolder!==\'__none\'?slActiveFolder:null)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>Plan an exam</button>';
+  bar.querySelectorAll('.sl-exam-chip').forEach(b=>{const e=slExams().find(x=>x.id===b.dataset.exam);if(e)b.querySelector('span').textContent=e.name;b.onclick=()=>slShowExamPlanner(b.dataset.exam);});
   bar.querySelectorAll('.sl-folder-chip').forEach(b=>b.onclick=()=>{slActiveFolder=b.dataset.folder;renderSlSets();});
   const head=document.getElementById('slFolderHead');
   if(head){
@@ -5692,7 +5769,7 @@ function slFolderMenu(btn){
   const folder=slActiveFolder;if(!folder||folder==='__none')return;
   document.querySelectorAll('.sl-set-pop').forEach(p=>p.remove());
   const m=document.createElement('div');m.className='sl-set-pop';m.setAttribute('role','menu');
-  m.innerHTML='<button type="button" role="menuitem" data-a="rename">Rename folder</button><button type="button" role="menuitem" data-a="delete" class="danger">Delete folder</button>';
+  m.innerHTML='<button type="button" role="menuitem" data-a="plan">Plan an exam for this folder</button><button type="button" role="menuitem" data-a="rename">Rename folder</button><button type="button" role="menuitem" data-a="delete" class="danger">Delete folder</button>';
   document.body.appendChild(m);
   const r=btn.getBoundingClientRect();
   m.style.top=(r.bottom+6)+'px';m.style.left=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,r.right-m.offsetWidth))+'px';
@@ -5702,6 +5779,7 @@ function slFolderMenu(btn){
   setTimeout(()=>document.addEventListener('pointerdown',outside,true),0);
   m.addEventListener('keydown',e=>{if(e.key==='Escape'){close();btn.focus();}});
   m.addEventListener('click',e=>{const a=e.target.closest('button');if(!a)return;close();
+    if(a.dataset.a==='plan'){slExamDialog(null,folder);return;}
     if(a.dataset.a==='rename'){
       slPromptDialog('Rename folder',folder,'Save',v=>{
         if(v.toLowerCase()!==folder.toLowerCase()&&slFolderNames().some(n=>n.toLowerCase()===v.toLowerCase()))return 'You already have a folder called that.';
@@ -5732,6 +5810,214 @@ function slFolderDrop(e){
   const key=chip.dataset.folder;
   if(key==='')return;
   slMoveSet(id,key==='__none'?'':key);
+}
+
+
+/* ── Exam planner ─────────────────────────────────────────────────────────
+   A student names an exam, picks its date and the sets (or a folder) it
+   covers. StudLit spreads the work over the days left: learn each set
+   (notes, then flashcards), review it with the quiz a couple of days later,
+   test it with the practice test or fill-in-the-blanks, a mixed review the
+   day before, and a light warm-up on the day. Each task opens the right
+   mode of the right set. Missed tasks move to today as catch-up.
+   Plans are kept on this device. */
+function slExams(){try{const a=JSON.parse(localStorage.getItem('sl-exams')||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
+function slSaveExams(a){try{localStorage.setItem('sl-exams',JSON.stringify(a));}catch(e){}}
+function slDayKey(d){const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');}
+function slDayFromKey(k){const [y,m,d]=String(k).split('-').map(Number);return new Date(y,m-1,d);}
+function slTodayKey(){return slDayKey(new Date());}
+function slDaysBetween(a,b){return Math.round((slDayFromKey(b)-slDayFromKey(a))/86400000);}
+function slAddDays(k,n){const d=slDayFromKey(k);d.setDate(d.getDate()+n);return slDayKey(d);}
+function slNiceDay(k){
+  const diff=slDaysBetween(slTodayKey(),k);
+  if(diff===0)return 'Today';if(diff===1)return 'Tomorrow';if(diff===-1)return 'Yesterday';
+  return slDayFromKey(k).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+}
+function slSetModes(set){
+  const m=new Set();(set&&set.sessions||[]).forEach(s=>{if(s.tabs)Object.keys(s.tabs).forEach(x=>m.add(x));else if(s.modes)String(s.modes).split('+').forEach(x=>{x=x.trim().toLowerCase().replace(/\s/g,'');if(x)m.add(x);});});
+  return m;
+}
+/* What each step of a set asks the student to do, given the modes it has. */
+function slExamSteps(set){
+  const m=slSetModes(set);const steps=[];
+  const learnMode=m.has('notes')?'notes':m.has('tutor')?'tutor':m.has('summary')?'summary':m.has('flashcards')?'flashcards':[...m][0];
+  if(learnMode)steps.push({kind:'learn',mode:learnMode,label:learnMode==='notes'?'Read the notes'+(m.has('flashcards')?', then go through the flashcards':''):learnMode==='tutor'?'Work through the tutor lesson':learnMode==='summary'?'Read the summary':'Go through the flashcards',gap:0});
+  const reviewMode=m.has('quiz')?'quiz':m.has('flashcards')?'flashcards':m.has('fitb')?'fitb':null;
+  if(reviewMode)steps.push({kind:'review',mode:reviewMode,label:reviewMode==='quiz'?'Take the quiz':reviewMode==='flashcards'?'Review the flashcards':'Do the fill in the blanks',gap:2});
+  const testMode=m.has('practicetest')?'practicetest':m.has('fitb')&&reviewMode!=='fitb'?'fitb':m.has('quiz')&&reviewMode!=='quiz'?'quiz':null;
+  if(testMode)steps.push({kind:'test',mode:testMode,label:testMode==='practicetest'?'Do the practice test':testMode==='fitb'?'Do the fill in the blanks':'Retake the quiz',gap:4});
+  return steps;
+}
+/* Builds the day-by-day plan. Learn tasks are spread over the first half of
+   the days, each later step lands a few days after the one before it (pulled
+   in when time is short), the day before is mixed review and the exam day
+   a warm-up. No day gets more than its share. */
+function slBuildPlan(exam){
+  const today=slDayKey(exam.created||Date.now());
+  const last=slAddDays(exam.date,-1);
+  const span=Math.max(0,slDaysBetween(today,last));        // days we can schedule on, minus the final review day
+  const workDays=Math.max(1,span);                          // days before "the day before"
+  const sets=exam.setIds.map(id=>studySets.find(s=>String(s.id)===String(id))).filter(slValidSet);
+  const tasks=[];
+  const learnSpan=Math.max(1,Math.ceil(workDays*0.5));
+  sets.forEach((set,i)=>{
+    const steps=slExamSteps(set);
+    const learnDay=Math.floor(i*learnSpan/Math.max(1,sets.length));
+    let prev=learnDay;
+    steps.forEach((st,si)=>{
+      let day=si===0?learnDay:prev+Math.max(1,Math.round(st.gap*Math.min(1,workDays/10)));
+      day=Math.min(day,workDays-1<0?0:workDays-1);
+      if(si>0&&day<=prev&&prev<workDays-1)day=prev+1;
+      prev=day;
+      tasks.push({key:set.id+':'+st.kind,setId:set.id,setName:set.name,mode:st.mode,kind:st.kind,label:st.label,day});
+    });
+  });
+  // Spread the load: a day over its share passes the extra to the next day.
+  const cap=Math.max(2,Math.ceil(tasks.length/workDays)+1);
+  const byDay={};tasks.sort((a,b)=>a.day-b.day||(a.kind==='learn'?-1:1));
+  tasks.forEach(t=>{let d=t.day;while((byDay[d]||0)>=cap&&d<workDays-1)d++;t.day=d;byDay[d]=(byDay[d]||0)+1;});
+  const plan=tasks.map(t=>Object.assign(t,{date:slAddDays(today,t.day)}));
+  if(sets.length){
+    const fcSets=sets.filter(s=>slSetModes(s).has('flashcards'));
+    plan.push({key:'final:review',kind:'final',label:'Mixed review: flashcards from every set'+(sets.some(s=>slSetModes(s).has('practicetest'))?', then one practice test':''),date:span>=1?last:exam.date,setId:(fcSets[0]||sets[0]).id,setName:sets.length>1?sets.length+' sets':sets[0].name,mode:fcSets.length?'flashcards':'quiz',multi:sets.map(s=>s.id)});
+    if(slDaysBetween(today,exam.date)>=1)plan.push({key:'examday',kind:'warmup',label:'Warm up: skim your notes’ key terms for 10 minutes. You’ve got this.',date:exam.date,setId:sets[0].id,setName:sets.length>1?sets.length+' sets':sets[0].name,mode:slSetModes(sets[0]).has('notes')?'notes':[...slSetModes(sets[0])][0]});
+  }
+  return plan;
+}
+function slExamProgress(exam,plan){const done=plan.filter(t=>exam.done&&exam.done[t.key]).length;return {done,total:plan.length};}
+
+/* Opens a set at the mode a task needs. */
+function slOpenSetAt(setId,mode){
+  const set=studySets.find(s=>String(s.id)===String(setId));
+  if(!set){showInfoToast('That set was deleted. Edit the plan to update it.');return;}
+  slOpenSet(set.id);
+  setTimeout(()=>{try{if(typeof wzResultTabs!=='undefined'&&wzResultTabs[mode])wzShowTab(mode);}catch(e){}},300);
+}
+
+/* ── Planner screen (inside Your Study Sets) ── */
+var slExamOpenId=null;
+function slShowExamPlanner(id){
+  slExamOpenId=id||null;
+  try{switchWsTab('sets');}catch(e){}
+  renderSlExamView();
+}
+function slCloseExamPlanner(){slExamOpenId=null;renderSlExamView();try{renderSlSets();}catch(e){}}
+function renderSlExamView(){
+  const view=document.getElementById('slExamView');if(!view)return;
+  const others=['slFolderBar','slFolderHead','slSetsGrid'].map(i=>document.getElementById(i)).filter(Boolean);
+  const exams=slExams();
+  const exam=exams.find(e=>e.id===slExamOpenId);
+  if(!slExamOpenId){view.hidden=true;others.forEach(o=>o.style.display='');return;}
+  others.forEach(o=>o.style.display='none');view.hidden=false;
+  if(!exam){view.innerHTML='';slCloseExamPlanner();return;}
+  const plan=slBuildPlan(exam);const today=slTodayKey();
+  const left=slDaysBetween(today,exam.date);
+  const prog=slExamProgress(exam,plan);
+  const pct=prog.total?Math.round(100*prog.done/prog.total):0;
+  const isDone=t=>!!(exam.done&&exam.done[t.key]);
+  const missed=plan.filter(t=>t.date<today&&!isDone(t));
+  const todays=plan.filter(t=>t.date===today);
+  const upcoming=plan.filter(t=>t.date>today);
+  const past=plan.filter(t=>t.date<today&&isDone(t));
+  const row=t=>'<li class="sl-ex-task'+(isDone(t)?' done':'')+'"><label class="sl-ex-check"><input type="checkbox" '+(isDone(t)?'checked':'')+' onchange="slExamToggle(\''+exam.id+'\',\''+escHtml(t.key)+'\',this.checked)"><span class="box" aria-hidden="true"></span><span class="sr-only">Mark done</span></label><div class="sl-ex-task-text"><div class="what">'+escHtml(t.label)+'</div><div class="which">'+escHtml(t.setName||'')+'</div></div><button type="button" class="sl-ex-open" onclick="slOpenSetAt(\''+t.setId+'\',\''+t.mode+'\')">Open</button></li>';
+  const groupDays=list=>{const g={};list.forEach(t=>{(g[t.date]=g[t.date]||[]).push(t);});return Object.keys(g).sort().map(d=>'<div class="sl-ex-day"><div class="sl-ex-day-h">'+slNiceDay(d)+(d===exam.date?' · Exam day':'')+'</div><ul>'+g[d].map(row).join('')+'</ul></div>').join('');};
+  const countdown=left>1?left+' days to go':left===1?'Exam is tomorrow':left===0?'Exam is today':'Exam has passed';
+  view.innerHTML='<div class="sl-ex-top"><button type="button" class="ws-back" onclick="slCloseExamPlanner()" aria-label="Back to study sets"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>'+
+    '<div class="sl-ex-head"><div class="sl-ex-name"></div><div class="sl-ex-meta">'+countdown+' · '+slDayFromKey(exam.date).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})+'</div></div>'+
+    '<button type="button" class="sl-set-card-menu" aria-label="Exam plan options" aria-haspopup="menu" onclick="slExamMenu(this,\''+exam.id+'\')"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>'+
+    '<div class="sl-ex-prog" role="progressbar" aria-valuenow="'+pct+'" aria-valuemin="0" aria-valuemax="100" aria-label="Plan progress"><div style="width:'+pct+'%"></div></div><div class="sl-ex-prog-t">'+prog.done+' of '+prog.total+' tasks done</div>'+
+    (!plan.length?'<div class="sl-sets-empty">None of this plan’s sets exist any more. Use ⋯ → Edit plan to pick sets.</div>':'')+
+    (missed.length?'<section class="sl-ex-sec catch"><h3>Catch up</h3><ul>'+missed.map(row).join('')+'</ul></section>':'')+
+    (todays.length?'<section class="sl-ex-sec today"><h3>Today</h3><ul>'+todays.map(row).join('')+'</ul></section>':(left>0&&plan.length&&!missed.length?'<section class="sl-ex-sec today"><h3>Today</h3><p class="sl-ex-free">Nothing planned today. Ahead of schedule? Open any set and review its flashcards.</p></section>':''))+
+    (upcoming.length?'<section class="sl-ex-sec"><h3>Coming up</h3>'+groupDays(upcoming)+'</section>':'')+
+    (past.length?'<details class="sl-ex-sec past"><summary>Done earlier ('+past.length+')</summary>'+groupDays(past)+'</details>':'');
+  view.querySelector('.sl-ex-name').textContent=exam.name;
+}
+function slExamToggle(id,key,on){
+  const exams=slExams();const e=exams.find(x=>x.id===id);if(!e)return;
+  e.done=e.done||{};if(on)e.done[key]=Date.now();else delete e.done[key];
+  slSaveExams(exams);renderSlExamView();try{renderSlExamHome();}catch(_){}
+}
+function slExamMenu(btn,id){
+  document.querySelectorAll('.sl-set-pop').forEach(p=>p.remove());
+  const m=document.createElement('div');m.className='sl-set-pop';m.setAttribute('role','menu');
+  m.innerHTML='<button type="button" role="menuitem" data-a="edit">Edit plan</button><button type="button" role="menuitem" data-a="delete" class="danger">Delete plan</button>';
+  document.body.appendChild(m);
+  const r=btn.getBoundingClientRect();m.style.top=(r.bottom+6)+'px';m.style.left=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,r.right-m.offsetWidth))+'px';
+  m.querySelector('button').focus();
+  const close=()=>{m.remove();document.removeEventListener('pointerdown',outside,true);};
+  const outside=e=>{if(!m.contains(e.target))close();};
+  setTimeout(()=>document.addEventListener('pointerdown',outside,true),0);
+  m.addEventListener('keydown',e=>{if(e.key==='Escape'){close();btn.focus();}});
+  m.addEventListener('click',e=>{const a=e.target.closest('button');if(!a)return;close();
+    if(a.dataset.a==='edit')slExamDialog(id);
+    else{const all=slExams();const i=all.findIndex(x=>x.id===id);if(i<0)return;const gone=all.splice(i,1)[0];slSaveExams(all);slCloseExamPlanner();renderSlExamHome();
+      slActionToast('Deleted plan “'+gone.name+'”','Undo',()=>{const a2=slExams();a2.splice(i,0,gone);slSaveExams(a2);renderSlExamHome();slShowExamPlanner(gone.id);},8000);}
+  });
+}
+/* Create or edit a plan: name, date, and the sets it covers (by folder). */
+function slExamDialog(editId,presetFolder){
+  const exams=slExams();const ex=editId?exams.find(e=>e.id===editId):null;
+  const sets=studySets.filter(slValidSet);
+  if(!sets.length){showInfoToast('Make a study set first, then plan your exam.');return;}
+  document.querySelectorAll('.sl-modal-wrap').forEach(x=>x.remove());
+  const w=document.createElement('div');w.className='sl-modal-wrap';
+  const tomorrow=slAddDays(slTodayKey(),1);
+  const chosen=new Set(ex?ex.setIds.map(String):presetFolder?sets.filter(s=>s.folder===presetFolder).map(s=>String(s.id)):[]);
+  const groups={};sets.forEach(s=>{(groups[s.folder||'']=groups[s.folder||'']||[]).push(s);});
+  const names=Object.keys(groups).sort((a,b)=>!a?1:!b?-1:a.localeCompare(b));
+  const list=names.map(f=>'<div class="sl-ex-grp">'+(f?'<label class="sl-ex-grp-h"><input type="checkbox" data-folder="'+escHtml(f)+'"> <b></b></label>':(names.length>1?'<div class="sl-ex-grp-h plain">Not in a folder</div>':''))+
+    groups[f].map(s=>'<label class="sl-ex-set"><input type="checkbox" value="'+escHtml(String(s.id))+'" data-in="'+escHtml(f)+'"'+(chosen.has(String(s.id))?' checked':'')+'><span></span></label>').join('')+'</div>').join('');
+  w.innerHTML='<div class="sl-modal sl-ex-modal" role="dialog" aria-modal="true" aria-labelledby="slExTitle"><h3 id="slExTitle">'+(ex?'Edit exam plan':'Plan an exam')+'</h3>'+
+    '<label class="sl-ex-field"><span>Exam name</span><input type="text" id="slExName" maxlength="60" placeholder="e.g. BIOL 2111 Midterm"></label>'+
+    '<label class="sl-ex-field"><span>Exam date</span><input type="date" id="slExDate" min="'+tomorrow+'"></label>'+
+    '<div class="sl-ex-field"><span>Sets it covers</span><div class="sl-ex-sets">'+list+'</div></div>'+
+    '<div class="sl-modal-err" role="alert"></div><div class="sl-modal-btns"><button type="button" class="ghost">Cancel</button><button type="button" class="primary">'+(ex?'Save plan':'Make my plan')+'</button></div></div>';
+  document.body.appendChild(w);
+  // Names come from the student: set as text, never as HTML.
+  w.querySelectorAll('.sl-ex-grp-h input[data-folder]').forEach(cb=>{cb.parentNode.querySelector('b').textContent=cb.dataset.folder;});
+  w.querySelectorAll('.sl-ex-set input').forEach(cb=>{const s=sets.find(x=>String(x.id)===cb.value);cb.parentNode.querySelector('span').textContent=s?s.name:'';});
+  const nameI=w.querySelector('#slExName'),dateI=w.querySelector('#slExDate'),err=w.querySelector('.sl-modal-err');
+  nameI.value=ex?ex.name:(presetFolder?presetFolder+' exam':'');dateI.value=ex?ex.date:'';
+  const syncFolder=()=>w.querySelectorAll('.sl-ex-grp-h input[data-folder]').forEach(cb=>{const items=[...w.querySelectorAll('.sl-ex-set input')].filter(x=>x.dataset.in===cb.dataset.folder);const n=items.filter(x=>x.checked).length;cb.checked=n===items.length&&n>0;cb.indeterminate=n>0&&n<items.length;});
+  w.querySelectorAll('.sl-ex-grp-h input[data-folder]').forEach(cb=>cb.addEventListener('change',()=>{w.querySelectorAll('.sl-ex-set input').forEach(x=>{if(x.dataset.in===cb.dataset.folder)x.checked=cb.checked;});syncFolder();}));
+  w.querySelectorAll('.sl-ex-set input').forEach(x=>x.addEventListener('change',syncFolder));syncFolder();
+  (ex||presetFolder?dateI:nameI).focus();
+  const close=()=>w.remove();
+  const save=()=>{
+    const name=String(nameI.value||'').replace(/\s+/g,' ').trim().slice(0,60);
+    const date=dateI.value;const ids=[...w.querySelectorAll('.sl-ex-set input:checked')].map(x=>x.value);
+    if(!name){err.textContent='Give the exam a name.';nameI.focus();return;}
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){err.textContent='Pick the exam date.';dateI.focus();return;}
+    if(date<=slTodayKey()&&!(ex&&ex.date===date)){err.textContent='Pick a date after today.';dateI.focus();return;}
+    if(!ids.length){err.textContent='Pick at least one study set.';return;}
+    const all=slExams();
+    if(ex){const e=all.find(x=>x.id===ex.id);Object.assign(e,{name,date,setIds:ids});if(e.created&&slDayKey(e.created)>slTodayKey())e.created=Date.now();}
+    else all.push({id:'ex'+Date.now().toString(36),name,date,setIds:ids,created:Date.now(),done:{}});
+    // Re-planning starts from today, keeping what was already ticked off.
+    const e2=ex?all.find(x=>x.id===ex.id):all[all.length-1];if(ex)e2.created=Date.now();
+    slSaveExams(all);close();renderSlExamHome();slShowExamPlanner(e2.id);
+    showInfoToast(ex?'Plan updated':'Your plan is ready');
+  };
+  w.querySelector('.primary').onclick=save;w.querySelector('.ghost').onclick=close;
+  w.addEventListener('pointerdown',e=>{if(e.target===w)close();});
+  w.addEventListener('keydown',e=>{if(e.key==='Escape')close();if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.type!=='checkbox')save();});
+}
+/* Home: the next exam's countdown and today's tasks. */
+function renderSlExamHome(){
+  const box=document.getElementById('slExamHome');if(!box)return;
+  const today=slTodayKey();
+  const exams=slExams().filter(e=>e.date>=today).sort((a,b)=>a.date<b.date?-1:1);
+  if(!exams.length){box.innerHTML='';box.hidden=true;return;}
+  box.hidden=false;
+  box.innerHTML=exams.slice(0,3).map(e=>{
+    const plan=slBuildPlan(e);const isDone=t=>!!(e.done&&e.done[t.key]);
+    const due=plan.filter(t=>t.date<=today&&!isDone(t));
+    const left=slDaysBetween(today,e.date);
+    const prog=slExamProgress(e,plan);
+    return '<button type="button" class="sl-ex-home" onclick="slShowExamPlanner(\''+e.id+'\')"><div class="sl-ex-home-l"><div class="sl-ex-home-n"></div><div class="sl-ex-home-m">'+(left===0?'Exam today':left===1?'Exam tomorrow':left+' days to go')+' · '+prog.done+'/'+prog.total+' done</div></div><div class="sl-ex-home-r'+(due.length?' due':'')+'">'+(due.length?due.length+' to do today':'All caught up')+'</div></button>';
+  }).join('');
+  box.querySelectorAll('.sl-ex-home-n').forEach((el,i)=>{el.textContent=exams[i].name;});
 }
 
 /* ── Study set menu (⋯ on each card): Rename and Delete ── */
@@ -8334,6 +8620,7 @@ function slQuickMode(mode) {
 function renderSlSets(filter = '') {
   const grid = document.getElementById('slSetsGrid');
   if (!grid) return;
+  if (slExamOpenId) { renderSlExamView(); return; }
   const modeIcons = {notes:'📓',quiz:'📝',flashcards:'🃏',tutor:'🧑‍🏫',practicetest:'🎯',fitb:'✏️',summary:'📋',keyconcepts:'🔑',studyplan:'📊',solve:'🔍'};
   const modeNames = {notes:'Notes',quiz:'Quiz',flashcards:'Cards',tutor:'Tutor',practicetest:'Test',fitb:'Fill',summary:'Summary',keyconcepts:'Concepts',studyplan:'Plan',solve:'Solve'};
   slRenderFolderBar();
@@ -8382,6 +8669,7 @@ function renderSlSets(filter = '') {
 }
 
 function renderSlSetsHome() {
+  try{renderSlExamHome();}catch(e){}
   const homeGrid = document.getElementById('slSetsGridHome');
   const homeEmpty = document.getElementById('slSetsGridHomeEmpty');
   if (!homeGrid) return;
