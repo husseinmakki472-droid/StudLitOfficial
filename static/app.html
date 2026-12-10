@@ -2550,7 +2550,7 @@ body.wz-tab-drag-on,body.wz-tab-drag-on *{cursor:grabbing!important}
 .sl-folder-chip:focus-visible,.sl-folder-new:focus-visible{outline:2px solid #a98bff;outline-offset:2px}
 .sl-folder-new{font:inherit;font-size:13px;font-weight:700;padding:7px 12px;border-radius:999px;border:1px dashed rgba(169,139,255,0.5);background:none;color:#c9b6ff;cursor:pointer}
 .sl-folder-new:hover{background:rgba(124,92,252,0.12)}
-.sl-folder-head{display:flex;align-items:center;justify-content:space-between;margin:2px 0 14px}
+.sl-folder-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:2px 0 14px}
 .sl-folder-head[hidden]{display:none}
 .sl-folder-title{display:flex;align-items:center;gap:9px;font-size:20px;font-weight:800;color:#f0efff}
 .sl-folder-title .ic{width:20px;height:20px;color:#a98bff}
@@ -2709,8 +2709,33 @@ body.sl-set-dragging .sl-folder-chip:not(.on){border-style:dashed}
 [data-theme="light"] .sl-paste-link{color:#5b37d6}
 .sl-ex-task-text .why{font-size:12.5px;line-height:1.4;color:rgba(240,239,255,0.7);margin-top:3px}
 .sl-ex-focus{font-weight:500;color:rgba(240,239,255,0.55);font-size:.9em;margin-left:6px}
-.sl-ex-coach{display:flex;gap:12px;align-items:flex-start;margin:16px 0 4px;padding:13px 15px;border-radius:14px;background:rgba(124,92,252,0.1);border:1px solid rgba(124,92,252,0.35)}
-.sl-ex-coach{flex-direction:column;gap:4px}
+.sl-ex-coach{display:flex;flex-direction:column;gap:4px;margin:16px 0 4px;padding:13px 15px;border-radius:14px;background:rgba(124,92,252,0.1);border:1px solid rgba(124,92,252,0.35)}
+.sl-ex-coach.writing{flex-direction:row;align-items:center;gap:12px}
+.sl-ex-spin{width:18px;height:18px;flex-shrink:0;border-radius:50%;border:2.5px solid rgba(169,139,255,0.3);border-top-color:#a98bff;animation:slExSpin .8s linear infinite}
+@keyframes slExSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.sl-ex-spin{animation-duration:2.4s}}
+.sl-ex-coach-btns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.sl-ex-retry{font:inherit;font-size:13px;font-weight:700;padding:8px 14px;border-radius:10px;border:1px solid #7c5cfc;background:#7c5cfc;color:#fff;cursor:pointer}
+.sl-ex-retry.ghost{background:transparent;color:#c9b8ff;border-color:rgba(169,139,255,0.45)}
+.sl-ex-topics{margin:12px 0 0;border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:10px 14px}
+.sl-ex-topics summary{cursor:pointer;font-size:13.5px;font-weight:700;color:#f0efff}
+.sl-ex-topics summary span{font-weight:500;color:rgba(240,239,255,0.55);margin-left:6px}
+.sl-ex-topics ul{margin:8px 0 2px;padding-left:18px;font-size:13.5px;line-height:1.6;color:rgba(240,239,255,0.8)}
+.sl-ex-topics em{font-style:normal;font-size:11.5px;font-weight:700;color:#ffd08a;margin-left:4px}
+.sl-ex-mins{float:right;font-size:12px;font-weight:600;color:rgba(240,239,255,0.5)}
+.sl-ex-row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sl-folder-exams{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:10px}
+.sl-folder-exam{display:flex;align-items:center;gap:8px;font:inherit;font-size:13.5px;padding:9px 13px;border-radius:12px;border:1px solid rgba(124,92,252,0.45);background:rgba(124,92,252,0.12);color:#f0efff;cursor:pointer}
+.sl-folder-exam .ic{width:16px;height:16px;color:#a98bff}.sl-folder-exam .n{font-weight:700}.sl-folder-exam .m{color:rgba(240,239,255,0.6);font-size:12.5px}
+.sl-folder-exam:focus-visible{outline:2px solid #a98bff;outline-offset:2px}
+[data-theme="light"] .sl-folder-exam{background:#f2eeff;border-color:#cfc3fb;color:#15122a}[data-theme="light"] .sl-folder-exam .m{color:#6b6688}
+@media (max-width:480px){.sl-ex-row2{grid-template-columns:1fr}}
+.sl-ex-modal select{width:100%;font:inherit;font-size:14px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.04);color:#f0efff}
+.sl-ex-modal #slExAbout{min-height:110px}
+[data-theme="light"] .sl-ex-topics{border-color:#e2ddf0}[data-theme="light"] .sl-ex-topics summary{color:#15122a}[data-theme="light"] .sl-ex-topics ul{color:#3d3858}
+[data-theme="light"] .sl-ex-topics em{color:#9a5a00}[data-theme="light"] .sl-ex-mins{color:#6b6688}
+[data-theme="light"] .sl-ex-modal select{background:#fff;border-color:#dcd7ea;color:#15122a}
+[data-theme="light"] .sl-ex-retry.ghost{color:#5b37d6}
 .sl-ex-coach b{font-size:14px;color:#f0efff}.sl-ex-coach p{margin:0;font-size:13.5px;line-height:1.5;color:rgba(240,239,255,0.8)}
 [data-theme="light"] .sl-ex-coach{background:#f2eeff;border-color:#cfc3fb}
 [data-theme="light"] .sl-ex-coach b{color:#15122a}[data-theme="light"] .sl-ex-coach p,[data-theme="light"] .sl-ex-task-text .why{color:#4a4566}
@@ -5780,7 +5805,7 @@ function slRenderFolderBar(){
   bar.innerHTML=chip('','All sets',sets.length)+names.map(n=>chip(n,n,count(n),ico)).join('')+(names.length&&unsorted?chip('__none','Not in a folder',unsorted):'')+
     '<button type="button" class="sl-folder-new" onclick="slNewFolderDialog()">+ New folder</button>'+
     '<span class="sl-folder-sep" aria-hidden="true"></span>'+
-    slExams().filter(e=>e.date>=slTodayKey()).sort((a,b)=>a.date<b.date?-1:1).map(e=>'<button type="button" class="sl-exam-chip" data-exam="'+escHtml(e.id)+'"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span></span><span class="n">'+(slDaysBetween(slTodayKey(),e.date)||'today')+(slDaysBetween(slTodayKey(),e.date)?'d':'')+'</span></button>').join('')+
+    slExams().filter(e=>e.date>=slTodayKey()&&(!slActiveFolder||(slActiveFolder==='__none'&&!e.folder))).sort((a,b)=>a.date<b.date?-1:1).map(e=>'<button type="button" class="sl-exam-chip" data-exam="'+escHtml(e.id)+'"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span></span><span class="n">'+(slDaysBetween(slTodayKey(),e.date)||'today')+(slDaysBetween(slTodayKey(),e.date)?'d':'')+'</span></button>').join('')+
     '<button type="button" class="sl-exam-new" onclick="slExamDialog(null, slActiveFolder&&slActiveFolder!==\'__none\'?slActiveFolder:null)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>Plan an exam</button>';
   bar.querySelectorAll('.sl-exam-chip').forEach(b=>{const e=slExams().find(x=>x.id===b.dataset.exam);if(e)b.querySelector('span').textContent=e.name;b.onclick=()=>slShowExamPlanner(b.dataset.exam);});
   bar.querySelectorAll('.sl-folder-chip').forEach(b=>b.onclick=()=>{slActiveFolder=b.dataset.folder;renderSlSets();});
@@ -5790,6 +5815,14 @@ function slRenderFolderBar(){
       head.hidden=false;
       head.innerHTML='<div class="sl-folder-title">'+ico+'<span></span></div><button type="button" class="sl-set-card-menu" aria-label="Folder options" aria-haspopup="menu" onclick="slFolderMenu(this)"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>';
       head.querySelector('.sl-folder-title span').textContent=slActiveFolder;
+      // This folder's exams, right above its sets.
+      const today=slTodayKey();
+      const fx=slExams().filter(e=>e.folder===slActiveFolder&&e.date>=today).sort((a,b)=>a.date<b.date?-1:1);
+      if(fx.length){const box=document.createElement('div');box.className='sl-folder-exams';
+        fx.forEach(e=>{const l=slDaysBetween(today,e.date);const b=document.createElement('button');b.type='button';b.className='sl-folder-exam';
+          b.innerHTML='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span class="n"></span><span class="m">'+(l===0?'Exam today':l===1?'Exam tomorrow':l+' days to go')+'</span>';
+          b.querySelector('.n').textContent=e.name;b.onclick=()=>slShowExamPlanner(e.id);box.appendChild(b);});
+        head.appendChild(box);}
     }else{head.hidden=true;head.innerHTML='';}
   }
 }
@@ -5859,6 +5892,7 @@ function slFolderMenu(btn){
       slPromptDialog('Rename folder',folder,'Save',v=>{
         if(v.toLowerCase()!==folder.toLowerCase()&&slFolderNames().some(n=>n.toLowerCase()===v.toLowerCase()))return 'You already have a folder called that.';
         studySets.forEach(s=>{if(s.folder===folder)s.folder=v;});
+        {const ex=slExams();ex.forEach(e=>{if(e.folder===folder)e.folder=v;});slSaveExams(ex);}
         slSaveFolderList(slFolderNames().filter(n=>n!==folder).concat(v));
         slActiveFolder=v;saveSets();renderSlSets();showInfoToast('Folder renamed');
       });
@@ -5866,10 +5900,11 @@ function slFolderMenu(btn){
       // The sets stay; only the folder goes.
       const moved=studySets.filter(s=>s.folder===folder);
       moved.forEach(s=>{delete s.folder;});
+      const exAll=slExams();const movedEx=exAll.filter(e=>e.folder===folder).map(e=>e.id);exAll.forEach(e=>{if(e.folder===folder)delete e.folder;});slSaveExams(exAll);
       slSaveFolderList(slFolderNames().filter(n=>n!==folder));
       slActiveFolder='';saveSets();renderSlSets();
       slActionToast('Deleted folder “'+folder+'”'+(moved.length?' (its '+moved.length+' set'+(moved.length>1?'s are':' is')+' kept)':''),'Undo',()=>{
-        moved.forEach(s=>{s.folder=folder;});slSaveFolderList(slFolderNames().concat(folder));slActiveFolder=folder;saveSets();renderSlSets();
+        moved.forEach(s=>{s.folder=folder;});{const ex=slExams();ex.forEach(e=>{if(movedEx.includes(e.id))e.folder=folder;});slSaveExams(ex);}slSaveFolderList(slFolderNames().concat(folder));slActiveFolder=folder;saveSets();renderSlSets();
       },8000);
     }
   });
@@ -6057,6 +6092,11 @@ function slSetPriority(exam,set){
 }
 const SL_TASK_MIN={learn:{notes:40,tutor:40,summary:20,flashcards:25},review:{quiz:20,flashcards:15,fitb:15},test:{practicetest:40,quiz:20,fitb:15},final:45,mistakes:25,warmup:10};
 function slExamPlan(exam){
+  if(exam.plan&&Array.isArray(exam.plan.days)){
+    const out=[];exam.plan.days.forEach(d=>(d.tasks||[]).forEach((t,i)=>out.push({key:'p:'+d.date+':'+i,kind:'study',label:t.what,why:t.how||'',minutes:t.minutes||0,date:d.date,focus:d.focus||''})));
+    return out;
+  }
+  if(!Array.isArray(exam.setIds)||!exam.setIds.length)return [];
   const plan=slBuildPlan(exam);
   const sets=exam.setIds.map(id=>studySets.find(s=>String(s.id)===String(id))).filter(slValidSet);
   const pri={};sets.forEach(s=>pri[s.id]=slSetPriority(exam,s));
@@ -6146,37 +6186,48 @@ function renderSlExamView(){
   if(!slExamOpenId){view.hidden=true;others.forEach(o=>o.style.display='');return;}
   others.forEach(o=>o.style.display='none');view.hidden=false;
   if(!exam){view.innerHTML='';slCloseExamPlanner();return;}
-  const plan=slExamPlan(exam);const today=slTodayKey();
-  const left=slDaysBetween(today,exam.date);
+  const today=slTodayKey();const left=slDaysBetween(today,exam.date);
+  const countdown=left>1?left+' days to go':left===1?'Exam tomorrow':left===0?'Exam today':'Exam done';
+  const writing=!!slExamWriting[exam.id];
+  const legacy=!exam.about&&Array.isArray(exam.setIds)&&exam.setIds.length;
+  const plan=(exam.plan||legacy)?slExamPlan(exam):[];
   const prog=slExamProgress(exam,plan);
   const pct=prog.total?Math.round(100*prog.done/prog.total):0;
   const isDone=t=>!!(exam.done&&exam.done[t.key]);
-  const missN=slMissedFor(exam.setIds).length;
-  plan.forEach(t=>{if(t.kind==='mistakes')t.label='Redo the questions you got wrong'+(missN?' ('+missN+')':'');});
   // Today = today's tasks plus anything missed earlier. Then the next day
   // with tasks. Everything else waits behind "See full plan".
   const todays=plan.filter(t=>(t.date===today)||(t.date<today&&!isDone(t)));
   const nextDay=plan.map(t=>t.date).filter(d=>d>today).sort()[0];
   const nexts=nextDay?plan.filter(t=>t.date===nextDay):[];
-  const row=t=>'<li class="sl-ex-task'+(isDone(t)?' done':'')+'"><label class="sl-ex-check"><input type="checkbox" '+(isDone(t)?'checked':'')+' onchange="slExamToggle(\''+exam.id+'\',\''+escHtml(t.key)+'\',this.checked)"><span class="box" aria-hidden="true"></span><span class="sr-only">Mark done</span></label><div class="sl-ex-task-text"><div class="what">'+escHtml(t.label)+'</div><div class="which">'+escHtml(t.kind==='mistakes'?'From all your quizzes and flashcards':(t.setName||''))+(t.minutes?' · '+t.minutes+' min':'')+(t.date<today&&!isDone(t)?' · from '+slNiceDay(t.date).toLowerCase():'')+'</div>'+(t.why?'<div class="why">'+escHtml(t.why)+'</div>':'')+'</div>'+
-    (t.kind==='mistakes'?'<button type="button" class="sl-ex-open" onclick="slMistakesReview(slExams().find(e=>e.id===\''+exam.id+'\').setIds,\'Your mistakes\')"'+(missN?'':' disabled')+'>Start</button>':'<button type="button" class="sl-ex-open" onclick="slOpenSetAt(\''+t.setId+'\',\''+t.mode+'\')">Start</button>')+'</li>';
-  const groupDays=list=>{const g={};list.forEach(t=>{(g[t.date]=g[t.date]||[]).push(t);});return Object.keys(g).sort().map(d=>'<div class="sl-ex-day"><div class="sl-ex-day-h">'+slNiceDay(d)+(d===exam.date?' · Exam day':'')+(g[d][0].focus?' · '+escHtml(g[d][0].focus):'')+'</div><ul>'+g[d].map(row).join('')+'</ul></div>').join('');};
-  const countdown=left>1?left+' days to go':left===1?'Exam tomorrow':left===0?'Exam today':'Exam done';
+  const row=t=>{
+    const meta=[t.kind==='study'?'':(t.kind==='mistakes'?'From all your quizzes and flashcards':(t.setName||'')),t.minutes?t.minutes+' min':'',t.date<today&&!isDone(t)?'from '+slNiceDay(t.date).toLowerCase():''].filter(Boolean).join(' · ');
+    const btn=t.kind==='study'?'':t.kind==='mistakes'?'<button type="button" class="sl-ex-open" onclick="slMistakesReview(slExams().find(e=>e.id===\''+exam.id+'\').setIds,\'Your mistakes\')">Start</button>':'<button type="button" class="sl-ex-open" onclick="slOpenSetAt(\''+t.setId+'\',\''+t.mode+'\')">Start</button>';
+    return '<li class="sl-ex-task'+(isDone(t)?' done':'')+'"><label class="sl-ex-check"><input type="checkbox" '+(isDone(t)?'checked':'')+' onchange="slExamToggle(\''+exam.id+'\',\''+escHtml(t.key)+'\',this.checked)"><span class="box" aria-hidden="true"></span><span class="sr-only">Mark done</span></label><div class="sl-ex-task-text"><div class="what">'+escHtml(t.label)+'</div>'+(t.why?'<div class="why">'+escHtml(t.why)+'</div>':'')+(meta?'<div class="which">'+escHtml(meta)+'</div>':'')+'</div>'+btn+'</li>';
+  };
+  const dayHead=(d,list)=>slNiceDay(d)+(d===exam.date?' · Exam day':'')+(list[0]&&list[0].focus?' <span class="sl-ex-focus">'+escHtml(list[0].focus)+'</span>':'');
+  const mins=list=>{const m=list.reduce((n,t)=>n+(t.minutes||0),0);return m?'<span class="sl-ex-mins">'+(m>=60?Math.floor(m/60)+' h'+(m%60?' '+(m%60)+' min':''):m+' min')+'</span>':'';};
+  const groupDays=list=>{const g={};list.forEach(t=>{(g[t.date]=g[t.date]||[]).push(t);});return Object.keys(g).sort().map(d=>'<div class="sl-ex-day"><div class="sl-ex-day-h">'+dayHead(d,g[d])+mins(g[d])+'</div><ul>'+g[d].map(row).join('')+'</ul></div>').join('');};
   const allDone=todays.length&&todays.every(isDone);
+  const topics=(exam.plan&&exam.plan.topics)||[];
+  let body;
+  if(writing){
+    body='<div class="sl-ex-coach writing" role="status"><span class="sl-ex-spin" aria-hidden="true"></span><div><b>Writing your plan…</b><p>Going through everything on your exam and planning each day. Usually under a minute.</p></div></div>';
+  }else if(!plan.length){
+    body='<div class="sl-ex-coach"><b>'+(exam.planError?'Your plan didn’t finish':'No plan yet')+'</b><p>'+escHtml(exam.planError||'Tell us what’s on the exam and we’ll plan every day.')+'</p><div class="sl-ex-coach-btns"><button type="button" class="sl-ex-retry" onclick="slWriteExamPlan(\''+exam.id+'\')">Try again</button><button type="button" class="sl-ex-retry ghost" onclick="slExamDialog(\''+exam.id+'\')">Edit what’s on it</button></div></div>';
+  }else{
+    body='<div class="sl-ex-coach"><b>How to study for this</b><p class="sl-ex-coach-text"></p></div>'+
+      (topics.length?'<details class="sl-ex-topics"><summary>What’s on it <span>'+topics.length+' topic'+(topics.length>1?'s':'')+'</span></summary><ul>'+topics.map(t=>'<li>'+escHtml(t.name)+(t.heavy?' <em>big part</em>':'')+'</li>').join('')+'</ul></details>':'')+
+      '<section class="sl-ex-sec today"><h3>Today'+(todays[0]&&todays[0].date===today&&todays[0].focus?' <span class="sl-ex-focus">'+escHtml(todays[0].focus)+'</span>':'')+mins(todays)+'</h3>'+(todays.length?'<ul>'+todays.map(row).join('')+'</ul>'+(allDone?'<p class="sl-ex-free">All done for today. Nice!</p>':''):'<p class="sl-ex-free">Nothing today. Rest up!</p>')+'</section>'+
+      (nexts.length?'<section class="sl-ex-sec"><h3>'+dayHead(nextDay,nexts)+mins(nexts)+'</h3><ul>'+nexts.map(row).join('')+'</ul></section>':'')+
+      '<details class="sl-ex-sec past"><summary>See full plan</summary>'+groupDays(plan)+'</details>';
+  }
   view.innerHTML='<div class="sl-ex-top"><button type="button" class="ws-back" onclick="slCloseExamPlanner()" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>'+
     '<div class="sl-ex-head"><div class="sl-ex-name"></div><div class="sl-ex-meta">'+countdown+' · '+slDayFromKey(exam.date).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})+'</div></div>'+
     '<button type="button" class="sl-set-card-menu" aria-label="Plan options" aria-haspopup="menu" onclick="slExamMenu(this,\''+exam.id+'\')"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>'+
-    '<div class="sl-ex-prog" role="progressbar" aria-valuenow="'+pct+'" aria-valuemin="0" aria-valuemax="100" aria-label="Plan progress"><div style="width:'+pct+'%"></div></div>'+
-    ((exam.missing&&exam.missing.length)?'<div class="sl-ex-gap-line">Not in your sets yet: <span class="sl-ex-gap-names"></span></div>':'')+
-    '<div class="sl-ex-coach"><b>How to study for this</b><p class="sl-ex-coach-text"></p></div>'+
-    '<section class="sl-ex-sec today"><h3>Today'+(todays[0]&&todays[0].focus&&todays[0].date===today?' <span class="sl-ex-focus">'+escHtml(todays[0].focus)+'</span>':'')+'</h3>'+(todays.length?'<ul>'+todays.map(row).join('')+'</ul>'+(allDone?'<p class="sl-ex-free">All done for today. Nice!</p>':''):'<p class="sl-ex-free">Nothing today. Enjoy the break!</p>')+'</section>'+
-    (nexts.length?'<section class="sl-ex-sec"><h3>'+slNiceDay(nextDay)+(nextDay===exam.date?' · Exam day':'')+(nexts[0].focus?' <span class="sl-ex-focus">'+escHtml(nexts[0].focus)+'</span>':'')+'</h3><ul>'+nexts.map(row).join('')+'</ul></section>':'')+
-    '<details class="sl-ex-sec past"><summary>See full plan</summary>'+groupDays(plan)+'</details>';
+    (plan.length?'<div class="sl-ex-prog" role="progressbar" aria-valuenow="'+pct+'" aria-valuemin="0" aria-valuemax="100" aria-label="Plan progress"><div style="width:'+pct+'%"></div></div>':'')+body;
   view.querySelector('.sl-ex-name').textContent=exam.name;
-  const ct=view.querySelector('.sl-ex-coach-text');if(ct)ct.textContent=slExamSummary(exam);
-  const gn=view.querySelector('.sl-ex-gap-names');if(gn)gn.textContent=exam.missing.join(', ');
+  const ct=view.querySelector('.sl-ex-coach-text');if(ct)ct.textContent=exam.plan?exam.plan.summary:slExamSummary(exam);
 }
-
 function slExamToggle(id,key,on){
   const exams=slExams();const e=exams.find(x=>x.id===id);if(!e)return;
   e.done=e.done||{};if(on)e.done[key]=Date.now();else delete e.done[key];
@@ -6185,7 +6236,7 @@ function slExamToggle(id,key,on){
 function slExamMenu(btn,id){
   document.querySelectorAll('.sl-set-pop').forEach(p=>p.remove());
   const m=document.createElement('div');m.className='sl-set-pop';m.setAttribute('role','menu');
-  m.innerHTML='<button type="button" role="menuitem" data-a="edit">Edit plan</button><button type="button" role="menuitem" data-a="delete" class="danger">Delete plan</button>';
+  m.innerHTML='<button type="button" role="menuitem" data-a="rewrite">Rewrite plan</button><button type="button" role="menuitem" data-a="edit">Edit plan or folder</button><button type="button" role="menuitem" data-a="delete" class="danger">Delete plan</button>';
   document.body.appendChild(m);
   const r=btn.getBoundingClientRect();m.style.top=(r.bottom+6)+'px';m.style.left=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,r.right-m.offsetWidth))+'px';
   m.querySelector('button').focus();
@@ -6195,76 +6246,107 @@ function slExamMenu(btn,id){
   m.addEventListener('keydown',e=>{if(e.key==='Escape'){close();btn.focus();}});
   m.addEventListener('click',e=>{const a=e.target.closest('button');if(!a)return;close();
     if(a.dataset.a==='edit')slExamDialog(id);
+    else if(a.dataset.a==='rewrite'){const all=slExams();const e=all.find(x=>x.id===id);if(e&&e.about){delete e.plan;e.done={};slSaveExams(all);slWriteExamPlan(id);}else slExamDialog(id);}
     else{const all=slExams();const i=all.findIndex(x=>x.id===id);if(i<0)return;const gone=all.splice(i,1)[0];slSaveExams(all);slCloseExamPlanner();renderSlExamHome();
       slActionToast('Deleted plan “'+gone.name+'”','Undo',()=>{const a2=slExams();a2.splice(i,0,gone);slSaveExams(a2);renderSlExamHome();slShowExamPlanner(gone.id);},8000);}
   });
 }
-/* Create or edit a plan: name, date, and the sets it covers (by folder). */
+/* One screen: when it is, what's on it (typed, pasted or uploaded), and how
+   long the student can study a day. The plan is written from that alone. */
 function slExamDialog(editId,presetFolder){
   const exams=slExams();const ex=editId?exams.find(e=>e.id===editId):null;
-  const sets=studySets.filter(slValidSet);
-  if(!sets.length){showInfoToast('Make a study set first, then plan your exam.');return;}
   document.querySelectorAll('.sl-modal-wrap').forEach(x=>x.remove());
   const w=document.createElement('div');w.className='sl-modal-wrap';
   const tomorrow=slAddDays(slTodayKey(),1);
-  const chosen=new Set(ex?ex.setIds.map(String):presetFolder?sets.filter(s=>s.folder===presetFolder).map(s=>String(s.id)):[]);
   w.innerHTML='<div class="sl-modal sl-ex-modal" role="dialog" aria-modal="true" aria-labelledby="slExTitle"><h3 id="slExTitle">'+(ex?'Edit your exam':'Plan an exam')+'</h3>'+
     '<label class="sl-ex-field"><span>When is it?</span><input type="date" id="slExDate" min="'+tomorrow+'"></label>'+
-    '<div class="sl-ex-field"><span>What’s on it?</span><div class="sl-ex-chips" role="group" aria-label="Your study sets"></div>'+
-    '<div class="sl-ex-or">or paste the exam outline and we’ll pick them</div>'+
-    '<textarea id="slExOutline" rows="2" maxlength="15000" placeholder="e.g. Final covers Lectures 17–22 and Chapter 2"></textarea>'+
-    '<div class="sl-ex-ol-row"><button type="button" class="sl-ex-ol-up">Upload outline</button><input type="file" id="slExOutlineFile" accept=".pdf,.docx,.txt,.md" hidden><span class="sl-ex-ol-status" role="status"></span></div><div class="sl-ex-ol-res"></div></div>'+
+    '<label class="sl-ex-field"><span>What’s on it?</span><textarea id="slExAbout" rows="5" maxlength="12000" placeholder="e.g. Ecology final, Lectures 17–22: community ecology, succession, biodiversity. Lecture 20 is worth 30%. Multiple choice and short answer."></textarea></label>'+
+    '<div class="sl-ex-ol-row"><button type="button" class="sl-ex-ol-up">Upload exam outline</button><input type="file" id="slExOutlineFile" accept=".pdf,.docx,.txt,.md,image/*" hidden><span class="sl-ex-ol-status" role="status"></span></div>'+
+    '<div class="sl-ex-row2"><label class="sl-ex-field"><span>Study time a day</span><select id="slExMinutes"><option value="30">30 min</option><option value="60">1 hour</option><option value="90">1.5 hours</option><option value="120">2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option></select></label>'+
+    '<label class="sl-ex-field"><span>Folder <i>(optional)</i></span><select id="slExFolder"><option value="">No folder</option></select></label></div>'+
     '<label class="sl-ex-field"><span>Name <i>(optional)</i></span><input type="text" id="slExName" maxlength="60" placeholder="e.g. Ecology final"></label>'+
-    '<div class="sl-modal-err" role="alert"></div><div class="sl-modal-btns"><button type="button" class="ghost">Cancel</button><button type="button" class="primary">'+(ex?'Save':'Make my plan')+'</button></div></div>';
+    '<div class="sl-modal-err" role="alert"></div><div class="sl-modal-btns"><button type="button" class="ghost">Cancel</button><button type="button" class="primary">'+(ex?'Save and replan':'Make my plan')+'</button></div></div>';
   document.body.appendChild(w);
-  const chips=w.querySelector('.sl-ex-chips');
-  sets.forEach(s=>{const b=document.createElement('button');b.type='button';b.className='sl-ex-chip';b.dataset.id=String(s.id);b.setAttribute('aria-pressed',chosen.has(String(s.id))?'true':'false');b.textContent=s.name;b.onclick=()=>{b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='true'?'false':'true');};chips.appendChild(b);});
-  const nameI=w.querySelector('#slExName'),dateI=w.querySelector('#slExDate'),err=w.querySelector('.sl-modal-err');
-  const olI=w.querySelector('#slExOutline'),olFile=w.querySelector('#slExOutlineFile'),olStatus=w.querySelector('.sl-ex-ol-status'),olRes=w.querySelector('.sl-ex-ol-res');
-  let olMissing=ex&&ex.missing?ex.missing.slice():[],olEmphasis=ex&&ex.emphasis?ex.emphasis.slice():[],lastMatched='';
-  nameI.value=ex?ex.name:(presetFolder||'');dateI.value=ex?ex.date:'';olI.value=ex&&ex.outline?ex.outline:'';
-  const setTopics=s=>{const out=[];(s.sessions||[]).slice(0,1).forEach(se=>{if(se.topic)out.push(String(se.topic).slice(0,90));const h=String((se.tabs&&se.tabs.notes)||'');const re=/class="notes-(?:topic|editable-heading)"[^>]*>([^<]{2,90})</g;let m;while((m=re.exec(h))&&out.length<14)out.push(m[1].replace(/&amp;/g,'&').trim());});return [...new Set(out)];};
-  const matchOutline=()=>{
-    const outline=olI.value.trim();if(outline.length<15||outline===lastMatched)return;lastMatched=outline;
-    const r=slMatchOutline(outline,sets.map(s=>({id:String(s.id),name:s.name,topics:setTopics(s)})));
-    chips.querySelectorAll('.sl-ex-chip').forEach(b=>b.setAttribute('aria-pressed',r.covered.includes(b.dataset.id)?'true':'false'));
-    olMissing=r.missing;olEmphasis=r.emphasis;olRes.textContent='';
-    olStatus.textContent=r.covered.length?'Picked '+r.covered.length+' set'+(r.covered.length>1?'s':'')+' for you. Tap to change.':'Couldn’t match any sets. Tap the ones on your exam.';
-    if(olMissing.length){const d=document.createElement('div');d.className='sl-ex-ol-miss';d.textContent='Not in your sets yet: '+olMissing.join(', ');olRes.appendChild(d);}
-    if(!nameI.value.trim()){const first=outline.split('\n')[0].replace(/[:–—-].*$/,'').trim();if(first.length>=3&&first.length<=50)nameI.value=first;}
-  };
-  let tmr=null;olI.addEventListener('input',()=>{clearTimeout(tmr);tmr=setTimeout(matchOutline,600);});
-  olI.addEventListener('paste',()=>{clearTimeout(tmr);tmr=setTimeout(matchOutline,300);});
+  const nameI=w.querySelector('#slExName'),dateI=w.querySelector('#slExDate'),aboutI=w.querySelector('#slExAbout'),minI=w.querySelector('#slExMinutes'),err=w.querySelector('.sl-modal-err');
+  const olFile=w.querySelector('#slExOutlineFile'),olStatus=w.querySelector('.sl-ex-ol-status');
+  nameI.value=ex?ex.name:'';dateI.value=ex?ex.date:'';minI.value=String(ex&&ex.minutes||60);
+  const folI=w.querySelector('#slExFolder');
+  slFolderNames().forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n;folI.appendChild(o);});
+  {const o=document.createElement('option');o.value='__new';o.textContent='+ New folder…';folI.appendChild(o);}
+  const pre=ex?(ex.folder||''):(presetFolder||(slActiveFolder&&slActiveFolder!=='__none'?slActiveFolder:''));
+  folI.value=slFolderNames().includes(pre)?pre:'';let lastFolder=folI.value;
+  folI.onchange=()=>{if(folI.value!=='__new'){lastFolder=folI.value;return;}
+    const v=(prompt('Name the new folder (e.g. Biology)')||'').replace(/\s+/g,' ').trim().slice(0,40);
+    if(!v){folI.value=lastFolder;return;}
+    const existing=slFolderNames().find(n=>n.toLowerCase()===v.toLowerCase());
+    if(!existing){slSaveFolderList(slFolderNames().concat(v));const o=document.createElement('option');o.value=v;o.textContent=v;folI.insertBefore(o,folI.lastElementChild);}
+    folI.value=existing||v;lastFolder=folI.value;};
+  aboutI.value=ex?(ex.about||ex.outline||(ex.setIds||[]).map(id=>{const s=studySets.find(x=>String(x.id)===String(id));return s?s.name:'';}).filter(Boolean).join('\n')):'';
   w.querySelector('.sl-ex-ol-up').onclick=()=>olFile.click();
   olFile.onchange=async()=>{const f=olFile.files[0];olFile.value='';if(!f)return;olStatus.textContent='Reading '+f.name+'…';
     try{let t='';const n=f.name.toLowerCase();
-      if(n.endsWith('.pdf'))t=await extractPdfClientSide(f,{});else if(n.endsWith('.docx'))t=await extractDocxClientSide(f);else t=await f.text();
-      t=String(t||'').replace(/\[(?:Page|Slide) \d+\]\n?/g,'').trim();
-      if(!t){olStatus.textContent='No text in that file. Paste the outline instead.';return;}
-      olI.value=t.slice(0,15000);matchOutline();
-    }catch(e){olStatus.textContent='Couldn’t read that file. Paste it instead.';}};
+      if(n.endsWith('.pdf'))t=await extractPdfClientSide(f,{});
+      else if(n.endsWith('.docx'))t=await extractDocxClientSide(f);
+      else if(/^image\//.test(f.type)&&typeof extractImageText==='function')t=await extractImageText(f);
+      else if(/^image\//.test(f.type)){olStatus.textContent='Photos can’t be read here yet. Upload a PDF or type it in.';return;}
+      else t=await f.text();
+      t=String(t||'').replace(/\[(?:Page|Slide) \d+\]\n?/g,'').replace(/\n{3,}/g,'\n\n').trim();
+      if(!t){olStatus.textContent='No text in that file. Type what’s on the exam instead.';return;}
+      aboutI.value=(aboutI.value.trim()?aboutI.value.trim()+'\n\n':'')+t.slice(0,12000-aboutI.value.length-2);
+      olStatus.textContent='Added '+f.name+'.';
+      if(!nameI.value.trim()){const first=t.split('\n').map(x=>x.trim()).find(x=>x.length>=3&&x.length<=50);if(first)nameI.value=first;}
+    }catch(e){olStatus.textContent='Couldn’t read that file. Type what’s on the exam instead.';}};
   dateI.focus();
   const close=()=>w.remove();
   const save=()=>{
-    const date=dateI.value;const ids=[...chips.querySelectorAll('.sl-ex-chip[aria-pressed="true"]')].map(b=>b.dataset.id);
+    const date=dateI.value;const about=aboutI.value.trim();
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){err.textContent='Pick the exam date.';dateI.focus();return;}
     if(date<=slTodayKey()&&!(ex&&ex.date===date)){err.textContent='Pick a date after today.';dateI.focus();return;}
-    if(!ids.length){err.textContent='Tap at least one study set, or paste the outline.';return;}
-    const name=String(nameI.value||'').replace(/\s+/g,' ').trim().slice(0,60)||('Exam · '+slDayFromKey(date).toLocaleDateString(undefined,{month:'short',day:'numeric'}));
-    const olText=String(olI.value||'').trim().slice(0,15000);
+    if(about.length<3){err.textContent='Say what’s on the exam, or upload the outline.';aboutI.focus();return;}
+    const autoName=(()=>{const first=about.split('\n')[0].replace(/[:–—.,].*$/,'').trim();return first.length>=3&&first.length<=40?first:'Exam · '+slDayFromKey(date).toLocaleDateString(undefined,{month:'short',day:'numeric'});})();
+    const name=String(nameI.value||'').replace(/\s+/g,' ').trim().slice(0,60)||autoName;
+    const minutes=parseInt(minI.value,10)||60;const folder=folI.value&&folI.value!=='__new'?folI.value:'';
     const all=slExams();let e2;
-    if(ex){e2=all.find(x=>x.id===ex.id);Object.assign(e2,{name,date,setIds:ids,outline:olText,missing:olText?olMissing:[],emphasis:olText?olEmphasis:[],created:Date.now()});}
-    else{e2={id:'ex'+Date.now().toString(36),name,date,setIds:ids,created:Date.now(),done:{},outline:olText,missing:olText?olMissing:[],emphasis:olText?olEmphasis:[]};all.push(e2);}
+    if(ex){e2=all.find(x=>x.id===ex.id);const changed=e2.date!==date||e2.about!==about||(e2.minutes||60)!==minutes;
+      Object.assign(e2,{name,date,about,minutes,folder});if(!folder)delete e2.folder;delete e2.setIds;delete e2.outline;delete e2.missing;delete e2.emphasis;
+      if(changed){delete e2.plan;e2.done={};}}
+    else{e2={id:'ex'+Date.now().toString(36),name,date,about,minutes,created:Date.now(),done:{}};if(folder)e2.folder=folder;all.push(e2);}
     slSaveExams(all);close();renderSlExamHome();slShowExamPlanner(e2.id);
-    showInfoToast(ex?'Plan updated':'Your plan is ready');
+    if(!e2.plan)slWriteExamPlan(e2.id);
   };
   w.querySelector('.primary').onclick=save;w.querySelector('.ghost').onclick=close;
   w.addEventListener('pointerdown',e=>{if(e.target===w)close();});
   w.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
 }
+/* Asks the server to write the plan (gpt-4o-mini, a fraction of a cent). It
+   runs in the background; the page polls study-status like podcasts do. */
+const slExamWriting={};
+async function slWriteExamPlan(examId){
+  const exam=slExams().find(e=>e.id===examId);if(!exam||slExamWriting[examId])return;
+  const sig=exam.date+'|'+(exam.minutes||60)+'|'+exam.about;
+  slExamWriting[examId]=true;if(slExamOpenId===examId)renderSlExamView();
+  const requestId='exp-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
+  let result=null,error='';
+  try{
+    const r=await fetch('/.netlify/functions/exam-plan-background',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId,today:slTodayKey(),examDate:exam.date,examName:exam.name,about:exam.about,minutes:exam.minutes||60})});
+    if(r.status===401){slOpenAuth('signin');error='Sign in to plan an exam.';}
+    else for(let i=0;i<70;i++){
+      await new Promise(res=>setTimeout(res,i<4?4000:2500));
+      let st=null;try{st=await (await fetch('/.netlify/functions/study-status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId})})).json();}catch(e){continue;}
+      if(st&&st.status==='done'){result=st;break;}
+      if(st&&st.status==='error'){error=st.error||'';if(st.code==='auth'||st.code==='unauthorized')slOpenAuth('signin');break;}
+    }
+  }catch(e){error='Couldn’t reach StudLit. Check your connection and try again.';}
+  delete slExamWriting[examId];
+  const all=slExams();const e2=all.find(e=>e.id===examId);
+  if(e2&&e2.date+'|'+(e2.minutes||60)+'|'+e2.about===sig){
+    if(result&&Array.isArray(result.days)){e2.plan={summary:String(result.summary||''),topics:result.topics||[],days:result.days};delete e2.planError;}
+    else e2.planError=error||'It took too long. Try again.';
+    slSaveExams(all);renderSlExamHome();
+  }
+  if(slExamOpenId===examId)renderSlExamView();
+}
 
-/* Home: the next exam's countdown and today's tasks. */
-/* The Exam card on Study home: opens the next exam's plan, or starts one. */
 function slExamCardOpen(){
   const today=slTodayKey();
   const next=slExams().filter(e=>e.date>=today).sort((a,b)=>a.date<b.date?-1:1)[0];
