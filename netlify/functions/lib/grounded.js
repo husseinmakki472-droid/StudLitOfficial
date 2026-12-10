@@ -650,13 +650,14 @@ async function runGrounded(o) {
             '- Follow the source\'s own headings and order: one section per heading or slide topic. A section normally holds several points; never split one idea into its own tiny section.\n' +
             '- overview: ONE plain-language sentence giving the big idea of the section (it is shown as "In short"). Never begin with "This section".\n' +
             '- bullets: the main body. Each bullet teaches one point in one or two short sentences and starts with the key term in **bold**, then a colon. Example: "**Carrying capacity (K)**: the largest population the environment can sustain." The bold part is the term itself (a name or concept from the source), never a label that the sentence then repeats: not "**Chemical energy storage**: Photosynthesis stores chemical energy" but "**Photosynthesis**: stores chemical energy and adds biomass". Put every fact, number and step from the inventory in a bullet.\n' +
-            '- content: OPTIONAL. At most two short sentences that connect the bullets (how the ideas relate). Never repeat the overview or a bullet. Use "" when the bullets already say it all.\n' +
+            '- content: one to three sentences, written for a student who missed the lecture, that explain how this section\'s points fit together and what its heading means, using the source\'s own facts (e.g. "Because every energy conversion loses some heat (2nd law), the total amount of energy stays the same but less of it can do work: that loss of quality is entropy."). Never repeat the overview or a bullet. Use "" only for a section with a single point.\n' +
+            '- Write complete sentences that make sense on their own. Never copy slide fragments ("Relative humidity.", "Example: climate") and never write a bullet that only repeats its bold term.\n' +
             '- keyTerms: each definition from the source, word for word where possible.\n' +
             '- formulas: every equation or chemical reaction in the source (it has = or →), written exactly, with "where" lines explaining each symbol using the source\'s own words. A number or a fact is not a formula: it goes in a bullet. [] when there are none.\n' +
             '- table: whenever the source sets two or more things side by side on the same features (closed vs open systems, three types of boundary, r vs K strategies). Columns are the features; each row is one thing; every cell states only what the source says ("" when the source is silent). Otherwise null.\n' +
             '- examples: every example, case or named instance the source gives for this section (a place, species, event or object), each as a short sentence saying what it shows. Examples go here, not in the bullets. [] when it has none.\n' +
             '- Pictures: when a page includes "From the page image", teach what the picture shows (a pattern, a comparison, the parts it labels and what they do). Never describe its colours, legend, arrows or layout.\n' +
-            '- beyondSource: optional, rare. Only a short clarification genuinely needed to understand the source; each entry must say plainly that it is not from the material.\n' +
+            '- beyondSource: when the source names a term, process or example without explaining it (a slide that just says "Example: rain shadow"), add ONE short plain clarification so the student is not left guessing; each entry must say plainly that it is not from the material. Otherwise [].\n' +
             'TONE\n' +
             '- Short sentences, plain words, active voice. Explain the way a good tutor talks, not the way a textbook reads.\n' +
             '- No filler and no padding: never write "it is important to note", "plays a crucial role", "in conclusion", "this highlights" or sentences about why a topic matters unless the source says so.\n' +
@@ -1268,7 +1269,21 @@ function tidyNoteFields(s) {
     if (eq && CHEMISTRY.test(eq[1]) && !s.formulas.some(f => norm(f && f.expr || '') === norm(eq[1]))) { s.formulas.push({ expr: eq[1].trim(), where: [] }); return; }
     keep.push(t);
   });
-  s.bullets = keep;
+  // A bullet that only repeats its label ("**Relative humidity**: Relative
+  // humidity.") or says what another bullet already said is noise.
+  const said = [];
+  s.bullets = keep.filter(t => {
+    const m = String(t).match(/^\s*\*\*([^*]+)\*\*\s*:?\s*(.*)$/);
+    const label = m ? m[1] : '', body = (m ? m[2] : String(t)).trim();
+    const nb = norm(body), nl = norm(label);
+    if (!nb || nb === nl || (nl && nb.replace(nl, '').trim().length < 4)) return false;
+    if (said.some(x => x === nb || nearDuplicate(x, nb))) return false;
+    said.push(nb); return true;
+  });
+  if (Array.isArray(s.keyTerms)) s.keyTerms = s.keyTerms.filter(k => {
+    const d = norm((k && k.definition) || '');
+    return d && !said.some(x => x === d || x.includes(d) || nearDuplicate(x, d));
+  });
   s.formulas = s.formulas.filter(f => {
     const e = String((f && f.expr) || '').trim();
     if (!e) return false;
