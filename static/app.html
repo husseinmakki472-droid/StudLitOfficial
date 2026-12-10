@@ -2569,6 +2569,7 @@ body.sl-set-dragging .sl-folder-chip:not(.on){border-style:dashed}
 [data-theme="light"] .sl-folder-title{color:#15122a}
 [data-theme="light"] .sl-move-opt{background:#faf9fd;border-color:#e4e0f0;color:#15122a}
 [data-theme="light"] .sl-folder-new{color:#5b37d6}
+.sl-set-mode-more{font-variant-numeric:tabular-nums;opacity:.85}
 .grader-field-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;display:block}
 .grader-file-note{font-size:12px;font-weight:600;color:rgba(240,239,255,0.45);margin-top:6px;min-height:0}
@@ -5401,7 +5402,7 @@ function saveSets(){
    - Sets already in this browser before sync existed are uploaded to the
      first account that signs in here. If a different account signs in on the
      same browser, the previous account's sets are set aside, not shown. */
-const SL_SYNC={timer:null,running:false,again:false,lastFull:0,quiet:false};
+const SL_SYNC={timer:null,running:false,again:false,lastFull:0,quiet:false,broken:new Set()};
 function slSyncState(){try{return JSON.parse(localStorage.getItem('sl-sync')||'{}')}catch(e){return {}}}
 function slSyncSaveState(st){try{localStorage.setItem('sl-sync',JSON.stringify(st))}catch(e){}}
 function slSyncHash(obj){const t=JSON.stringify(obj);let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return (h>>>0).toString(36)+':'+t.length;}
@@ -5497,7 +5498,12 @@ async function slSyncRun(full){
         const got=await slSyncCall({action:'get',ids:queue.slice(0,40)});
         for(const id of Object.keys(got.sets||{})){
           try{
-            const set=await slUnpack(got.sets[id]);if(!slValidSet(set)||String(set.id)!==String(id))continue;
+            const set=await slUnpack(got.sets[id]);
+            // A copy online that isn't a usable set (no name or sessions, e.g.
+            // a half-written test entry) is removed from the account, so it
+            // can't come back and break the set list on another device.
+            if(!slValidSet(set)){SL_SYNC.broken.add(id);continue;}
+            if(String(set.id)!==String(id))continue;
             const i=studySets.findIndex(x=>x.id===id);
             if(i>=0)studySets[i]=set;else studySets.push(set);
             st.hashes[id]=slSyncHash(set);st.times[id]=(idx.sets[id]||{}).t||Date.now();changed=true;
@@ -5520,6 +5526,8 @@ async function slSyncRun(full){
     const put=[],deletes=[];
     const present=new Set(studySets.map(x=>x.id));
     Object.keys(st.hashes).forEach(id=>{if(!present.has(id)){deletes.push({id,t:now});st.deleted[id]=now;delete st.hashes[id];delete st.times[id];}});
+    SL_SYNC.broken.forEach(id=>{if(!present.has(id)&&!deletes.some(d=>d.id===id)){deletes.push({id,t:now});st.deleted[id]=now;}});
+    SL_SYNC.broken.clear();
     for(const set of studySets){
       if(!set||!set.id)continue;
       const h=slSyncHash(set);
@@ -8347,9 +8355,10 @@ function renderSlSets(filter = '') {
       if (s.tabs) Object.keys(s.tabs).forEach(m => allModes.add(m));
       else if (s.modes) s.modes.split('+').forEach(m => { if(m) allModes.add(m.trim().toLowerCase().replace(/\s/g,'')); });
     });
+    const moreModes = Math.max(0, allModes.size - 5);
     const modePills = [...allModes].slice(0,5).map(m =>
       `<span class="sl-set-mode-pill">${slIco(modeIcons[m])||'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>'} ${modeNames[m]||m}</span>`
-    ).join('');
+    ).join('') + (moreModes ? `<span class="sl-set-mode-pill sl-set-mode-more" title="${[...allModes].slice(5).map(m=>modeNames[m]||m).join(', ')}">+${moreModes}</span>` : '');
     return `<div class="sl-set-card" onclick="slOpenSet('${set.id}')" draggable="true" ondragstart="slSetDragStart(event,'${set.id}')" ondragend="slSetDragEnd()">
       <div class="sl-set-card-header">
         <div class="sl-set-card-title">${escHtml(set.name)}</div>
