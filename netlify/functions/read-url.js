@@ -80,7 +80,7 @@ async function safeFetch(rawUrl, opts) {
     clearTimeout(t);
     return { url, type: (res.headers.get('content-type') || '').toLowerCase(), buf: Buffer.concat(chunks) };
   }
-  throw codeErr('unreachable');
+  const e = codeErr('unreachable'); e.detail = 'too many redirects'; throw e;
 }
 
 const decode = t => String(t || '')
@@ -150,30 +150,51 @@ const clock = s => { s = Math.floor(s); return Math.floor(s / 60) + ':' + String
 // need a browser token. The Android app's player API returns caption tracks
 // that download without one. The key below is YouTube's public app key,
 // built into every copy of the app; it is not a StudLit secret.
+// Several of YouTube's own app clients are tried in turn: when one is asked
+// to "confirm you're not a bot" another often is not.
+const YT_CLIENTS = [
+  { name: 'ANDROID', id: '3', version: '20.10.38', ua: 'com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip', extra: { androidSdkVersion: 34 } },
+  { name: 'IOS', id: '5', version: '20.10.4', ua: 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)', extra: { deviceMake: 'Apple', deviceModel: 'iPhone16,2', osName: 'iPhone', osVersion: '18.3.2.22D82' } },
+  { name: 'TVHTML5_SIMPLY_EMBEDDED_PLAYER', id: '85', version: '2.0', ua: UA, extra: {}, thirdParty: { embedUrl: 'https://www.youtube.com/' } },
+];
 async function youtubeTracksViaApp(id) {
-  const res = await safeFetch('https://www.youtube.com/youtubei/v1/player?key=AIzaSyA8eiZmM1FaDVjRy-df2KTyQ_vz_yYM39w&prettyPrint=false', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'User-Agent': 'com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip', 'X-YouTube-Client-Name': '3', 'X-YouTube-Client-Version': '20.10.38' },
-    body: JSON.stringify({ videoId: id, context: { client: { clientName: 'ANDROID', clientVersion: '20.10.38', androidSdkVersion: 34, hl: 'en', gl: 'US' } }, contentCheckOk: true, racyCheckOk: true }),
-  });
-  const j = JSON.parse(page_text(res));
-  const st = (j.playabilityStatus || {}).status;
-  if (st && st !== 'OK' && st !== 'LIVE_STREAM_OFFLINE') { const e = codeErr(st === 'LOGIN_REQUIRED' ? 'yt_private' : 'yt_unavailable'); e.detail = st; throw e; }
-  const tracks = (((j.captions || {}).playerCaptionsTracklistRenderer || {}).captionTracks) || [];
-  return { title: ((j.videoDetails || {}).title) || '', tracks };
+  let last = null;
+  for (const c of YT_CLIENTS) {
+    try {
+      const res = await safeFetch('https://www.youtube.com/youtubei/v1/player?key=AIzaSyA8eiZmM1FaDVjRy-df2KTyQ_vz_yYM39w&prettyPrint=false', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': c.ua, 'X-YouTube-Client-Name': c.id, 'X-YouTube-Client-Version': c.version },
+        body: JSON.stringify(Object.assign({ videoId: id, context: { client: Object.assign({ clientName: c.name, clientVersion: c.version, hl: 'en', gl: 'US' }, c.extra) }, contentCheckOk: true, racyCheckOk: true }, c.thirdParty ? { context: { client: Object.assign({ clientName: c.name, clientVersion: c.version, hl: 'en', gl: 'US' }, c.extra), thirdParty: c.thirdParty } } : {})),
+      });
+      const j = JSON.parse(page_text(res));
+      const ps = j.playabilityStatus || {};
+      const tracks = (((j.captions || {}).playerCaptionsTracklistRenderer || {}).captionTracks) || [];
+      if (tracks.length) return { title: ((j.videoDetails || {}).title) || '', tracks };
+      if (ps.status && ps.status !== 'OK') {
+        const why = String(ps.reason || '') + ' ' + JSON.stringify(ps.errorScreen || '').slice(0, 300);
+        last = codeErr(/bot/i.test(why) ? 'yt_blocked' : /private|age|inappropriate|sign in/i.test(why) ? 'yt_private' : 'yt_unavailable');
+        last.detail = c.name + ': ' + ps.status + (ps.reason ? ' ' + String(ps.reason).slice(0, 80) : '');
+        if (last.code === 'yt_private' || last.code === 'yt_unavailable') throw last;
+        continue;
+      }
+      last = codeErr('no_captions'); last.detail = c.name + ': no tracks';
+    } catch (e) { if (e.code === 'yt_private' || e.code === 'yt_unavailable') throw e; last = e; }
+  }
+  throw last || codeErr('no_captions');
 }
 function page_text(res) { return res.buf.toString('utf8'); }
 
 async function readYoutube(id) {
   if (!/^[\w-]{6,20}$/.test(id)) throw codeErr('bad_url');
   let viaApp = null;
-  try { viaApp = await youtubeTracksViaApp(id); } catch (e) { if (e.code === 'yt_private' || e.code === 'yt_unavailable') throw e; }
+  let appErr = null;
+  try { viaApp = await youtubeTracksViaApp(id); } catch (e) { if (e.code === 'yt_private' || e.code === 'yt_unavailable') throw e; appErr = e; }
   if (viaApp && viaApp.tracks.length) return captionsToLesson(viaApp.title, viaApp.tracks);
   const page = await safeFetch('https://www.youtube.com/watch?v=' + id + '&hl=en', { headers: { Cookie: 'CONSENT=YES+1; SOCS=CAI' } });
   const html = page.buf.toString('utf8');
   const title = decode((html.match(/"title":"((?:[^"\\]|\\.)*)","lengthSeconds"/) || [, ''])[1].replace(/\\u0026/g, '&').replace(/\\"/g, '"')) || titleOf(html).replace(/ - YouTube$/, '');
   const m = html.match(/"captionTracks":(\[.*?\])\s*,\s*"audioTracks"/) || html.match(/"captionTracks":(\[.*?\])/);
-  if (!m) throw codeErr('no_captions');
+  if (!m) throw (appErr && appErr.code === 'yt_blocked') ? appErr : codeErr('no_captions');
   let tracks;
   try { tracks = JSON.parse(m[1].replace(/\\u0026/g, '&')); } catch (e) { throw codeErr('no_captions'); }
   if (!Array.isArray(tracks) || !tracks.length) throw codeErr('no_captions');
@@ -230,7 +251,8 @@ async function readUrl(raw) {
   const page = await safeFetch(u.href);
   const name = decodeURIComponent(page.url.pathname.split('/').pop() || page.url.hostname);
   if (page.type.includes('pdf') || /\.pdf$/i.test(page.url.pathname)) {
-    const r = await readPdf(page.buf);
+    let r;
+    try { r = await readPdf(page.buf); } catch (e) { if (e.code) throw e; const x = codeErr('bad_pdf'); x.detail = String(e.message || '').slice(0, 80); throw x; }
     return { kind: 'pdf', title: name, text: r.text, pageCount: r.pageCount };
   }
   if (page.type.includes('text/plain')) {
@@ -256,7 +278,9 @@ const MESSAGES = {
   too_big: 'That file is too big to read from a link (8 MB max). Download it and upload it instead.',
   no_text: 'No readable text was found on that page. It may need a login or build itself with code. Copy the text and paste it instead.',
   no_captions: 'That video has no captions to study from. Paste a transcript instead.',
+  bad_pdf: 'That PDF couldn\'t be read. Download it and upload it instead.',
   unsupported: 'That kind of link isn\'t supported yet. Links to web pages, PDFs and YouTube videos work.',
+  yt_blocked: 'YouTube isn\'t letting StudLit read this video automatically right now. On the video, click "…more" under the title, then "Show transcript", copy it and paste it here instead.',
   yt_private: 'That video needs a sign-in (it may be private or age-restricted), so it can\'t be read. Paste a transcript instead.',
   yt_unavailable: 'That video isn\'t available to read. Check the link, or paste a transcript instead.',
 };
@@ -277,4 +301,4 @@ const handler = async (event) => {
   }
 };
 
-module.exports = { handler, readUrl, articleText, titleOf, youtubeId, isPrivateIp, checkUrl, toPages };
+module.exports = { handler, readUrl, readPdf, articleText, titleOf, youtubeId, isPrivateIp, checkUrl, toPages };

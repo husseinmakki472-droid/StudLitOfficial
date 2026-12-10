@@ -9,6 +9,12 @@
 [functions.extract]
   external_node_modules = ["pdf-parse", "mammoth"]
 
+# Reads pasted links (web pages, YouTube captions, PDF links). Same PDF
+# reader as extract, which breaks if bundled.
+[functions.read-url]
+  external_node_modules = ["pdf-parse", "mammoth"]
+  timeout = 26
+
 [functions.study]
   timeout = 26
 
