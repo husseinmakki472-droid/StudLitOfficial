@@ -2629,6 +2629,15 @@ body.sl-set-dragging .sl-folder-chip:not(.on){border-style:dashed}
 .sl-ex-home-wrap[hidden]{display:none}
 .sl-ex-home{display:flex;align-items:center;gap:14px;width:100%;text-align:left;font:inherit;padding:14px 16px;border-radius:14px;border:1px solid rgba(124,92,252,0.3);background:linear-gradient(90deg,rgba(124,92,252,0.12),rgba(61,214,140,0.06));color:#f0efff;cursor:pointer}
 .sl-ex-home:hover{border-color:rgba(124,92,252,0.6)}
+.sl-ex-home-item{position:relative;display:flex;align-items:stretch}
+.sl-ex-home-item .sl-ex-home{padding-right:104px}
+.sl-ex-home-acts{position:absolute;right:10px;top:50%;transform:translateY(-50%);display:flex;gap:6px}
+.sl-ex-home-item .sl-ex-home-r{margin-right:0}
+.sl-ex-home-act{width:38px;height:38px;display:grid;place-items:center;border-radius:10px;border:1px solid rgba(255,255,255,0.14);background:rgba(15,13,32,0.7);color:rgba(240,239,255,0.8);cursor:pointer}
+.sl-ex-home-act:hover{border-color:rgba(169,139,255,0.6);color:#fff}
+.sl-ex-home-act.del:hover{border-color:rgba(255,107,107,0.6);color:#ff8a8a}
+.sl-ex-home-act:focus-visible{outline:2px solid #a98bff;outline-offset:2px}
+[data-theme="light"] .sl-ex-home-act{background:#fff;border-color:#dcd7ea;color:#4a4566}
 .sl-ex-home:focus-visible{outline:2px solid #a98bff;outline-offset:2px}
 .sl-ex-home-l{flex:1;min-width:0}
 .sl-ex-home-n{font-size:15.5px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -6161,6 +6170,14 @@ function slMatchOutline(outline,sets){
   const emphasis=outline.split(/\n|\.\s+/).map(l=>l.trim()).filter(l=>l&&/%|focus|emphasi|worth|heavily|most of/i.test(l)).map(l=>l.slice(0,120)).slice(0,8);
   return {covered,missing:missing.slice(0,20),emphasis};
 }
+/* Deletes an exam plan, with Undo. */
+function slDeleteExam(id){
+  const all=slExams();const i=all.findIndex(x=>x.id===id);if(i<0)return;
+  const gone=all.splice(i,1)[0];slSaveExams(all);
+  const wasOpen=slExamOpenId===id;if(wasOpen)slCloseExamPlanner();
+  renderSlExamHome();try{slRenderFolderBar();}catch(e){}
+  slActionToast('Deleted \u201c'+gone.name+'\u201d','Undo',()=>{const a2=slExams();a2.splice(i,0,gone);slSaveExams(a2);renderSlExamHome();try{slRenderFolderBar();}catch(e){}if(wasOpen)slShowExamPlanner(gone.id);},8000);
+}
 function slExamProgress(exam,plan){const done=plan.filter(t=>exam.done&&exam.done[t.key]).length;return {done,total:plan.length};}
 
 /* Opens a set at the mode a task needs. */
@@ -6247,8 +6264,7 @@ function slExamMenu(btn,id){
   m.addEventListener('click',e=>{const a=e.target.closest('button');if(!a)return;close();
     if(a.dataset.a==='edit')slExamDialog(id);
     else if(a.dataset.a==='rewrite'){const all=slExams();const e=all.find(x=>x.id===id);if(e&&e.about){delete e.plan;e.done={};slSaveExams(all);slWriteExamPlan(id);}else slExamDialog(id);}
-    else{const all=slExams();const i=all.findIndex(x=>x.id===id);if(i<0)return;const gone=all.splice(i,1)[0];slSaveExams(all);slCloseExamPlanner();renderSlExamHome();
-      slActionToast('Deleted plan “'+gone.name+'”','Undo',()=>{const a2=slExams();a2.splice(i,0,gone);slSaveExams(a2);renderSlExamHome();slShowExamPlanner(gone.id);},8000);}
+    else slDeleteExam(id);
   });
 }
 /* One screen: when it is, what's on it (typed, pasted or uploaded), and how
@@ -6366,7 +6382,9 @@ function renderSlExamHome(){
     const due=plan.filter(t=>t.date<=today&&!isDone(t));
     const left=slDaysBetween(today,e.date);
     const prog=slExamProgress(e,plan);
-    return '<button type="button" class="sl-ex-home" onclick="slShowExamPlanner(\''+e.id+'\')"><div class="sl-ex-home-l"><div class="sl-ex-home-n"></div><div class="sl-ex-home-m">'+(left===0?'Exam today':left===1?'Exam tomorrow':left+' days to go')+' · '+prog.done+'/'+prog.total+' done</div></div><div class="sl-ex-home-r'+(due.length?' due':'')+'">'+(due.length?due.length+' to do today':'All caught up')+'</div></button>';
+    return '<div class="sl-ex-home-item"><button type="button" class="sl-ex-home" onclick="slShowExamPlanner(\''+e.id+'\')"><div class="sl-ex-home-l"><div class="sl-ex-home-n"></div><div class="sl-ex-home-m">'+(left===0?'Exam today':left===1?'Exam tomorrow':left+' days to go')+' · '+prog.done+'/'+prog.total+' done</div></div><div class="sl-ex-home-r'+(due.length?' due':'')+'">'+(due.length?due.length+' to do today':'All caught up')+'</div></button>'+
+      '<div class="sl-ex-home-acts"><button type="button" class="sl-ex-home-act" aria-label="Edit exam" title="Edit" onclick="slExamDialog(\''+e.id+'\')"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>'+
+      '<button type="button" class="sl-ex-home-act del" aria-label="Delete exam" title="Delete" onclick="slDeleteExam(\''+e.id+'\')"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div></div>';
   }).join('');
   box.querySelectorAll('.sl-ex-home-n').forEach((el,i)=>{el.textContent=exams[i].name;});
 }
