@@ -3,6 +3,7 @@
 
 const { originAllowed, rateLimit } = require('./lib/guard');
 const { requirePlan, refund } = require('./lib/auth');
+const { recordCost } = require('./lib/costlog');
 const { AI_ERRORS, noteAiError, isFatalAiError } = require('./lib/grounded');
 
 // Whether a mode's result has anything a student can use. An empty quiz
@@ -1182,6 +1183,7 @@ const handler = async (event) => {
     costs.mapReused = !!(coverageReport && coverageReport.mapReused);
     costs.seconds = Math.round((Date.now() - startedAt) / 1000);
     console.log(JSON.stringify({ event: 'study_cost', requestId, modes: modesArr, costs }));
+    await recordCost('study', costs.total, { uid: gate && gate.user && gate.user.id, pages: coverageReport && coverageReport.pages && coverageReport.pages.total, modes: modesArr, seconds: costs.seconds });
     RUN_METER = null;
 
     await store.setJSON(requestId, { status: 'done', data: { topic: resolvedTopic, results: combinedResults, coverage: coverageReport || undefined, costs, failure }, flashcardStats: flashcardMeta || undefined }, { ttl: 7200 });

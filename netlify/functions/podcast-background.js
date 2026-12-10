@@ -14,6 +14,7 @@
 
 const crypto = require('crypto');
 const { requirePlan, refund, podcastUsage, recordPodcast } = require('./lib/auth');
+const { recordCost } = require('./lib/costlog');
 const { connectBlobs, blobStore } = require('./lib/blobs');
 const { usageCost } = require('./lib/grounded');
 
@@ -196,6 +197,7 @@ const handler = async (event) => {
       material: !!material,
     };
     console.log(JSON.stringify({ event: 'podcast_done', requestId, lines: lines.length, words: podcast.words, bytes: podcast.bytes, cost: Math.round(cost * 10000) / 10000 }));
+    await recordCost('podcast', cost, { uid });
     if (gate.user) await recordPodcast(gate.user.id);
     await save({ status: 'done', data: { podcast, costs: { total: Math.round(cost * 10000) / 10000 } } });
   } catch (e) {

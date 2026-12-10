@@ -14,6 +14,7 @@
 const { guard } = require('./lib/guard');
 const { requirePlan } = require('./lib/auth');
 const { blobStore, connectBlobs } = require('./lib/blobs');
+const { recordCost } = require('./lib/costlog');
 
 const DAY = 86400000;
 const isKey = k => /^\d{4}-\d{2}-\d{2}$/.test(String(k)) && !isNaN(Date.parse(k + 'T00:00:00Z'));
@@ -135,6 +136,7 @@ const handler = async (event) => {
       const { out, cost } = await callModel(buildPrompt(args), apiKey);
       const plan = cleanPlan(out, args);
       console.log(JSON.stringify({ event: 'exam_plan', ok: plan.ok, topics: plan.topics.length, days: plan.days.length, ms: Date.now() - t0, cost: Math.round(cost * 1e5) / 1e5 }));
+      await recordCost('exam-plan', cost, { uid: gate.user && gate.user.id });
       if (plan.ok) return save({ status: 'done', summary: plan.summary, topics: plan.topics, days: plan.days });
     } catch (e) { console.warn('exam-plan', e && e.message); }
   }

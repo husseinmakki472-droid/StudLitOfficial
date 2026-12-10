@@ -2746,6 +2746,15 @@ body.sl-set-dragging .sl-folder-chip:not(.on){border-style:dashed}
 .sl-ex-topics ul{margin:8px 0 2px;padding-left:18px;font-size:13.5px;line-height:1.6;color:rgba(240,239,255,0.8)}
 .sl-ex-topics em{font-style:normal;font-size:11.5px;font-weight:700;color:#ffd08a;margin-left:4px}
 .sl-ex-mins{float:right;font-size:12px;font-weight:600;color:rgba(240,239,255,0.5)}
+.sl-costs-top{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 10px}
+.sl-costs-top div{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08)}
+.sl-costs-top b{display:block;font-size:18px;color:#f0efff}.sl-costs-top span{font-size:12px;color:rgba(240,239,255,0.55)}
+.sl-costs-table{width:100%;border-collapse:collapse;font-size:13px}
+.sl-costs-table th,.sl-costs-table td{text-align:left;padding:7px 6px;border-bottom:1px solid rgba(255,255,255,0.07)}
+.sl-costs-table th{font-weight:600;color:rgba(240,239,255,0.55)}.sl-costs-table td{color:rgba(240,239,255,0.85)}
+.sl-costs-none{font-size:13px;color:rgba(240,239,255,0.6);margin:4px 0}
+[data-theme="light"] .sl-costs-top div{background:#f7f5ff;border-color:#e4ddff}[data-theme="light"] .sl-costs-top b{color:#15122a}
+[data-theme="light"] .sl-costs-table td{color:#2c2846}[data-theme="light"] .sl-costs-table th,[data-theme="light"] .sl-costs-top span,[data-theme="light"] .sl-costs-none{color:#6b6688}
 .sl-ex-tip{font-size:12.5px;line-height:1.45;color:rgba(240,239,255,0.55);margin:-4px 0 10px}
 [data-theme="light"] .sl-ex-tip{color:#6b6688}
 .sl-ex-row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -8641,13 +8650,13 @@ async function pasteGenerate(){
   const topicStr=topic;
   try{
     let resolvedTopic2=topic;let firstShown2=false;wzResultTabs={};
-    document.getElementById('wzResultTitleEl').textContent=resolvedTopic2;
+    document.getElementById('wzResultTitleEl').textContent=slGenTitle(resolvedTopic2);
     // Single job for every mode — the backend picks the model per mode, so
     // splitting the request only burned two of the user's hourly generations.
     const _shown2=new Set();
     function _showReady2(results,pt){
       if(!results)return;
-      if(pt&&pt!=='the uploaded content'){resolvedTopic2=pt;document.getElementById('wzResultTitleEl').textContent=resolvedTopic2;}
+      if(pt&&pt!=='the uploaded content'){resolvedTopic2=pt;document.getElementById('wzResultTitleEl').textContent=slGenTitle(resolvedTopic2);}
       Object.keys(results).forEach(mode=>{
         if(!slHasContent(mode,results[mode])||modes.indexOf(mode)===-1)return;
         if(_shown2.has(mode)){ slMergeLate(mode, results[mode]); return; }
@@ -8660,7 +8669,7 @@ async function pasteGenerate(){
     await runStudyJob({topic:topic,modes:modes,files:filesPayload,urls:[],difficulty:genDiff,language:genLang},setGenProgress,_showReady2).then(data=>{
       const _fail=slFailureOf(data);
       if(_fail){slShowSetFailure(modes,_fail);firstShown2=true;modes.forEach(m=>_shown2.add(m));return;}
-      if(data&&!data.error&&data.topic&&data.topic!=='the uploaded content'){resolvedTopic2=data.topic;document.getElementById('wzResultTitleEl').textContent=resolvedTopic2;}
+      if(data&&!data.error&&data.topic&&data.topic!=='the uploaded content'){resolvedTopic2=data.topic;document.getElementById('wzResultTitleEl').textContent=slGenTitle(resolvedTopic2);}
       modes.forEach(mode=>{
         if(_shown2.has(mode)){
           if(data&&!data.error&&data.results&&data.results[mode]) slMergeLate(mode, data.results[mode]);
@@ -8673,7 +8682,7 @@ async function pasteGenerate(){
       });
     });
     if(!firstShown2){document.getElementById('wzResultMain').innerHTML=slErrorHTML({},{where:'wizard',action:'slRetryAll()'});return;}
-    document.getElementById('wzResultTitleEl').textContent=resolvedTopic2;
+    document.getElementById('wzResultTitleEl').textContent=slGenTitle(resolvedTopic2);
     lastResult={topic:resolvedTopic2,modes:modes.join('+'),html:wzResultTabs[modes[0]]||''};
     try{wzFullContent=uploadedFiles.filter(f=>f.textContent).map(f=>f.textContent).join('\n\n')||topic||'';wzInitChat(wzFullContent);}catch(e){}
     slAutoSaveNewSet(resolvedTopic2);
@@ -9207,6 +9216,13 @@ function slSetAutoSave(on){try{localStorage.setItem('sl-autosave',on?'on':'off')
    Ecology.pdf" becomes "Lecture 7 - Population Ecology". Several files add
    "+ 2 more". Pasted text and links have no file name, so those keep the
    topic the AI found. The student can rename the set at any time. */
+/* The header while a set is being made: the saved set's name, else the
+   file's name (what the set will be called), else the topic. Section names
+   arriving with each mode no longer flash past. */
+function slGenTitle(topic){
+  try{if(typeof activeSetContext!=='undefined'&&activeSetContext&&activeSetContext.setName)return activeSetContext.setName;}catch(e){}
+  return slFileSetName()||topic||'Study Set';
+}
 function slFileSetName(){
   const files=(uploadedFiles||[]).filter(f=>f&&f.name&&f.type!=='URL'&&f.type!=='Text');
   if(!files.length)return '';
@@ -9432,6 +9448,25 @@ function openSettings() {
     sh.disabled=!on;sh.closest('.settings-row').style.opacity=on?'':'0.55';
     sub.textContent=on?'Your school appears under your nickname':'Sign in to show your school on the leaderboard';}catch(e){}
   if(slSyncUid()&&!window._lbMe)lbSyncMe();
+  slRenderCosts();
+}
+/* Owner only: the server answers 404 for everyone not in ADMIN_EMAILS. */
+async function slRenderCosts(){
+  const sec=document.getElementById('slCostsSection'),box=document.getElementById('slCosts');
+  if(!sec||!box)return;
+  if(!slSyncUid()){sec.hidden=true;return;}
+  try{
+    const r=await fetch('/.netlify/functions/costs',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"days":30}'});
+    if(!r.ok){sec.hidden=true;return;}
+    const c=await r.json();
+    const name={study:'Study sets','exam-plan':'Exam plans',podcast:'Podcasts'};
+    const money=x=>'$'+(x<0.1&&x>0?x.toFixed(3):x.toFixed(2));
+    const rows=Object.keys(c.byKind||{}).sort().map(k=>{const v=c.byKind[k];return '<tr><td>'+escHtml(name[k]||k)+'</td><td>'+v.runs+'</td><td>'+money(v.total)+'</td><td>'+money(v.average)+'</td></tr>';}).join('');
+    const today=(c.byDay||[]).slice(-1)[0]||{total:0,runs:0};
+    box.innerHTML='<div class="sl-costs-top"><div><b>'+money(c.total||0)+'</b><span>total</span></div><div><b>'+(c.runs||0)+'</b><span>runs</span></div><div><b>'+money(today.total||0)+'</b><span>today</span></div></div>'+
+      (rows?'<table class="sl-costs-table"><thead><tr><th>Feature</th><th>Runs</th><th>Total</th><th>Average</th></tr></thead><tbody>'+rows+'</tbody></table>':'<p class="sl-costs-none">Nothing recorded yet. Costs show up here after each study set, podcast and exam plan.</p>');
+    sec.hidden=false;
+  }catch(e){sec.hidden=true;}
 }
 function closeSettings() {
   document.getElementById('settingsOverlay').classList.remove('open');
@@ -10870,7 +10905,7 @@ async function wzGenerate() {
     let resolvedTopic = input || 'Study Set';
     let firstShown = false;
     wzResultTabs = {};
-    document.getElementById('wzResultTitleEl').textContent = resolvedTopic;
+    document.getElementById('wzResultTitleEl').textContent=slGenTitle(resolvedTopic);
 
     /* Render each mode the moment the backend publishes it, rather than making
        the student wait for every mode to finish. Renders once per mode — a
@@ -10880,7 +10915,7 @@ async function wzGenerate() {
       if(!results) return;
       if(partialTopic && partialTopic !== 'the uploaded content'){
         resolvedTopic = partialTopic;
-        document.getElementById('wzResultTitleEl').textContent = resolvedTopic;
+        document.getElementById('wzResultTitleEl').textContent=slGenTitle(resolvedTopic);
       }
       Object.keys(results).forEach(mode => {
         if(!slHasContent(mode, results[mode])) return;
@@ -10907,7 +10942,7 @@ async function wzGenerate() {
         if (data && !data.error && data.coverage) setTimeout(() => slAttachCoverage(data.coverage), 0);
         if (data && !data.error && data.topic && data.topic !== 'the uploaded content') {
           resolvedTopic = data.topic;
-          document.getElementById('wzResultTitleEl').textContent = resolvedTopic;
+          document.getElementById('wzResultTitleEl').textContent=slGenTitle(resolvedTopic);
         }
         batchModes.forEach(mode => {
           // Already on screen from a partial update — re-rendering would reset
@@ -10932,7 +10967,7 @@ async function wzGenerate() {
       document.getElementById('wzResultMain').innerHTML = slErrorHTML({}, {where:'wzGenerate', action:'slRetryAll()'});
       return;
     }
-    document.getElementById('wzResultTitleEl').textContent = resolvedTopic;
+    document.getElementById('wzResultTitleEl').textContent=slGenTitle(resolvedTopic);
     lastResult = { topic: resolvedTopic, modes: methods.join('+'), html: wzResultTabs[methods[0]] || '' };
     updateSaveSelect();
     wzApplySetContext();
@@ -12825,6 +12860,11 @@ document.addEventListener('fullscreenchange', function() {
         <button class="btn-settings-change" onclick="slSendPasswordReset()">Change Password</button>
       </div>
       
+    </div>
+
+    <div class="settings-section" id="slCostsSection" hidden>
+      <div class="settings-section-label">Owner: AI costs, last 30 days</div>
+      <div class="sl-costs" id="slCosts" aria-live="polite"></div>
     </div>
 
     <div class="settings-section">

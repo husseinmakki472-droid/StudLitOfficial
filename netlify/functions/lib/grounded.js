@@ -397,9 +397,23 @@ async function runGrounded(o) {
   const t0 = Date.now();
   const stageStarts = [];
   const stageOf = text => String(text || '').replace(/\s*\(.*$/, '').replace(/[0-9]+/g, 'N').replace(/…|\.\.\./g, '').trim();
+  // Notes, cards and quiz are written side by side. Each keeps its own step
+  // for timing, but the student sees one count for all of them, so the
+  // message doesn't flip between "Writing notes" and "Writing quiz questions".
+  const writing = {};
   const progress = async (text, partial) => {
     const name = stageOf(text);
     if (name && !stageStarts.some(x => x.name === name)) stageStarts.push({ name, at: Date.now() });
+    const m = /^Writing (notes|flashcards|quiz questions) \((\d+) of (\d+) parts\)/.exec(String(text || ''));
+    if (m) {
+      writing[m[1]] = { done: Number(m[2]), total: Number(m[3]) };
+      const kinds = ['notes', 'flashcards', 'quiz'].filter(k => want.has(k)).length || 1;
+      const seen = Object.values(writing);
+      const per = Math.max(...seen.map(x => x.total));
+      const total = Math.max(seen.reduce((n, x) => n + x.total, 0), per * kinds);
+      const done = seen.reduce((n, x) => n + x.done, 0);
+      return progressOut('Writing your study set (' + done + ' of ' + total + ' parts)…', partial);
+    }
     return progressOut(text, partial);
   };
   const stageTiming = () => {
