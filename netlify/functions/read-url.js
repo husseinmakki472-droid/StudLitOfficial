@@ -57,13 +57,13 @@ async function safeFetch(rawUrl, opts) {
       res = await fetch(url.href, Object.assign({ redirect: 'manual', signal: ctrl.signal }, opts, {
         headers: Object.assign({ 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9' }, (opts && opts.headers) || {}),
       }));
-    } catch (e) { clearTimeout(t); throw codeErr(e.name === 'AbortError' ? 'timeout' : 'unreachable'); }
+    } catch (e) { clearTimeout(t); const x = codeErr(e.name === 'AbortError' ? 'timeout' : 'unreachable'); x.detail = String((e.cause && e.cause.code) || e.message || '').slice(0, 80); throw x; }
     if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
       clearTimeout(t);
       url = await checkUrl(new URL(res.headers.get('location'), url).href);
       continue;
     }
-    if (!res.ok) { clearTimeout(t); throw codeErr(res.status === 401 || res.status === 403 ? 'blocked' : res.status === 404 ? 'not_found' : 'unreachable'); }
+    if (!res.ok) { clearTimeout(t); const e = codeErr(res.status === 401 || res.status === 403 ? 'blocked' : res.status === 404 ? 'not_found' : 'unreachable'); e.detail = 'HTTP ' + res.status; throw e; }
     const len = Number(res.headers.get('content-length') || 0);
     if (len > MAX_BYTES) { clearTimeout(t); throw codeErr('too_big'); }
     const reader = res.body.getReader();
@@ -91,11 +91,17 @@ const decode = t => String(t || '')
 // Study material is cited by page, so long text is cut into "pages" of about
 // 2,500 characters at paragraph breaks.
 function toPages(text, labelFor) {
-  const paras = String(text).split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
+  // Paragraphs, or lines when the text has no blank lines; a line longer
+  // than a page is cut at sentence ends.
+  let paras = String(text).split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
+  if (paras.some(p => p.length > 2500)) paras = paras.flatMap(p => p.length > 2500 ? p.split('\n') : [p]).map(p => p.trim()).filter(Boolean);
+  paras = paras.flatMap(p => p.length <= 2500 ? [p] : (p.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) || [p]).reduce((acc, x) => {
+    if (acc.length && (acc[acc.length - 1] + x).length <= 2500) acc[acc.length - 1] += x; else acc.push(x); return acc;
+  }, []));
   const pages = []; let cur = '';
   for (const p of paras) {
     if (cur && (cur.length + p.length) > 2500) { pages.push(cur); cur = ''; }
-    cur += (cur ? '\n\n' : '') + p;
+    cur += (cur ? '\n' : '') + p;
   }
   if (cur) pages.push(cur);
   return pages.map((p, i) => '[Page ' + (i + 1) + ']\n' + (labelFor ? labelFor(i, p) : '') + p).join('\n\n');
@@ -110,10 +116,14 @@ function articleText(html) {
     .replace(/<(nav|header|footer|aside)\b[\s\S]*?<\/\1>/gi, '');
   const pick = tag => { const m = h.match(new RegExp('<' + tag + '\\b[^>]*>([\\s\\S]*?)<\\/' + tag + '>', 'gi')); return m ? m.join('\n') : ''; };
   const body = pick('article') || pick('main') || (h.match(/<body\b[^>]*>([\s\S]*)<\/body>/i) || [, h])[1];
-  return decode(htmlToStudyText(body))
-    .split('\n').map(l => l.trim())
+  let lines = decode(htmlToStudyText(body)).split('\n').map(l => l.replace(/\[(?:edit|\d{1,3}|citation needed|note \d+)\]/gi, '').replace(/\s{2,}/g, ' ').trim());
+  // Everything after "References", "See also" and the like is lists of
+  // sources and links, not material to study.
+  const endAt = lines.findIndex((l, i) => i > 5 && /^#{1,3}\s*(references|see also|external links|notes|further reading|sources|bibliography|citations|footnotes)\s*$/i.test(l));
+  if (endAt > 0) lines = lines.slice(0, endAt);
+  return lines
     // Short lines left over from menus and share buttons.
-    .filter((l, i, a) => l.length > 2 && !/^(share|tweet|subscribe|sign in|log in|cookie|accept|advertisement|related|read more|menu)\b/i.test(l))
+    .filter((l, i, a) => l.length > 2 && l !== a[i - 1] && !/^(share|tweet|subscribe|sign in|log in|cookie|accept|advertisement|related|read more|menu|jump to content|from wikipedia, the free encyclopedia)\b/i.test(l))
     .join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
@@ -136,8 +146,29 @@ function youtubeId(u) {
 
 const clock = s => { s = Math.floor(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
+// YouTube serves servers a stripped watch page, and its web caption links
+// need a browser token. The Android app's player API returns caption tracks
+// that download without one. The key below is YouTube's public app key,
+// built into every copy of the app; it is not a StudLit secret.
+async function youtubeTracksViaApp(id) {
+  const res = await safeFetch('https://www.youtube.com/youtubei/v1/player?key=AIzaSyA8eiZmM1FaDVjRy-df2KTyQ_vz_yYM39w&prettyPrint=false', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'User-Agent': 'com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip', 'X-YouTube-Client-Name': '3', 'X-YouTube-Client-Version': '20.10.38' },
+    body: JSON.stringify({ videoId: id, context: { client: { clientName: 'ANDROID', clientVersion: '20.10.38', androidSdkVersion: 34, hl: 'en', gl: 'US' } }, contentCheckOk: true, racyCheckOk: true }),
+  });
+  const j = JSON.parse(page_text(res));
+  const st = (j.playabilityStatus || {}).status;
+  if (st && st !== 'OK' && st !== 'LIVE_STREAM_OFFLINE') { const e = codeErr(st === 'LOGIN_REQUIRED' ? 'yt_private' : 'yt_unavailable'); e.detail = st; throw e; }
+  const tracks = (((j.captions || {}).playerCaptionsTracklistRenderer || {}).captionTracks) || [];
+  return { title: ((j.videoDetails || {}).title) || '', tracks };
+}
+function page_text(res) { return res.buf.toString('utf8'); }
+
 async function readYoutube(id) {
   if (!/^[\w-]{6,20}$/.test(id)) throw codeErr('bad_url');
+  let viaApp = null;
+  try { viaApp = await youtubeTracksViaApp(id); } catch (e) { if (e.code === 'yt_private' || e.code === 'yt_unavailable') throw e; }
+  if (viaApp && viaApp.tracks.length) return captionsToLesson(viaApp.title, viaApp.tracks);
   const page = await safeFetch('https://www.youtube.com/watch?v=' + id + '&hl=en', { headers: { Cookie: 'CONSENT=YES+1; SOCS=CAI' } });
   const html = page.buf.toString('utf8');
   const title = decode((html.match(/"title":"((?:[^"\\]|\\.)*)","lengthSeconds"/) || [, ''])[1].replace(/\\u0026/g, '&').replace(/\\"/g, '"')) || titleOf(html).replace(/ - YouTube$/, '');
@@ -146,10 +177,14 @@ async function readYoutube(id) {
   let tracks;
   try { tracks = JSON.parse(m[1].replace(/\\u0026/g, '&')); } catch (e) { throw codeErr('no_captions'); }
   if (!Array.isArray(tracks) || !tracks.length) throw codeErr('no_captions');
+  return captionsToLesson(title || (viaApp && viaApp.title), tracks);
+}
+
+async function captionsToLesson(title, tracks) {
   // Prefer English, then a human-made track over auto-captions.
   const score = t => (/^en/.test(t.languageCode || '') ? 0 : 2) + (t.kind === 'asr' ? 1 : 0);
   const track = tracks.slice().sort((a, b) => score(a) - score(b))[0];
-  const cap = await safeFetch(track.baseUrl + (track.baseUrl.includes('fmt=') ? '' : '&fmt=json3'));
+  const cap = await safeFetch(track.baseUrl.replace(/&fmt=[^&]*/, '') + '&fmt=json3');
   let lines = [];
   try {
     const j = JSON.parse(cap.buf.toString('utf8'));
@@ -222,6 +257,8 @@ const MESSAGES = {
   no_text: 'No readable text was found on that page. It may need a login or build itself with code. Copy the text and paste it instead.',
   no_captions: 'That video has no captions to study from. Paste a transcript instead.',
   unsupported: 'That kind of link isn\'t supported yet. Links to web pages, PDFs and YouTube videos work.',
+  yt_private: 'That video needs a sign-in (it may be private or age-restricted), so it can\'t be read. Paste a transcript instead.',
+  yt_unavailable: 'That video isn\'t available to read. Check the link, or paste a transcript instead.',
 };
 
 const handler = async (event) => {
@@ -235,8 +272,8 @@ const handler = async (event) => {
     return { statusCode: 200, headers: cors, body: JSON.stringify(r) };
   } catch (e) {
     const code = e.code && MESSAGES[e.code] ? e.code : 'unreachable';
-    if (!e.code) console.warn('read-url failed', e && e.message);
-    return { statusCode: 422, headers: cors, body: JSON.stringify({ error: MESSAGES[code], code }) };
+    console.warn('read-url failed', code, e.detail || e.message);
+    return { statusCode: 422, headers: cors, body: JSON.stringify({ error: MESSAGES[code], code, detail: e.detail || undefined }) };
   }
 };
 
