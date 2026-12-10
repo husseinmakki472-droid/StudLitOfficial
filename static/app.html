@@ -2537,6 +2537,38 @@ body.wz-tab-drag-on,body.wz-tab-drag-on *{cursor:grabbing!important}
 [data-theme="light"] .sl-set-pop button:hover{background:#f3f0fb}
 [data-theme="light"] .sl-modal input{background:#faf9fd;border-color:#dcd7ea}
 [data-theme="light"] .sl-modal-btns .ghost{color:#3d3858;border-color:#dcd7ea}
+
+/* ── Folders ── */
+.sl-folder-bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;align-items:center}
+.sl-folder-chip{display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:13px;font-weight:600;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.04);color:rgba(240,239,255,0.8);cursor:pointer;max-width:260px}
+.sl-folder-chip span:not(.n){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sl-folder-chip .ic{width:15px;height:15px;opacity:.75;flex-shrink:0}
+.sl-folder-chip .n{font-size:11.5px;font-weight:700;opacity:.6;font-variant-numeric:tabular-nums}
+.sl-folder-chip:hover{background:rgba(255,255,255,0.08)}
+.sl-folder-chip.on{background:rgba(124,92,252,0.2);border-color:rgba(124,92,252,0.6);color:#fff}
+.sl-folder-chip.drop{outline:2px dashed #a98bff;outline-offset:2px;background:rgba(124,92,252,0.25)}
+.sl-folder-chip:focus-visible,.sl-folder-new:focus-visible{outline:2px solid #a98bff;outline-offset:2px}
+.sl-folder-new{font:inherit;font-size:13px;font-weight:700;padding:7px 12px;border-radius:999px;border:1px dashed rgba(169,139,255,0.5);background:none;color:#c9b6ff;cursor:pointer}
+.sl-folder-new:hover{background:rgba(124,92,252,0.12)}
+.sl-folder-head{display:flex;align-items:center;justify-content:space-between;margin:2px 0 14px}
+.sl-folder-head[hidden]{display:none}
+.sl-folder-title{display:flex;align-items:center;gap:9px;font-size:20px;font-weight:800;color:#f0efff}
+.sl-folder-title .ic{width:20px;height:20px;color:#a98bff}
+body.sl-set-dragging .sl-folder-chip:not(.on){border-style:dashed}
+.sl-move-list{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto}
+.sl-move-opt{text-align:left;font:inherit;font-size:14.5px;font-weight:600;padding:11px 13px;border-radius:10px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.03);color:#f0efff;cursor:pointer}
+.sl-move-opt:hover,.sl-move-opt:focus-visible{background:rgba(124,92,252,0.15);border-color:rgba(124,92,252,0.5);outline:none}
+.sl-move-opt.cur{opacity:.55}
+.sl-move-opt.cur::after{content:'  · current';font-weight:500;opacity:.8}
+.sl-move-opt.new{color:#c9b6ff;border-style:dashed}
+.sl-move-opt.out{color:#ff8a9b}
+.sl-modal-err{font-size:12.5px;color:#ff8a9b;margin-top:6px}
+.sl-modal-err:empty{display:none}
+[data-theme="light"] .sl-folder-chip{background:#fff;border-color:#e4e0f0;color:#3d3858}
+[data-theme="light"] .sl-folder-chip.on{background:#efe9ff;border-color:#b9a4f8;color:#2a1d6e}
+[data-theme="light"] .sl-folder-title{color:#15122a}
+[data-theme="light"] .sl-move-opt{background:#faf9fd;border-color:#e4e0f0;color:#15122a}
+[data-theme="light"] .sl-folder-new{color:#5b37d6}
 .grader-field-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;display:block}
 .grader-file-note{font-size:12px;font-weight:600;color:rgba(240,239,255,0.45);margin-top:6px;min-height:0}
@@ -3419,6 +3451,8 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
     <button class="ws-back" onclick="slGo('study')" aria-label="Back to Study"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg> Back</button>
     <div class="ws-title">Your Study Sets</div>
   </div>
+  <div id="slFolderBar" class="sl-folder-bar" role="toolbar" aria-label="Folders"></div>
+  <div id="slFolderHead" class="sl-folder-head" hidden></div>
   <div id="slSetsGrid" class="sl-sets-grid">
     <div class="sl-sets-empty">
       <div class="sl-sets-empty-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg></div>
@@ -5562,12 +5596,139 @@ function filterSets(v){renderSets(v)}
 function openNewSetModal(){document.getElementById('newSetModal').classList.add('open');setTimeout(()=>document.getElementById('newSetName').focus(),100)}
 function closeNewSetModal(){document.getElementById('newSetModal').classList.remove('open');document.getElementById('newSetName').value='';document.getElementById('newSetDesc').value=''}
 function createNewSet(){const n=document.getElementById('newSetName').value.trim();if(!n){document.getElementById('newSetName').focus();return}studySets.unshift({id:Date.now().toString(),name:n,desc:document.getElementById('newSetDesc').value.trim(),sessions:[]});saveSets();renderSets();closeNewSetModal()}
+
+/* ── Folders for study sets ("Biology 1st year") ──────────────────────────
+   A set's folder is a name stored on the set, so it syncs with the set.
+   Folders with no sets yet are remembered on this device until used. */
+let slActiveFolder='';
+function slFolderNames(){
+  let extra=[];try{extra=JSON.parse(localStorage.getItem('sl-folders')||'[]');}catch(e){}
+  const names=new Set((Array.isArray(extra)?extra:[]).filter(Boolean));
+  studySets.forEach(s=>{if(slValidSet(s)&&s.folder)names.add(s.folder);});
+  return [...names].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
+}
+function slSaveFolderList(names){try{localStorage.setItem('sl-folders',JSON.stringify([...new Set(names)]));}catch(e){}}
+function slCleanFolderName(v){return String(v||'').replace(/\s+/g,' ').trim().slice(0,60);}
+function slRenderFolderBar(){
+  const bar=document.getElementById('slFolderBar');if(!bar)return;
+  const sets=studySets.filter(slValidSet);
+  const names=slFolderNames();
+  if(slActiveFolder&&slActiveFolder!=='__none'&&names.indexOf(slActiveFolder)===-1)slActiveFolder='';
+  const count=n=>sets.filter(s=>s.folder===n).length;
+  const unsorted=sets.filter(s=>!s.folder).length;
+  const ico='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>';
+  const chip=(key,label,n,icon)=>'<button type="button" class="sl-folder-chip'+(slActiveFolder===key?' on':'')+'" data-folder="'+escHtml(key)+'" aria-pressed="'+(slActiveFolder===key)+'" ondragover="slFolderDragOver(event)" ondragleave="this.classList.remove(\'drop\')" ondrop="slFolderDrop(event)">'+(icon||'')+'<span>'+escHtml(label)+'</span><span class="n">'+n+'</span></button>';
+  bar.innerHTML=chip('','All sets',sets.length)+names.map(n=>chip(n,n,count(n),ico)).join('')+(names.length&&unsorted?chip('__none','Not in a folder',unsorted):'')+
+    '<button type="button" class="sl-folder-new" onclick="slNewFolderDialog()">+ New folder</button>';
+  bar.querySelectorAll('.sl-folder-chip').forEach(b=>b.onclick=()=>{slActiveFolder=b.dataset.folder;renderSlSets();});
+  const head=document.getElementById('slFolderHead');
+  if(head){
+    if(slActiveFolder&&slActiveFolder!=='__none'){
+      head.hidden=false;
+      head.innerHTML='<div class="sl-folder-title">'+ico+'<span></span></div><button type="button" class="sl-set-card-menu" aria-label="Folder options" aria-haspopup="menu" onclick="slFolderMenu(this)"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>';
+      head.querySelector('.sl-folder-title span').textContent=slActiveFolder;
+    }else{head.hidden=true;head.innerHTML='';}
+  }
+}
+/* A small dialog with one text field (new folder, rename folder). */
+function slPromptDialog(title,value,okLabel,onOk){
+  document.querySelectorAll('.sl-modal-wrap').forEach(x=>x.remove());
+  const w=document.createElement('div');w.className='sl-modal-wrap';
+  w.innerHTML='<div class="sl-modal" role="dialog" aria-modal="true" aria-labelledby="slPmTitle"><h3 id="slPmTitle"></h3><input type="text" maxlength="60" placeholder="e.g. Biology 1st year"><div class="sl-modal-err" role="alert"></div><div class="sl-modal-btns"><button type="button" class="ghost">Cancel</button><button type="button" class="primary"></button></div></div>';
+  w.querySelector('h3').textContent=title;w.querySelector('.primary').textContent=okLabel;
+  document.body.appendChild(w);
+  const inp=w.querySelector('input');const err=w.querySelector('.sl-modal-err');
+  inp.setAttribute('aria-label',title);inp.value=value||'';inp.focus();inp.select();
+  const close=()=>w.remove();
+  const ok=()=>{const v=slCleanFolderName(inp.value);if(!v){inp.focus();return;}const msg=onOk(v);if(msg){err.textContent=msg;inp.focus();return;}close();};
+  w.querySelector('.primary').onclick=ok;w.querySelector('.ghost').onclick=close;
+  w.addEventListener('pointerdown',e=>{if(e.target===w)close();});
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter')ok();if(e.key==='Escape')close();});
+}
+function slNewFolderDialog(thenMoveId){
+  slPromptDialog('New folder','', thenMoveId?'Create and move':'Create',v=>{
+    if(slFolderNames().some(n=>n.toLowerCase()===v.toLowerCase()))return 'You already have a folder called that.';
+    slSaveFolderList(slFolderNames().concat(v));
+    if(thenMoveId){slMoveSet(thenMoveId,v);}
+    else{slActiveFolder=v;renderSlSets();showInfoToast('Folder created');}
+  });
+}
+function slMoveSet(id,folder){
+  const set=studySets.find(s=>String(s.id)===String(id));if(!set)return;
+  const before=set.folder||'';
+  if(folder)set.folder=folder;else delete set.folder;
+  saveSets();try{renderSlSets();}catch(e){}
+  slActionToast(folder?'Moved to “'+folder+'”':'Removed from folder','Undo',()=>{if(before)set.folder=before;else delete set.folder;saveSets();try{renderSlSets();}catch(e){}});
+}
+function slMoveSetDialog(id){
+  const set=studySets.find(s=>String(s.id)===String(id));if(!set)return;
+  document.querySelectorAll('.sl-modal-wrap').forEach(x=>x.remove());
+  const names=slFolderNames();
+  const w=document.createElement('div');w.className='sl-modal-wrap';
+  w.innerHTML='<div class="sl-modal" role="dialog" aria-modal="true" aria-labelledby="slMvTitle"><h3 id="slMvTitle">Move to folder</h3><div class="sl-move-list"></div><div class="sl-modal-btns"><button type="button" class="ghost">Cancel</button></div></div>';
+  const list=w.querySelector('.sl-move-list');
+  const btn=(label,cls,fn,cur)=>{const b=document.createElement('button');b.type='button';b.className='sl-move-opt '+(cls||'')+(cur?' cur':'');b.textContent=label;if(cur)b.setAttribute('aria-current','true');b.onclick=()=>{w.remove();fn();};list.appendChild(b);};
+  names.forEach(n=>btn(n,'',()=>{if(set.folder!==n)slMoveSet(id,n);},set.folder===n));
+  btn('+ New folder…','new',()=>slNewFolderDialog(id));
+  if(set.folder)btn('Remove from folder','out',()=>slMoveSet(id,''));
+  document.body.appendChild(w);
+  (list.querySelector('.sl-move-opt:not(.cur)')||list.querySelector('button')).focus();
+  w.querySelector('.ghost').onclick=()=>w.remove();
+  w.addEventListener('pointerdown',e=>{if(e.target===w)w.remove();});
+  w.addEventListener('keydown',e=>{if(e.key==='Escape')w.remove();});
+}
+function slFolderMenu(btn){
+  const folder=slActiveFolder;if(!folder||folder==='__none')return;
+  document.querySelectorAll('.sl-set-pop').forEach(p=>p.remove());
+  const m=document.createElement('div');m.className='sl-set-pop';m.setAttribute('role','menu');
+  m.innerHTML='<button type="button" role="menuitem" data-a="rename">Rename folder</button><button type="button" role="menuitem" data-a="delete" class="danger">Delete folder</button>';
+  document.body.appendChild(m);
+  const r=btn.getBoundingClientRect();
+  m.style.top=(r.bottom+6)+'px';m.style.left=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,r.right-m.offsetWidth))+'px';
+  m.querySelector('button').focus();
+  const close=()=>{m.remove();document.removeEventListener('pointerdown',outside,true);};
+  const outside=e=>{if(!m.contains(e.target))close();};
+  setTimeout(()=>document.addEventListener('pointerdown',outside,true),0);
+  m.addEventListener('keydown',e=>{if(e.key==='Escape'){close();btn.focus();}});
+  m.addEventListener('click',e=>{const a=e.target.closest('button');if(!a)return;close();
+    if(a.dataset.a==='rename'){
+      slPromptDialog('Rename folder',folder,'Save',v=>{
+        if(v.toLowerCase()!==folder.toLowerCase()&&slFolderNames().some(n=>n.toLowerCase()===v.toLowerCase()))return 'You already have a folder called that.';
+        studySets.forEach(s=>{if(s.folder===folder)s.folder=v;});
+        slSaveFolderList(slFolderNames().filter(n=>n!==folder).concat(v));
+        slActiveFolder=v;saveSets();renderSlSets();showInfoToast('Folder renamed');
+      });
+    }else{
+      // The sets stay; only the folder goes.
+      const moved=studySets.filter(s=>s.folder===folder);
+      moved.forEach(s=>{delete s.folder;});
+      slSaveFolderList(slFolderNames().filter(n=>n!==folder));
+      slActiveFolder='';saveSets();renderSlSets();
+      slActionToast('Deleted folder “'+folder+'”'+(moved.length?' (its '+moved.length+' set'+(moved.length>1?'s are':' is')+' kept)':''),'Undo',()=>{
+        moved.forEach(s=>{s.folder=folder;});slSaveFolderList(slFolderNames().concat(folder));slActiveFolder=folder;saveSets();renderSlSets();
+      },8000);
+    }
+  });
+}
+/* Desktop: drag a set card onto a folder chip. */
+let slDragSetId=null;
+function slSetDragStart(e,id){slDragSetId=id;try{e.dataTransfer.setData('text/plain',String(id));e.dataTransfer.effectAllowed='move';}catch(_){}document.body.classList.add('sl-set-dragging');}
+function slSetDragEnd(){slDragSetId=null;document.body.classList.remove('sl-set-dragging');document.querySelectorAll('.sl-folder-chip.drop').forEach(c=>c.classList.remove('drop'));}
+function slFolderDragOver(e){if(slDragSetId==null)return;e.preventDefault();e.currentTarget.classList.add('drop');}
+function slFolderDrop(e){
+  e.preventDefault();const chip=e.currentTarget;chip.classList.remove('drop');
+  const id=slDragSetId;slSetDragEnd();if(id==null)return;
+  const key=chip.dataset.folder;
+  if(key==='')return;
+  slMoveSet(id,key==='__none'?'':key);
+}
+
 /* ── Study set menu (⋯ on each card): Rename and Delete ── */
 function slSetMenu(btn,id){
   document.querySelectorAll('.sl-set-pop').forEach(p=>p.remove());
   const set=studySets.find(s=>String(s.id)===String(id));if(!set)return;
   const m=document.createElement('div');m.className='sl-set-pop';m.setAttribute('role','menu');
-  m.innerHTML='<button type="button" role="menuitem" data-a="rename"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Rename</button><button type="button" role="menuitem" data-a="delete" class="danger"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>Delete</button>';
+  m.innerHTML='<button type="button" role="menuitem" data-a="move"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Move to folder</button><button type="button" role="menuitem" data-a="rename"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Rename</button><button type="button" role="menuitem" data-a="delete" class="danger"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>Delete</button>';
   document.body.appendChild(m);
   const r=btn.getBoundingClientRect();
   m.style.top=Math.min(innerHeight-m.offsetHeight-8,r.bottom+6)+'px';
@@ -5578,7 +5739,7 @@ function slSetMenu(btn,id){
   const esc=e=>{if(e.key==='Escape'){close();btn.focus();}};
   setTimeout(()=>{document.addEventListener('pointerdown',outside,true);document.addEventListener('keydown',esc,true);},0);
   m.addEventListener('click',e=>{const a=e.target.closest('button');if(!a)return;e.stopPropagation();close();
-    if(a.dataset.a==='rename')slRenameSet(id);else slDeleteSetUndo(id);});
+    if(a.dataset.a==='rename')slRenameSet(id);else if(a.dataset.a==='move')slMoveSetDialog(id);else slDeleteSetUndo(id);});
 }
 function slRenameSet(id){
   const set=studySets.find(s=>String(s.id)===String(id));if(!set)return;
@@ -8164,7 +8325,14 @@ function renderSlSets(filter = '') {
   if (!grid) return;
   const modeIcons = {notes:'📓',quiz:'📝',flashcards:'🃏',tutor:'🧑‍🏫',practicetest:'🎯',fitb:'✏️',summary:'📋',keyconcepts:'🔑',studyplan:'📊',solve:'🔍'};
   const modeNames = {notes:'Notes',quiz:'Quiz',flashcards:'Cards',tutor:'Tutor',practicetest:'Test',fitb:'Fill',summary:'Summary',keyconcepts:'Concepts',studyplan:'Plan',solve:'Solve'};
-  const f = studySets.filter(s => slValidSet(s) && s.name.toLowerCase().includes((filter||'').toLowerCase()));
+  slRenderFolderBar();
+  const inFolder = s => slActiveFolder==='' ? true : slActiveFolder==='__none' ? !s.folder : s.folder===slActiveFolder;
+  const f = studySets.filter(s => slValidSet(s) && inFolder(s) && s.name.toLowerCase().includes((filter||'').toLowerCase()));
+  if (!f.length && slActiveFolder) {
+    grid.innerHTML = '<div class="sl-sets-empty sl-folder-empty"><div style="font-weight:700;margin-bottom:6px">'+(slActiveFolder==='__none'?'Every set is in a folder':'No sets in this folder yet')+'</div><div style="font-size:13px;opacity:.7">Open the ⋯ menu on any set and choose <b>Move to folder</b>'+(matchMedia('(hover:hover)').matches?', or drag a set onto a folder above':'')+'.</div></div>';
+    renderSlSetsHome();
+    return;
+  }
   if (!f.length) {
     grid.innerHTML = '<div class="sl-sets-empty"><div style="font-size:36px;margin-bottom:12px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg></div><div style="font-size:14px;font-weight:700;margin-bottom:4px">No study sets yet</div><div style="font-size:13px">Generate content and save it to a set to see it here.</div></div>';
     renderSlSetsHome();
@@ -8182,7 +8350,7 @@ function renderSlSets(filter = '') {
     const modePills = [...allModes].slice(0,5).map(m =>
       `<span class="sl-set-mode-pill">${slIco(modeIcons[m])||'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>'} ${modeNames[m]||m}</span>`
     ).join('');
-    return `<div class="sl-set-card" onclick="slOpenSet('${set.id}')">
+    return `<div class="sl-set-card" onclick="slOpenSet('${set.id}')" draggable="true" ondragstart="slSetDragStart(event,'${set.id}')" ondragend="slSetDragEnd()">
       <div class="sl-set-card-header">
         <div class="sl-set-card-title">${escHtml(set.name)}</div>
         <button class="sl-set-card-menu" onclick="event.stopPropagation();slSetMenu(this,'${set.id}')" title="More options" aria-label="More options for ${escHtml(set.name)}" aria-haspopup="menu"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
@@ -8222,7 +8390,7 @@ function renderSlSetsHome() {
       else if (s.modes) s.modes.split('+').forEach(m => { if(m) allModes.add(m.trim().toLowerCase().replace(/\s/g,'')); });
     });
     const modeStr = [...allModes].slice(0,3).map(m => slIco(modeIcons[m])||'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>').join(' ');
-    return `<div class="sl-set-card" onclick="slOpenSet('${set.id}')">
+    return `<div class="sl-set-card" onclick="slOpenSet('${set.id}')" draggable="true" ondragstart="slSetDragStart(event,'${set.id}')" ondragend="slSetDragEnd()">
       <div class="sl-set-card-header">
         <div class="sl-set-card-title">${escHtml(set.name)}</div>
         <button class="sl-set-card-menu" onclick="event.stopPropagation();slSetMenu(this,'${set.id}')" title="More options" aria-label="More options for ${escHtml(set.name)}" aria-haspopup="menu"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
