@@ -589,6 +589,11 @@ async function runGrounded(o) {
   }
   const validIds = new Set(pages.map(p => p.id));
   const conceptById = new Map(concepts.map(c => [c.id, c]));
+  // A deck and a quiz a student can finish, whatever the file's size: about
+  // 0.8 cards and 0.6 questions per page (266 pages → ~210 / ~160).
+  const capFor = mode => mode === 'flashcards'
+    ? Math.max(30, Math.min(250, Math.round(pages.length * 0.8)))
+    : Math.max(20, Math.min(180, Math.round(pages.length * 0.6)));
 
   // Groups of consecutive concepts — what one generation call works from.
   // A group is never cut in the middle of a page while there is headroom
@@ -907,6 +912,8 @@ async function runGrounded(o) {
     // round often leaves a few points untested. The second round only runs
     // for what is still missing, and only with time to spare.
     const fillTwice = async mode => {
+      // Already more than the limit keeps: filling more would only be cut.
+      if (itemsFor(mode).length >= capFor(mode)) { report.gapFilled[mode] = 0; return; }
       await fillMode(mode);
       const first = report.gapFilled[mode] || 0;
       if (missingFor(mode).length && Date.now() < deadline - 60 * 1000) {
@@ -989,6 +996,7 @@ async function runGrounded(o) {
       .map((c, i) => Object.assign(c, { _i: i }))
       .sort((a, b) => (firstOrder(a) - firstOrder(b)) || (a._i - b._i))
       .map(c => { delete c._i; return withLabel(c); });
+    results.flashcards.cards = capItems(results.flashcards.cards, capFor('flashcards'), conceptById);
   }
   if (results.quiz) {
     const seen = new Set();
@@ -997,6 +1005,7 @@ async function runGrounded(o) {
       .map((q, i) => Object.assign(q, { _i: i }))
       .sort((a, b) => (firstOrder(a) - firstOrder(b)) || (a._i - b._i))
       .map(q => { delete q._i; return withLabel(q); });
+    results.quiz.questions = capItems(results.quiz.questions, capFor('quiz'), conceptById);
   }
 
   // ── 8. Report ─────────────────────────────────────────────────────────────
@@ -1216,6 +1225,27 @@ async function groupNoteTopics(call, sections, lang) {
   });
 }
 
+/* Keeps at most `cap` items: core ideas first, then supporting, then the
+   rest. Within each tier it takes evenly spaced items, so the whole file
+   stays covered rather than only its start. The original order is kept. */
+function capItems(items, cap, conceptById) {
+  if (!Array.isArray(items) || items.length <= cap) return items;
+  const rank = it => {
+    const imps = (it.conceptIds || []).map(id => (conceptById.get(id) || {}).importance);
+    return imps.includes('core') ? 0 : imps.includes('supporting') ? 1 : 2;
+  };
+  const tiers = [[], [], []];
+  items.forEach((it, i) => tiers[rank(it)].push(i));
+  const keep = new Set();
+  for (const tier of tiers) {
+    const room = cap - keep.size;
+    if (room <= 0) break;
+    if (tier.length <= room) { tier.forEach(i => keep.add(i)); continue; }
+    for (let k = 0; k < room; k++) keep.add(tier[Math.floor((k + 0.5) * tier.length / room)]);
+  }
+  return items.filter((_, i) => keep.has(i));
+}
+
 function mergeNoteSections(sections) {
   const out = [];
   const pageSet = s => new Set(Array.isArray(s.pages) ? s.pages : []);
@@ -1395,7 +1425,7 @@ async function checkAgainstSource({ apiKey, files, claims, hardStop, langInstr, 
   return verdicts;
 }
 
-module.exports = { splitSentences, tidyOverview, groupNoteTopics,
+module.exports = { capItems, splitSentences, tidyOverview, groupNoteTopics,
   AI_ERRORS, noteAiError, isFatalAiError,
   runGrounded, toPages, chunkPages, coveredBy, norm, fragmentsOf, contentWords,
   balanceAnswers, mergeNoteSections, checkAgainstSource, pagesForClaims, remapLetters,

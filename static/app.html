@@ -6155,10 +6155,25 @@ async function runStudyJob(...args){
   const tStart=Date.now();
   const data=await _runStudyJobRaw(...args);
   const tServer=Date.now();
-  try{if(data&&data.results&&data.results.notes&&Array.isArray(data.results.notes.sections))await slNotesFigures(data.results.notes.sections,files);}catch(e){console.warn('Figures skipped:',e);}
-  // Kept for speed checks: how long each step took, the wait the student saw,
-  // and the time spent cropping figures in the browser.
-  try{window.slLastTiming={steps:(data&&data.coverage&&data.coverage.timing)||null,serverSeconds:data&&data.costs&&data.costs.seconds,waitSeconds:Math.round((tServer-tStart)/100)/10,figureSeconds:Math.round((Date.now()-tServer)/100)/10,pages:files.reduce((n,f)=>n+(f&&f.pageCount||0),0),at:new Date().toISOString()};}catch(_){}
+  // Kept for speed checks: how long each step took and the wait the student saw.
+  try{window.slLastTiming={steps:(data&&data.coverage&&data.coverage.timing)||null,serverSeconds:data&&data.costs&&data.costs.seconds,waitSeconds:Math.round((tServer-tStart)/100)/10,figureSeconds:null,pages:files.reduce((n,f)=>n+(f&&f.pageCount||0),0),at:new Date().toISOString()};}catch(_){}
+  // Figures are cropped in the background, so the rest of the set shows
+  // straight away; each one is slotted into its section as the crop finishes
+  // and the set is saved again.
+  const secs=data&&data.results&&data.results.notes&&Array.isArray(data.results.notes.sections)?data.results.notes.sections:null;
+  if(secs)(async()=>{
+    try{
+      await slNotesFigures(secs,files);
+      // Let the finished set reach the screen first (it is shown and saved right after this returns).
+      await new Promise(r=>setTimeout(r,400));
+      // Only into the same notes: the student may have opened another set meanwhile.
+      const d=document.createElement('div');d.innerHTML=(typeof wzResultTabs!=='undefined'&&wzResultTabs.notes)||'';
+      const shown=[...d.querySelectorAll('.notes-editable-heading')].map(h=>h.textContent.trim());
+      const same=shown.length===secs.length&&secs.every((x,i)=>String(x.heading||'').trim()===shown[i]||!x.heading);
+      if(same&&slNotesAddFigures(secs)&&typeof activeSetContext!=='undefined'&&activeSetContext)autoSaveSetContext();
+      if(window.slLastTiming)window.slLastTiming.figureSeconds=Math.round((Date.now()-tServer)/100)/10;
+    }catch(e){console.warn('Figures skipped:',e);}
+  })();
   return data;
 }
 const SL_FIG_MAX=40, SL_FIG_W=720;
