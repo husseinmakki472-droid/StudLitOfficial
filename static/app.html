@@ -2640,6 +2640,56 @@ body.sl-set-dragging .sl-folder-chip:not(.on){border-style:dashed}
 [data-theme="light"] .sl-ex-meta,[data-theme="light"] .sl-ex-task-text .which,[data-theme="light"] .sl-ex-home-m,[data-theme="light"] .sl-ex-day-h{color:#5d5874}
 [data-theme="light"] .sl-ex-field input{color:#15122a;background:#faf9fd;border-color:#dcd7ea;color-scheme:light}
 [data-theme="light"] .sl-exam-chip{color:#14653d;background:#e9faf1}
+
+/* ── Exam outline + mistakes review ── */
+.sl-ex-field textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;line-height:1.45;color:#f0efff;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.15);border-radius:10px;padding:10px 12px;resize:vertical}
+.sl-ex-field>span i{font-style:normal;font-weight:500;opacity:.7}
+.sl-ex-ol-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.sl-ex-ol-up,.sl-ex-ol-match{font:inherit;font-size:13px;font-weight:700;padding:7px 12px;border-radius:10px;cursor:pointer}
+.sl-ex-ol-up{background:none;border:1px solid rgba(255,255,255,0.18);color:rgba(240,239,255,0.85)}
+.sl-ex-ol-match{background:rgba(124,92,252,0.18);border:1px solid rgba(124,92,252,0.55);color:#e6dcff}
+.sl-ex-ol-status{font-size:12.5px;color:rgba(240,239,255,0.65)}
+.sl-ex-ol-miss,.sl-ex-ol-emph{margin-top:8px;font-size:13px;line-height:1.45;border-radius:10px;padding:9px 12px}
+.sl-ex-ol-miss{background:rgba(255,184,107,0.1);border:1px solid rgba(255,184,107,0.35);color:#ffe3c2}
+.sl-ex-ol-miss ul,.sl-ex-gap ul{margin:4px 0 0;padding-left:18px}
+.sl-ex-ol-emph{background:rgba(124,92,252,0.1);color:#e6dcff}
+.sl-ex-miss,.sl-ex-gap{display:flex;align-items:center;gap:12px;margin:0 0 18px;padding:12px 14px;border-radius:12px;font-size:13.5px;line-height:1.45}
+.sl-ex-miss{border:1px solid rgba(248,113,113,0.35);background:rgba(248,113,113,0.08);color:#ffe0e0}
+.sl-ex-miss>div{flex:1}
+.sl-ex-gap{display:block;border:1px solid rgba(255,184,107,0.35);background:rgba(255,184,107,0.08);color:#ffe3c2}
+.sl-ex-gap-hint{font-size:12.5px;opacity:.8;margin-top:6px}
+.sl-ex-open:disabled{opacity:.45;cursor:default}
+.sl-mr{max-width:560px}
+.sl-mr-top{display:flex;align-items:center;justify-content:space-between}
+.sl-mr-top h3{margin:0}
+.sl-mr-x{background:none;border:none;color:rgba(240,239,255,0.6);font-size:16px;cursor:pointer;padding:6px;border-radius:8px}
+.sl-mr-x:hover{background:rgba(255,255,255,0.08)}
+.sl-mr-prog{font-size:12.5px;color:rgba(240,239,255,0.55);margin:6px 0 14px}
+.sl-mr-q{font-size:17px;font-weight:700;line-height:1.45;color:#f0efff;margin-bottom:14px}
+.sl-mr-opts{display:flex;flex-direction:column;gap:8px}
+.sl-mr-opt{text-align:left;font:inherit;font-size:14.5px;padding:11px 14px;border-radius:12px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.04);color:#f0efff;cursor:pointer}
+.sl-mr-opt:hover:not(:disabled){border-color:#7c5cfc}
+.sl-mr-opt.right{border-color:#3dd68c;background:rgba(61,214,140,0.12);color:#bdf5d8}
+.sl-mr-opt.wrong{border-color:#f87171;background:rgba(248,113,113,0.12);color:#ffc9c9}
+.sl-mr-fb{margin-top:12px;font-size:13.5px;line-height:1.5;padding:10px 12px;border-radius:10px}
+.sl-mr-fb.ok{background:rgba(61,214,140,0.1);color:#bdf5d8}
+.sl-mr-fb.no{background:rgba(248,113,113,0.1);color:#ffd0d0}
+.sl-mr-next{margin-top:14px;font:inherit;font-weight:700;font-size:14px;background:#7c5cfc;color:#fff;border:none;border-radius:10px;padding:10px 18px;cursor:pointer}
+.sl-mr-a{font-size:15px;line-height:1.5;color:#e6e4ff;background:rgba(124,92,252,0.1);border-radius:12px;padding:12px 14px}
+.sl-mr-rate{display:flex;gap:10px;margin-top:14px}
+.sl-mr-rate button{flex:1;font:inherit;font-weight:700;font-size:14px;padding:10px;border-radius:10px;cursor:pointer;border:1px solid transparent}
+.sl-mr-rate .still{background:rgba(248,113,113,0.12);border-color:rgba(248,113,113,0.4);color:#ffd0d0}
+.sl-mr-rate .got{background:rgba(61,214,140,0.14);border-color:rgba(61,214,140,0.45);color:#bdf5d8}
+.sl-mr-end{text-align:center;padding:10px 0}
+.sl-mr-end .big{font-size:26px;font-weight:800;color:#f0efff}
+.sl-mr-end p{color:rgba(240,239,255,0.7);margin:8px 0 0}
+.sl-mr-end .sl-modal-btns{justify-content:center}
+.sl-mr button:focus-visible,.sl-ex-ol-up:focus-visible,.sl-ex-ol-match:focus-visible{outline:2px solid #a98bff;outline-offset:2px}
+[data-theme="light"] .sl-mr-q,[data-theme="light"] .sl-mr-opt,[data-theme="light"] .sl-mr-end .big{color:#15122a}
+[data-theme="light"] .sl-mr-opt{background:#faf9fd;border-color:#e4e0f0}
+[data-theme="light"] .sl-ex-field textarea{color:#15122a;background:#faf9fd;border-color:#dcd7ea}
+[data-theme="light"] .sl-ex-miss{color:#8a1c1c}
+[data-theme="light"] .sl-ex-gap,[data-theme="light"] .sl-ex-ol-miss{color:#7a4206}
 .grader-field-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;display:block}
 .grader-file-note{font-size:12px;font-weight:600;color:rgba(240,239,255,0.45);margin-top:6px;min-height:0}
@@ -5813,6 +5863,88 @@ function slFolderDrop(e){
 }
 
 
+
+/* ── Mistakes, kept for the final review ──────────────────────────────────
+   Every quiz question answered wrong and every flashcard marked "still
+   learning" in a saved set is remembered, with what it needs to be asked
+   again. Answering it right later (or rating the card easy) clears it.
+   The exam plan's final review day asks them all again. */
+function slMissedAll(){try{const o=JSON.parse(localStorage.getItem('sl-missed')||'{}');return o&&typeof o==='object'?o:{};}catch(e){return {};}}
+function slMissedSave(o){try{localStorage.setItem('sl-missed',JSON.stringify(o));}catch(e){}}
+function slMissedKey(t,q){let h=5381;const s=t+'|'+String(q||'').trim().toLowerCase();for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return t+(h>>>0).toString(36);}
+function slCurrentSetId(){try{return (typeof activeSetContext!=='undefined'&&activeSetContext&&activeSetContext.setId)||null;}catch(e){return null;}}
+function slMissedRecord(type,item,wrong){
+  const sid=slCurrentSetId();if(!sid||!item)return;
+  const q=type==='quiz'?item.q:item.q;if(!q)return;
+  const all=slMissedAll();const bySet=all[sid]=all[sid]||{};
+  const key=slMissedKey(type,q);
+  if(wrong){
+    const cur=bySet[key]||{t:type,q:String(q).slice(0,600)};
+    if(type==='quiz'){cur.opts=(item.opts||[]).map(o=>String(o).slice(0,300));cur.correct=item.correct;cur.expl=String(item.explanation||'').slice(0,800);}
+    else cur.a=String(item.a||'').slice(0,800);
+    cur.src=item.src||'';cur.misses=(cur.misses||0)+1;cur.last=Date.now();delete cur.fixed;
+    bySet[key]=cur;
+    // Keep the most recent 300 per set.
+    const keys=Object.keys(bySet);if(keys.length>300){keys.sort((a,b)=>(bySet[a].last||0)-(bySet[b].last||0)).slice(0,keys.length-300).forEach(k=>delete bySet[k]);}
+  }else if(bySet[key]){bySet[key].fixed=Date.now();}
+  slMissedSave(all);
+}
+function slMissedFor(setIds){
+  const all=slMissedAll();const out=[];
+  (setIds||[]).forEach(id=>{const m=all[id]||{};Object.keys(m).forEach(k=>{if(!m[k].fixed){const set=studySets.find(s=>String(s.id)===String(id));out.push(Object.assign({key:k,setId:id,setName:set?set.name:''},m[k]));}});});
+  return out.sort((a,b)=>(b.misses||1)-(a.misses||1)||(b.last||0)-(a.last||0));
+}
+function slMissedMark(setId,key,fixed){
+  const all=slMissedAll();const m=all[setId]&&all[setId][key];if(!m)return;
+  if(fixed)m.fixed=Date.now();else{m.misses=(m.misses||0)+1;m.last=Date.now();}
+  slMissedSave(all);
+}
+/* One question at a time: quiz questions are asked again with their options,
+   flashcards are flipped. Right answers leave the list. */
+function slMistakesReview(setIds,title){
+  const items=slMissedFor(setIds);
+  if(!items.length){showInfoToast('No mistakes to review. Nice work!');return;}
+  document.querySelectorAll('.sl-modal-wrap').forEach(x=>x.remove());
+  const w=document.createElement('div');w.className='sl-modal-wrap';
+  w.innerHTML='<div class="sl-modal sl-mr" role="dialog" aria-modal="true" aria-labelledby="slMrT"><div class="sl-mr-top"><h3 id="slMrT"></h3><button type="button" class="sl-mr-x" aria-label="Close">✕</button></div><div class="sl-mr-prog"></div><div class="sl-mr-body"></div></div>';
+  w.querySelector('#slMrT').textContent=title||'Review your mistakes';
+  document.body.appendChild(w);
+  let i=0,right=0;const body=w.querySelector('.sl-mr-body'),prog=w.querySelector('.sl-mr-prog');
+  const close=()=>{w.remove();try{renderSlExamView();renderSlExamHome();}catch(e){}};
+  w.querySelector('.sl-mr-x').onclick=close;
+  w.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
+  const next=()=>{i++;show();};
+  const show=()=>{
+    if(i>=items.length){
+      prog.textContent='';
+      body.innerHTML='<div class="sl-mr-end"><div class="big"></div><p></p><div class="sl-modal-btns"><button type="button" class="primary">Done</button></div></div>';
+      body.querySelector('.big').textContent=right+' of '+items.length+' right';
+      body.querySelector('p').textContent=right===items.length?'Every mistake fixed. You’re ready for these.':'The ones you missed stay here for next time.';
+      body.querySelector('.primary').onclick=close;body.querySelector('.primary').focus();return;
+    }
+    const it=items[i];prog.textContent='Question '+(i+1)+' of '+items.length+(it.setName?' · '+it.setName:'')+(it.misses>1?' · missed '+it.misses+' times':'');
+    body.innerHTML='';
+    const qEl=document.createElement('div');qEl.className='sl-mr-q';qEl.textContent=it.q;body.appendChild(qEl);
+    if(it.t==='quiz'&&Array.isArray(it.opts)&&it.opts.length){
+      const box=document.createElement('div');box.className='sl-mr-opts';body.appendChild(box);
+      it.opts.forEach((o,oi)=>{const b=document.createElement('button');b.type='button';b.className='sl-mr-opt';b.textContent=String(o).replace(/^\s*\(?[A-Da-d][).:]\s+/,'');b.onclick=()=>{
+        const ok=oi===it.correct;box.querySelectorAll('button').forEach((x,xi)=>{x.disabled=true;if(xi===it.correct)x.classList.add('right');});if(!ok)b.classList.add('wrong');
+        if(ok)right++;slMissedMark(it.setId,it.key,ok);
+        const fb=document.createElement('div');fb.className='sl-mr-fb '+(ok?'ok':'no');fb.textContent=(ok?'Correct! ':'Not quite. ')+(it.expl||'');body.appendChild(fb);
+        const n=document.createElement('button');n.type='button';n.className='sl-mr-next';n.textContent=i+1<items.length?'Next →':'See results';n.onclick=next;body.appendChild(n);n.focus();
+      };box.appendChild(b);});
+      box.querySelector('button').focus();
+    }else{
+      const reveal=document.createElement('button');reveal.type='button';reveal.className='sl-mr-next';reveal.textContent='Show answer';body.appendChild(reveal);reveal.focus();
+      reveal.onclick=()=>{reveal.remove();const a=document.createElement('div');a.className='sl-mr-a';a.textContent=it.a||'';body.appendChild(a);
+        const row=document.createElement('div');row.className='sl-mr-rate';
+        [['Still learning',false],['Got it',true]].forEach(([lab,ok])=>{const b=document.createElement('button');b.type='button';b.className=ok?'got':'still';b.textContent=lab;b.onclick=()=>{if(ok)right++;slMissedMark(it.setId,it.key,ok);next();};row.appendChild(b);});
+        body.appendChild(row);row.lastChild.focus();};
+    }
+  };
+  show();
+}
+
 /* ── Exam planner ─────────────────────────────────────────────────────────
    A student names an exam, picks its date and the sets (or a folder) it
    covers. StudLit spreads the work over the days left: learn each set
@@ -5880,6 +6012,7 @@ function slBuildPlan(exam){
   if(sets.length){
     const fcSets=sets.filter(s=>slSetModes(s).has('flashcards'));
     plan.push({key:'final:review',kind:'final',label:'Mixed review: flashcards from every set'+(sets.some(s=>slSetModes(s).has('practicetest'))?', then one practice test':''),date:span>=1?last:exam.date,setId:(fcSets[0]||sets[0]).id,setName:sets.length>1?sets.length+' sets':sets[0].name,mode:fcSets.length?'flashcards':'quiz',multi:sets.map(s=>s.id)});
+    plan.push({key:'final:mistakes',kind:'mistakes',label:'Review your mistakes',date:span>=1?last:exam.date,setId:sets[0].id,setName:'Every question you got wrong',mode:'',multi:sets.map(s=>s.id)});
     if(slDaysBetween(today,exam.date)>=1)plan.push({key:'examday',kind:'warmup',label:'Warm up: skim your notes’ key terms for 10 minutes. You’ve got this.',date:exam.date,setId:sets[0].id,setName:sets.length>1?sets.length+' sets':sets[0].name,mode:slSetModes(sets[0]).has('notes')?'notes':[...slSetModes(sets[0])][0]});
   }
   return plan;
@@ -5919,19 +6052,24 @@ function renderSlExamView(){
   const todays=plan.filter(t=>t.date===today);
   const upcoming=plan.filter(t=>t.date>today);
   const past=plan.filter(t=>t.date<today&&isDone(t));
-  const row=t=>'<li class="sl-ex-task'+(isDone(t)?' done':'')+'"><label class="sl-ex-check"><input type="checkbox" '+(isDone(t)?'checked':'')+' onchange="slExamToggle(\''+exam.id+'\',\''+escHtml(t.key)+'\',this.checked)"><span class="box" aria-hidden="true"></span><span class="sr-only">Mark done</span></label><div class="sl-ex-task-text"><div class="what">'+escHtml(t.label)+'</div><div class="which">'+escHtml(t.setName||'')+'</div></div><button type="button" class="sl-ex-open" onclick="slOpenSetAt(\''+t.setId+'\',\''+t.mode+'\')">Open</button></li>';
+  const missN=slMissedFor(exam.setIds).length;
+  plan.forEach(t=>{if(t.kind==='mistakes')t.label='Review your mistakes ('+(missN?missN+' question'+(missN>1?'s':''):'none yet')+')';});
+  const row=t=>'<li class="sl-ex-task'+(isDone(t)?' done':'')+'"><label class="sl-ex-check"><input type="checkbox" '+(isDone(t)?'checked':'')+' onchange="slExamToggle(\''+exam.id+'\',\''+escHtml(t.key)+'\',this.checked)"><span class="box" aria-hidden="true"></span><span class="sr-only">Mark done</span></label><div class="sl-ex-task-text"><div class="what">'+escHtml(t.label)+'</div><div class="which">'+escHtml(t.setName||'')+'</div></div>'+(t.kind==='mistakes'?'<button type="button" class="sl-ex-open" onclick="slMistakesReview(slExams().find(e=>e.id===\''+exam.id+'\').setIds,\'Final review: your mistakes\')"'+(missN?'':' disabled')+'>Review</button>':'<button type="button" class="sl-ex-open" onclick="slOpenSetAt(\''+t.setId+'\',\''+t.mode+'\')">Open</button>')+'</li>';
   const groupDays=list=>{const g={};list.forEach(t=>{(g[t.date]=g[t.date]||[]).push(t);});return Object.keys(g).sort().map(d=>'<div class="sl-ex-day"><div class="sl-ex-day-h">'+slNiceDay(d)+(d===exam.date?' · Exam day':'')+'</div><ul>'+g[d].map(row).join('')+'</ul></div>').join('');};
   const countdown=left>1?left+' days to go':left===1?'Exam is tomorrow':left===0?'Exam is today':'Exam has passed';
   view.innerHTML='<div class="sl-ex-top"><button type="button" class="ws-back" onclick="slCloseExamPlanner()" aria-label="Back to study sets"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>'+
     '<div class="sl-ex-head"><div class="sl-ex-name"></div><div class="sl-ex-meta">'+countdown+' · '+slDayFromKey(exam.date).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})+'</div></div>'+
     '<button type="button" class="sl-set-card-menu" aria-label="Exam plan options" aria-haspopup="menu" onclick="slExamMenu(this,\''+exam.id+'\')"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>'+
     '<div class="sl-ex-prog" role="progressbar" aria-valuenow="'+pct+'" aria-valuemin="0" aria-valuemax="100" aria-label="Plan progress"><div style="width:'+pct+'%"></div></div><div class="sl-ex-prog-t">'+prog.done+' of '+prog.total+' tasks done</div>'+
+    (missN?'<div class="sl-ex-miss"><div><b>'+missN+'</b> question'+(missN>1?'s':'')+' you got wrong so far. They’re saved for your final review.</div><button type="button" class="sl-ex-open" onclick="slMistakesReview(slExams().find(e=>e.id===\''+exam.id+'\').setIds)">Review now</button></div>':'')+
+    ((exam.missing&&exam.missing.length)?'<div class="sl-ex-gap"><b>On your exam outline but not in your sets:</b><ul class="sl-ex-gap-list"></ul><div class="sl-ex-gap-hint">Upload those lectures and add the new sets to this plan (⋯ → Edit plan).</div></div>':'')+
     (!plan.length?'<div class="sl-sets-empty">None of this plan’s sets exist any more. Use ⋯ → Edit plan to pick sets.</div>':'')+
     (missed.length?'<section class="sl-ex-sec catch"><h3>Catch up</h3><ul>'+missed.map(row).join('')+'</ul></section>':'')+
     (todays.length?'<section class="sl-ex-sec today"><h3>Today</h3><ul>'+todays.map(row).join('')+'</ul></section>':(left>0&&plan.length&&!missed.length?'<section class="sl-ex-sec today"><h3>Today</h3><p class="sl-ex-free">Nothing planned today. Ahead of schedule? Open any set and review its flashcards.</p></section>':''))+
     (upcoming.length?'<section class="sl-ex-sec"><h3>Coming up</h3>'+groupDays(upcoming)+'</section>':'')+
     (past.length?'<details class="sl-ex-sec past"><summary>Done earlier ('+past.length+')</summary>'+groupDays(past)+'</details>':'');
   view.querySelector('.sl-ex-name').textContent=exam.name;
+  const gl=view.querySelector('.sl-ex-gap-list');if(gl)(exam.missing||[]).forEach(m=>{const li=document.createElement('li');li.textContent=m;gl.appendChild(li);});
 }
 function slExamToggle(id,key,on){
   const exams=slExams();const e=exams.find(x=>x.id===id);if(!e)return;
@@ -5971,6 +6109,8 @@ function slExamDialog(editId,presetFolder){
   w.innerHTML='<div class="sl-modal sl-ex-modal" role="dialog" aria-modal="true" aria-labelledby="slExTitle"><h3 id="slExTitle">'+(ex?'Edit exam plan':'Plan an exam')+'</h3>'+
     '<label class="sl-ex-field"><span>Exam name</span><input type="text" id="slExName" maxlength="60" placeholder="e.g. BIOL 2111 Midterm"></label>'+
     '<label class="sl-ex-field"><span>Exam date</span><input type="date" id="slExDate" min="'+tomorrow+'"></label>'+
+    '<div class="sl-ex-field"><span>Exam outline <i>(optional)</i></span><textarea id="slExOutline" rows="3" maxlength="15000" placeholder="Paste what your prof says is on the exam, e.g. Midterm covers Chapters 2–5 and Lectures 5–9"></textarea>'+
+      '<div class="sl-ex-ol-row"><button type="button" class="sl-ex-ol-up">Upload outline</button><input type="file" id="slExOutlineFile" accept=".pdf,.docx,.txt,.md" hidden><button type="button" class="sl-ex-ol-match">Match my sets</button><span class="sl-ex-ol-status" role="status"></span></div><div class="sl-ex-ol-res"></div></div>'+
     '<div class="sl-ex-field"><span>Sets it covers</span><div class="sl-ex-sets">'+list+'</div></div>'+
     '<div class="sl-modal-err" role="alert"></div><div class="sl-modal-btns"><button type="button" class="ghost">Cancel</button><button type="button" class="primary">'+(ex?'Save plan':'Make my plan')+'</button></div></div>';
   document.body.appendChild(w);
@@ -5979,6 +6119,36 @@ function slExamDialog(editId,presetFolder){
   w.querySelectorAll('.sl-ex-set input').forEach(cb=>{const s=sets.find(x=>String(x.id)===cb.value);cb.parentNode.querySelector('span').textContent=s?s.name:'';});
   const nameI=w.querySelector('#slExName'),dateI=w.querySelector('#slExDate'),err=w.querySelector('.sl-modal-err');
   nameI.value=ex?ex.name:(presetFolder?presetFolder+' exam':'');dateI.value=ex?ex.date:'';
+  const olI=w.querySelector('#slExOutline'),olFile=w.querySelector('#slExOutlineFile'),olStatus=w.querySelector('.sl-ex-ol-status'),olRes=w.querySelector('.sl-ex-ol-res');
+  let olMissing=ex&&ex.missing?ex.missing.slice():[],olEmphasis=ex&&ex.emphasis?ex.emphasis.slice():[];
+  olI.value=ex&&ex.outline?ex.outline:'';
+  w.querySelector('.sl-ex-ol-up').onclick=()=>olFile.click();
+  olFile.onchange=async()=>{const f=olFile.files[0];olFile.value='';if(!f)return;olStatus.textContent='Reading '+f.name+'…';
+    try{let t='';const n=f.name.toLowerCase();
+      if(n.endsWith('.pdf'))t=await extractPdfClientSide(f,{});else if(n.endsWith('.docx'))t=await extractDocxClientSide(f);else t=await f.text();
+      t=String(t||'').replace(/\[(?:Page|Slide) \d+\]\n?/g,'').trim();
+      if(!t){olStatus.textContent='No text found in that file. Paste the outline instead.';return;}
+      olI.value=t.slice(0,15000);olStatus.textContent='';matchOutline();
+    }catch(e){olStatus.textContent='Couldn\'t read that file. Paste the outline instead.';}};
+  const setTopics=s=>{const out=[];(s.sessions||[]).slice(0,1).forEach(se=>{if(se.topic)out.push(String(se.topic).slice(0,90));const h=String((se.tabs&&se.tabs.notes)||'');const re=/class="notes-(?:topic|editable-heading)"[^>]*>([^<]{2,90})</g;let m;while((m=re.exec(h))&&out.length<14)out.push(m[1].replace(/&amp;/g,'&').trim());});return [...new Set(out)];};
+  const matchOutline=async()=>{
+    const outline=olI.value.trim();if(outline.length<15){olStatus.textContent='Paste or upload the outline first.';olI.focus();return;}
+    olStatus.textContent='Matching your sets…';olRes.textContent='';
+    try{
+      const r=await fetch('/.netlify/functions/exam-outline',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({outline,sets:sets.map(s=>({id:String(s.id),name:s.name,topics:setTopics(s)}))})});
+      const j=await r.json().catch(()=>({}));
+      if(r.status===401){slOpenAuth('signin');olStatus.textContent='Sign in to match your sets.';return;}
+      if(!r.ok){olStatus.textContent=j.error||'Couldn\'t read the outline. Tick the sets yourself.';return;}
+      const cov=new Set(j.covered||[]);
+      w.querySelectorAll('.sl-ex-set input').forEach(x=>{x.checked=cov.has(x.value);});syncFolder();
+      olMissing=j.missing||[];olEmphasis=j.emphasis||[];
+      olStatus.textContent=cov.size?('Ticked '+cov.size+' matching set'+(cov.size>1?'s':'')+'. Check them below.'):'None of your sets matched. Tick them yourself.';
+      olRes.innerHTML='';
+      if(olMissing.length){const d=document.createElement('div');d.className='sl-ex-ol-miss';d.innerHTML='<b>Not in your sets yet:</b>';const ul=document.createElement('ul');olMissing.forEach(m=>{const li=document.createElement('li');li.textContent=m;ul.appendChild(li);});d.appendChild(ul);olRes.appendChild(d);}
+      if(olEmphasis.length){const d=document.createElement('div');d.className='sl-ex-ol-emph';d.textContent='Your prof highlights: '+olEmphasis.join(' · ');olRes.appendChild(d);}
+    }catch(e){olStatus.textContent='Couldn\'t reach StudLit. Check your connection and try again.';}
+  };
+  w.querySelector('.sl-ex-ol-match').onclick=matchOutline;
   const syncFolder=()=>w.querySelectorAll('.sl-ex-grp-h input[data-folder]').forEach(cb=>{const items=[...w.querySelectorAll('.sl-ex-set input')].filter(x=>x.dataset.in===cb.dataset.folder);const n=items.filter(x=>x.checked).length;cb.checked=n===items.length&&n>0;cb.indeterminate=n>0&&n<items.length;});
   w.querySelectorAll('.sl-ex-grp-h input[data-folder]').forEach(cb=>cb.addEventListener('change',()=>{w.querySelectorAll('.sl-ex-set input').forEach(x=>{if(x.dataset.in===cb.dataset.folder)x.checked=cb.checked;});syncFolder();}));
   w.querySelectorAll('.sl-ex-set input').forEach(x=>x.addEventListener('change',syncFolder));syncFolder();
@@ -5992,8 +6162,9 @@ function slExamDialog(editId,presetFolder){
     if(date<=slTodayKey()&&!(ex&&ex.date===date)){err.textContent='Pick a date after today.';dateI.focus();return;}
     if(!ids.length){err.textContent='Pick at least one study set.';return;}
     const all=slExams();
-    if(ex){const e=all.find(x=>x.id===ex.id);Object.assign(e,{name,date,setIds:ids});if(e.created&&slDayKey(e.created)>slTodayKey())e.created=Date.now();}
-    else all.push({id:'ex'+Date.now().toString(36),name,date,setIds:ids,created:Date.now(),done:{}});
+    const olText=String(olI.value||'').trim().slice(0,15000);
+    if(ex){const e=all.find(x=>x.id===ex.id);Object.assign(e,{name,date,setIds:ids,outline:olText,missing:olText?olMissing:[],emphasis:olText?olEmphasis:[]});if(e.created&&slDayKey(e.created)>slTodayKey())e.created=Date.now();}
+    else all.push({id:'ex'+Date.now().toString(36),name,date,setIds:ids,created:Date.now(),done:{},outline:olText,missing:olText?olMissing:[],emphasis:olText?olEmphasis:[]});
     // Re-planning starts from today, keeping what was already ticked off.
     const e2=ex?all.find(x=>x.id===ex.id):all[all.length-1];if(ex)e2.created=Date.now();
     slSaveExams(all);close();renderSlExamHome();slShowExamPlanner(e2.id);
@@ -6001,7 +6172,7 @@ function slExamDialog(editId,presetFolder){
   };
   w.querySelector('.primary').onclick=save;w.querySelector('.ghost').onclick=close;
   w.addEventListener('pointerdown',e=>{if(e.target===w)close();});
-  w.addEventListener('keydown',e=>{if(e.key==='Escape')close();if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.type!=='checkbox')save();});
+  w.addEventListener('keydown',e=>{if(e.key==='Escape')close();if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.type!=='checkbox'&&e.target.type!=='file')save();});
 }
 /* Home: the next exam's countdown and today's tasks. */
 function renderSlExamHome(){
@@ -7183,6 +7354,7 @@ function fcNext(){fcIndex=(fcIndex+1)%fcCards.length;fcUpdateCard()}
 function fcPrev(){fcIndex=(fcIndex-1+fcCards.length)%fcCards.length;fcUpdateCard()}
 function fcConfidence(level){
   const map={easy:'#4ade80',review:'#fbbf24',hard:'#f87171'};
+  try{if(level==='hard')slMissedRecord('card',fcCards[fcIndex],true);else if(level==='easy')slMissedRecord('card',fcCards[fcIndex],false);}catch(e){}
   const card=document.getElementById('flashcard');
   card.style.boxShadow=`0 0 0 2px ${map[level]},0 8px 30px ${map[level]}44`;
 
@@ -7457,6 +7629,7 @@ function quizSelect(el,picked,correct){
   if(isCorrect){el.classList.add('correct');quizScore++;fb.textContent='Correct!'+expl+src;fb.className='quiz-feedback correct';}
   else{el.classList.add('wrong');document.querySelectorAll('.quiz-option')[correct].classList.add('correct');fb.textContent='✗ Correct: "'+q.opts[correct]+'"'+expl+src;fb.className='quiz-feedback wrong';}
   quizAnswers.push({difficulty:q.difficulty||'Medium',correct:isCorrect,timeMs});
+  try{slMissedRecord('quiz',q,!isCorrect);}catch(e){}
   /* An explanation that says why the answer is right and why the others are
      wrong takes longer than 1.8 seconds to read. With one, the student moves
      on when ready; without one, the quiz keeps its quick auto-advance. */
