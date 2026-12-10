@@ -2490,6 +2490,53 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 .notes-topic{font-size:24px;font-weight:800;letter-spacing:-.01em;color:#f0efff;margin:34px 0 14px;padding-bottom:10px;border-bottom:1px solid rgba(124,92,252,0.35)}
 .notes-topic:first-child{margin-top:6px}
 [data-theme="light"] .notes-topic{color:#15122a;border-bottom-color:#d8ccfb}
+
+/* ── Tabs: drag to reorder, visible remove button ── */
+#wzResultSidebar .wz-sidebar-item[data-mode]:not([data-mode^="__"]){touch-action:pan-x pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.wz-tab-dragging{opacity:.95;box-shadow:0 6px 22px rgba(124,92,252,0.45)!important;outline:2px solid #a98bff;outline-offset:-2px;cursor:grabbing!important;z-index:3}
+body.wz-tab-drag-on,body.wz-tab-drag-on *{cursor:grabbing!important}
+@media (min-width:701px){
+  #wzResultSidebar[style*="row"] .wz-sidebar-del,.wz-panel-sidebar .wz-sidebar-del{width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:11px}
+}
+.wz-sidebar-item:focus-within .wz-sidebar-del,.wz-sidebar-del:focus-visible{opacity:1}
+.wz-sidebar-del:focus-visible{outline:2px solid #a98bff;outline-offset:1px}
+/* In the tab row the ✕ sat on top of the label: give it its own room. */
+#wzResultSidebar .wz-sidebar-item[data-mode]:not([data-mode^="__"]){padding-right:36px!important}
+#wzResultSidebar .wz-sidebar-del{right:8px;color:rgba(240,239,255,0.6);font-size:12px}
+#wzResultSidebar .wz-sidebar-item.active .wz-sidebar-del{opacity:.75}
+@media (hover:none){#wzResultSidebar .wz-sidebar-del{opacity:.7}}
+@media(max-width:700px){#wzResultSidebar .wz-sidebar-del{display:inline-flex!important;position:absolute;opacity:.7}#wzResultSidebar .wz-sidebar-item[data-mode]:not([data-mode^="__"]){padding-right:30px!important}}
+[data-theme="light"] #wzResultSidebar .wz-sidebar-del{color:rgba(15,14,26,0.45)}
+/* ── Action toast ── */
+.sl-action-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:100000;display:flex;align-items:center;gap:14px;background:#1a1730;border:1px solid rgba(169,139,255,0.35);border-radius:14px;padding:10px 12px 10px 18px;font-size:13.5px;color:#f0efff;box-shadow:0 10px 30px rgba(0,0,0,0.4);transition:opacity .25s,transform .25s}
+.sl-action-toast.out{opacity:0;transform:translate(-50%,8px)}
+.sl-action-toast button{background:#7c5cfc;color:#fff;border:none;border-radius:10px;padding:7px 14px;font:inherit;font-weight:700;cursor:pointer}
+.sl-action-toast button:hover{background:#8d70ff}
+.sl-action-toast button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+[data-theme="light"] .sl-action-toast{background:#fff;color:#15122a;border-color:#ddd2fb}
+/* ── Set card menu + rename dialog ── */
+.sl-set-card-menu{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:10px!important;flex-shrink:0}
+.sl-set-card-menu:hover,.sl-set-card-menu:focus-visible{background:rgba(255,255,255,0.08)}
+.sl-set-card-menu .ic{width:18px;height:18px}
+.sl-set-pop{position:fixed;z-index:100001;min-width:170px;background:#1a1730;border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,0.45)}
+.sl-set-pop button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:none;color:#f0efff;font:inherit;font-size:14px;font-weight:600;padding:9px 12px;border-radius:8px;cursor:pointer;text-align:left}
+.sl-set-pop button .ic{width:16px;height:16px;opacity:.8}
+.sl-set-pop button:hover,.sl-set-pop button:focus-visible{background:rgba(255,255,255,0.07);outline:none}
+.sl-set-pop button.danger{color:#ff8a9b}
+.sl-modal-wrap{position:fixed;inset:0;z-index:100002;background:rgba(5,4,12,0.6);display:flex;align-items:center;justify-content:center;padding:20px}
+.sl-modal{width:100%;max-width:420px;background:#16142a;border:1px solid rgba(255,255,255,0.1);border-radius:16px;padding:22px}
+.sl-modal h3{margin:0 0 14px;font-size:17px;color:#f0efff}
+.sl-modal input{width:100%;box-sizing:border-box;font:inherit;font-size:15px;color:#f0efff;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.15);border-radius:10px;padding:11px 13px}
+.sl-modal input:focus{outline:2px solid #7c5cfc;outline-offset:1px;border-color:transparent}
+.sl-modal-btns{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.sl-modal-btns button{font:inherit;font-weight:700;font-size:14px;border-radius:10px;padding:9px 18px;cursor:pointer;border:1px solid transparent}
+.sl-modal-btns .ghost{background:none;color:rgba(240,239,255,0.75);border-color:rgba(255,255,255,0.15)}
+.sl-modal-btns .primary{background:#7c5cfc;color:#fff}
+[data-theme="light"] .sl-set-pop,[data-theme="light"] .sl-modal{background:#fff;border-color:#e4e0f0}
+[data-theme="light"] .sl-set-pop button,[data-theme="light"] .sl-modal h3,[data-theme="light"] .sl-modal input{color:#15122a}
+[data-theme="light"] .sl-set-pop button:hover{background:#f3f0fb}
+[data-theme="light"] .sl-modal input{background:#faf9fd;border-color:#dcd7ea}
+[data-theme="light"] .sl-modal-btns .ghost{color:#3d3858;border-color:#dcd7ea}
 .grader-field-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;display:block}
 .grader-file-note{font-size:12px;font-weight:600;color:rgba(240,239,255,0.45);margin-top:6px;min-height:0}
@@ -5515,6 +5562,50 @@ function filterSets(v){renderSets(v)}
 function openNewSetModal(){document.getElementById('newSetModal').classList.add('open');setTimeout(()=>document.getElementById('newSetName').focus(),100)}
 function closeNewSetModal(){document.getElementById('newSetModal').classList.remove('open');document.getElementById('newSetName').value='';document.getElementById('newSetDesc').value=''}
 function createNewSet(){const n=document.getElementById('newSetName').value.trim();if(!n){document.getElementById('newSetName').focus();return}studySets.unshift({id:Date.now().toString(),name:n,desc:document.getElementById('newSetDesc').value.trim(),sessions:[]});saveSets();renderSets();closeNewSetModal()}
+/* ── Study set menu (⋯ on each card): Rename and Delete ── */
+function slSetMenu(btn,id){
+  document.querySelectorAll('.sl-set-pop').forEach(p=>p.remove());
+  const set=studySets.find(s=>String(s.id)===String(id));if(!set)return;
+  const m=document.createElement('div');m.className='sl-set-pop';m.setAttribute('role','menu');
+  m.innerHTML='<button type="button" role="menuitem" data-a="rename"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Rename</button><button type="button" role="menuitem" data-a="delete" class="danger"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>Delete</button>';
+  document.body.appendChild(m);
+  const r=btn.getBoundingClientRect();
+  m.style.top=Math.min(innerHeight-m.offsetHeight-8,r.bottom+6)+'px';
+  m.style.left=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,r.right-m.offsetWidth))+'px';
+  m.querySelector('button').focus();
+  const close=()=>{m.remove();document.removeEventListener('pointerdown',outside,true);document.removeEventListener('keydown',esc,true);};
+  const outside=e=>{if(!m.contains(e.target))close();};
+  const esc=e=>{if(e.key==='Escape'){close();btn.focus();}};
+  setTimeout(()=>{document.addEventListener('pointerdown',outside,true);document.addEventListener('keydown',esc,true);},0);
+  m.addEventListener('click',e=>{const a=e.target.closest('button');if(!a)return;e.stopPropagation();close();
+    if(a.dataset.a==='rename')slRenameSet(id);else slDeleteSetUndo(id);});
+}
+function slRenameSet(id){
+  const set=studySets.find(s=>String(s.id)===String(id));if(!set)return;
+  document.querySelectorAll('.sl-modal-wrap').forEach(x=>x.remove());
+  const w=document.createElement('div');w.className='sl-modal-wrap';
+  w.innerHTML='<div class="sl-modal" role="dialog" aria-modal="true" aria-labelledby="slRenTitle"><h3 id="slRenTitle">Rename study set</h3><input type="text" maxlength="80" aria-label="Study set name"><div class="sl-modal-btns"><button type="button" class="ghost">Cancel</button><button type="button" class="primary">Save</button></div></div>';
+  document.body.appendChild(w);
+  const inp=w.querySelector('input');inp.value=set.name;inp.focus();inp.select();
+  const close=()=>w.remove();
+  const save=()=>{const v=inp.value.replace(/\s+/g,' ').trim();if(!v){inp.focus();return;}
+    set.name=v.slice(0,80);
+    try{if(typeof activeSetContext!=='undefined'&&activeSetContext&&String(activeSetContext.setId)===String(id)){activeSetContext.setName=set.name;const t=document.getElementById('wzResultTitleEl');if(t)t.textContent=set.name;}}catch(e){}
+    saveSets();try{renderSets();}catch(e){}try{renderSlSets();}catch(e){}
+    close();showInfoToast('Renamed');};
+  w.querySelector('.primary').onclick=save;w.querySelector('.ghost').onclick=close;
+  w.addEventListener('pointerdown',e=>{if(e.target===w)close();});
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter')save();if(e.key==='Escape')close();});
+}
+function slDeleteSetUndo(id){
+  const i=studySets.findIndex(s=>String(s.id)===String(id));if(i<0)return;
+  const set=studySets[i];
+  studySets.splice(i,1);saveSets();try{renderSets();}catch(e){}try{renderSlSets();}catch(e){}
+  slActionToast('Deleted “'+(set.name.length>40?set.name.slice(0,40)+'…':set.name)+'”','Undo',()=>{
+    if(studySets.some(s=>String(s.id)===String(set.id)))return;
+    studySets.splice(Math.min(i,studySets.length),0,set);saveSets();try{renderSets();}catch(e){}try{renderSlSets();}catch(e){}
+  },8000);
+}
 function deleteSet(id){if(!confirm('Delete this study set?'))return;studySets=studySets.filter(s=>s.id!==id);saveSets();renderSets();try{renderSlSets();}catch(e){}}
 function updateSaveSelect(){}  // no-op: replaced by modal
 
@@ -8063,7 +8154,7 @@ function renderSlSets(filter = '') {
     return `<div class="sl-set-card" onclick="slOpenSet('${set.id}')">
       <div class="sl-set-card-header">
         <div class="sl-set-card-title">${escHtml(set.name)}</div>
-        <button class="sl-set-card-menu" onclick="event.stopPropagation();deleteSet('${set.id}')" title="Delete"></button>
+        <button class="sl-set-card-menu" onclick="event.stopPropagation();slSetMenu(this,'${set.id}')" title="More options" aria-label="More options for ${escHtml(set.name)}" aria-haspopup="menu"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
       </div>
       <div class="sl-set-card-meta">
         <span class="sl-set-meta-chip"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/></svg> ${sessions.length} session${sessions.length!==1?'s':''}</span>
@@ -8103,7 +8194,7 @@ function renderSlSetsHome() {
     return `<div class="sl-set-card" onclick="slOpenSet('${set.id}')">
       <div class="sl-set-card-header">
         <div class="sl-set-card-title">${escHtml(set.name)}</div>
-        <button class="sl-set-card-menu" onclick="event.stopPropagation();deleteSet('${set.id}')" title="Delete"></button>
+        <button class="sl-set-card-menu" onclick="event.stopPropagation();slSetMenu(this,'${set.id}')" title="More options" aria-label="More options for ${escHtml(set.name)}" aria-haspopup="menu"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
       </div>
       <div class="sl-set-card-meta">
         <span class="sl-set-meta-chip"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/></svg> ${sessions.length} session${sessions.length!==1?'s':''}</span>
@@ -8202,8 +8293,91 @@ function wzApplySetContext() {
   }
 }
 
+/* ── Mode tab order ──────────────────────────────────────────────────────
+   Students drag the tabs into the order they like (Notes first, say). The
+   order is remembered on this device and used for every set. */
+function wzSavedOrder(){try{const o=JSON.parse(localStorage.getItem('sl-mode-order')||'[]');return Array.isArray(o)?o:[];}catch(e){return [];}}
+function wzOrderModes(methods){
+  const saved=wzSavedOrder();if(!saved.length)return methods;
+  return methods.map((m,i)=>({m,k:saved.indexOf(m)===-1?1000+i:saved.indexOf(m)})).sort((a,b)=>a.k-b.k).map(x=>x.m);
+}
+function wzSaveOrderFromDom(){
+  const shown=[...document.querySelectorAll('#wzResultSidebar .wz-sidebar-item[data-mode]')].map(el=>el.dataset.mode).filter(m=>m&&m.indexOf('__')!==0);
+  // Keep modes that are not in this set where they were, so one set's tabs
+  // do not scramble the order of modes it does not have.
+  const rest=wzSavedOrder().filter(m=>shown.indexOf(m)===-1);
+  try{localStorage.setItem('sl-mode-order',JSON.stringify(shown.concat(rest)));}catch(e){}
+  try{if(typeof wzSelectedMethods!=='undefined'&&wzSelectedMethods instanceof Set){const cur=[...wzSelectedMethods];wzSelectedMethods.clear();wzOrderModes(cur).forEach(m=>wzSelectedMethods.add(m));}}catch(e){}
+}
+/* Mouse: drag after moving a few pixels. Touch: press and hold, then drag
+   (a quick swipe still scrolls the tab row). A drag never counts as a tap. */
+(function(){
+  let st=null,suppressClick=false;
+  const items=()=>[...document.querySelectorAll('#wzResultSidebar .wz-sidebar-item[data-mode]')].filter(el=>el.dataset.mode.indexOf('__')!==0);
+  const horizontal=()=>{const sb=document.getElementById('wzResultSidebar');return sb&&getComputedStyle(sb).flexDirection.indexOf('row')===0;};
+  const blockScroll=e=>{if(st&&st.dragging)e.preventDefault();};
+  function begin(){
+    if(!st||st.dragging)return;
+    st.dragging=true;st.el.classList.add('wz-tab-dragging');document.body.classList.add('wz-tab-drag-on');
+    try{st.el.setPointerCapture(st.id);}catch(e){}
+    if(navigator.vibrate&&st.touch)try{navigator.vibrate(10);}catch(e){}
+  }
+  document.addEventListener('pointerdown',e=>{
+    const el=e.target.closest&&e.target.closest('#wzResultSidebar .wz-sidebar-item[data-mode]');
+    if(!el||el.dataset.mode.indexOf('__')===0||e.target.closest('.wz-sidebar-del')||e.button>0)return;
+    st={el,id:e.pointerId,x:e.clientX,y:e.clientY,touch:e.pointerType!=='mouse',dragging:false,timer:null};
+    if(st.touch){st.timer=setTimeout(begin,320);el.addEventListener('touchmove',blockScroll,{passive:false});}
+  });
+  document.addEventListener('pointermove',e=>{
+    if(!st||e.pointerId!==st.id)return;
+    const dx=e.clientX-st.x,dy=e.clientY-st.y;
+    if(!st.dragging){
+      if(st.touch){if(Math.hypot(dx,dy)>8){clearTimeout(st.timer);st.el.removeEventListener('touchmove',blockScroll);st=null;}return;}
+      if(Math.hypot(dx,dy)<6)return;
+      begin();
+    }
+    const h=horizontal();const pos=h?e.clientX:e.clientY;
+    const list=items();const others=list.filter(x=>x!==st.el);
+    let before=null;
+    for(const o of others){const r=o.getBoundingClientRect();const mid=h?r.left+r.width/2:r.top+r.height/2;if(pos<mid){before=o;break;}}
+    const parent=st.el.parentNode;
+    if(before){if(before!==st.el.nextElementSibling)parent.insertBefore(st.el,before);}
+    else{const last=list[list.length-1];if(last!==st.el)last.after(st.el);}
+  });
+  function end(e){
+    if(!st||(e&&e.pointerId!==st.id))return;
+    clearTimeout(st.timer);st.el.removeEventListener('touchmove',blockScroll);
+    if(st.dragging){
+      st.el.classList.remove('wz-tab-dragging');document.body.classList.remove('wz-tab-drag-on');
+      suppressClick=true;setTimeout(()=>{suppressClick=false;},50);
+      wzSaveOrderFromDom();
+      try{if(typeof activeSetContext!=='undefined'&&activeSetContext)autoSaveSetContext();}catch(_){}
+    }
+    st=null;
+  }
+  document.addEventListener('pointerup',end);
+  document.addEventListener('pointercancel',end);
+  document.addEventListener('click',e=>{if(suppressClick&&e.target.closest&&e.target.closest('#wzResultSidebar')){e.stopPropagation();e.preventDefault();}},true);
+  document.addEventListener('contextmenu',e=>{if(st&&st.touch&&e.target.closest&&e.target.closest('#wzResultSidebar'))e.preventDefault();});
+})();
+
+/* A toast with one action, e.g. "Removed Quiz · Undo". */
+function slActionToast(msg,label,onAction,ms){
+  document.querySelectorAll('.sl-action-toast').forEach(t=>t.remove());
+  const d=document.createElement('div');d.className='sl-action-toast';d.setAttribute('role','status');
+  d.innerHTML='<span></span><button type="button"></button>';
+  d.querySelector('span').textContent=msg;const b=d.querySelector('button');b.textContent=label;
+  let done=false;const close=()=>{if(done)return;done=true;d.classList.add('out');setTimeout(()=>d.remove(),250);};
+  b.onclick=()=>{close();try{onAction();}catch(e){console.warn(e);}};
+  document.body.appendChild(d);setTimeout(close,ms||7000);
+  return close;
+}
+
 function wzDeleteMode(e, mode) {
   e.stopPropagation();
+  // Removing a mode is undoable for a few seconds: one stray tap used to
+  // throw away a whole generated quiz or lesson.
+  const removed={mode,html:wzResultTabs[mode]};
   delete wzResultTabs[mode];
   // Use wzSelectedMethods as source of truth so deleting a still-loading
   // tab doesn't cause "no remaining modes" when wzResultTabs is partially filled
@@ -8220,6 +8394,16 @@ function wzDeleteMode(e, mode) {
   const firstLoaded = remaining.find(m => wzResultTabs[m]);
   wzShowTab(firstLoaded || remaining[0]);
   if (activeSetContext) autoSaveSetContext();
+  const name=(WZ_MODE_NAMES&&WZ_MODE_NAMES[mode])||mode;
+  slActionToast('Removed '+name,'Undo',()=>{
+    if(removed.html!==undefined)wzResultTabs[mode]=removed.html;
+    wzSelectedMethods.add(mode);
+    const all=[...wzSelectedMethods];
+    wzBuildSidebar(all);
+    all.forEach(m=>{if(wzResultTabs[m])wzMarkTabLoaded(m);});
+    wzShowTab(mode);
+    if(activeSetContext)autoSaveSetContext();
+  });
 }
 
 // Override renderSets to also update sl grid
@@ -9868,12 +10052,13 @@ function wzBuildSidebar(methods) {
   const sidebar = document.getElementById('wzResultSidebar');
   if (!sidebar) return;
   _wzGenStart = Date.now(); setTimeout(wzStatusStart, 0);
+  methods = wzOrderModes(methods);
   sidebar.innerHTML = methods.map((m,i) =>
     `<div class="wz-sidebar-item${i===0?' active':''}" data-mode="${m}" onclick="wzShowTab('${m}')">
       <div class="wz-sidebar-icon">${slIco(WZ_MODE_ICONS[m])||'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>'}</div>
       <span style="flex:1">${WZ_MODE_NAMES[m]||m}</span>
       <div class="wz-sidebar-circle"></div>
-      <button class="wz-sidebar-del" onclick="wzDeleteMode(event,'${m}')" title="Remove mode">✕</button>
+      <button class="wz-sidebar-del" onclick="wzDeleteMode(event,'${m}')" title="Remove ${WZ_MODE_NAMES[m]||m}" aria-label="Remove ${WZ_MODE_NAMES[m]||m}">✕</button>
     </div>`
   ).join('') +
   `<div class="wz-sidebar-divider"></div>
