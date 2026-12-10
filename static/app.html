@@ -2626,6 +2626,17 @@ body.sl-set-dragging .sl-folder-chip:not(.on){border-style:dashed}
 .sl-ex-set{display:flex;align-items:center;gap:9px;font-size:14px;color:#f0efff;padding:6px 0 6px 18px;cursor:pointer}
 .sl-ex-set input,.sl-ex-grp-h input{width:16px;height:16px;accent-color:#7c5cfc}
 .sl-ex-home-wrap{display:flex;flex-direction:column;gap:10px;margin:0 0 22px}
+.sl-exams-page{max-width:820px;margin:0 auto;padding:36px 20px 80px}
+.sl-exams-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.sl-exams-head h1{font-family:'Poppins',sans-serif;font-size:30px;font-weight:800;margin:0 0 4px;color:#f0efff}
+.sl-exams-head p{margin:0;font-size:14.5px;color:rgba(240,239,255,0.6);max-width:46ch}
+.sl-exams-new{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:15px;font-weight:700;padding:12px 20px;border-radius:12px;border:none;background:#7c5cfc;color:#fff;cursor:pointer}
+.sl-exams-new:hover{background:#8d70ff}.sl-exams-new:focus-visible{outline:2px solid #a98bff;outline-offset:3px}
+.sl-exams-empty{text-align:center;padding:48px 20px;border:1.5px dashed rgba(255,255,255,0.14);border-radius:16px}
+.sl-exams-empty p{margin:0 0 14px;color:rgba(240,239,255,0.6);font-size:15px}
+.sl-exams-past{margin-top:18px}.sl-exams-past summary{cursor:pointer;font-size:14px;font-weight:700;color:rgba(240,239,255,0.6);margin-bottom:10px}
+[data-theme="light"] .sl-exams-head h1{color:#15122a}[data-theme="light"] .sl-exams-head p,[data-theme="light"] .sl-exams-empty p,[data-theme="light"] .sl-exams-past summary{color:#5b5676}
+[data-theme="light"] .sl-exams-empty{border-color:#d9d3ea}
 .sl-ex-home-wrap[hidden]{display:none}
 .sl-ex-home{display:flex;align-items:center;gap:14px;width:100%;text-align:left;font:inherit;padding:14px 16px;border-radius:14px;border:1px solid rgba(124,92,252,0.3);background:linear-gradient(90deg,rgba(124,92,252,0.12),rgba(61,214,140,0.06));color:#f0efff;cursor:pointer}
 .sl-ex-home:hover{border-color:rgba(124,92,252,0.6)}
@@ -2643,6 +2654,8 @@ body.sl-set-dragging .sl-folder-chip:not(.on){border-style:dashed}
 .sl-ex-home-n{font-size:15.5px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sl-ex-home-m{font-size:12.5px;color:rgba(240,239,255,0.6);margin-top:2px}
 .sl-ex-home-r{font-size:13px;font-weight:700;color:#3dd68c;flex-shrink:0}
+.sl-ex-home-r.quiet{color:rgba(240,239,255,0.55)}
+[data-theme="light"] .sl-ex-home-r.quiet{color:#6b6688}
 .sl-ex-home-r.due{color:#fff;background:#7c5cfc;padding:6px 12px;border-radius:999px}
 [data-theme="light"] .sl-ex-name,[data-theme="light"] .sl-ex-sec h3,[data-theme="light"] .sl-ex-task-text .what,[data-theme="light"] .sl-ex-home,[data-theme="light"] .sl-ex-set{color:#15122a}
 [data-theme="light"] .sl-ex-task{background:#fff;border-color:#e4e0f0}
@@ -3448,6 +3461,7 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
     <button class="page-tab" id="tab-workspace" onclick="slGo('study')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg>Study</button>
     <button class="page-tab" id="tab-solve" onclick="slGo('solve')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 13.9 9.1 20 11l-6.1 1.9L12 19l-1.9-6.1L4 11l6.1-1.9z"/></svg>Solve</button>
     <button class="page-tab" id="tab-writing" onclick="switchTab('writing')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>Paper Grader</button>
+    <button class="page-tab" id="tab-exams" onclick="slGo('exams')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 15l2.5 2.5L16 13"/></svg>Exams</button>
     <button class="page-tab" id="tab-leaderboard" onclick="switchTab('leaderboard')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M6 4h12v5a6 6 0 0 1-12 0z"/><path d="M12 15v4"/><path d="M8 21h8"/></svg>Leaderboard</button>
   </div>
   <div class="nav-right">
@@ -3468,7 +3482,7 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
   </div>
 </nav>
 
-<nav class="sl-tabbar" aria-label="Main"><button data-go="home" onclick="slGo('home')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2z"/></svg><span>Home</span></button><button data-go="study" onclick="slGo('study')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><span>Study</span></button><button data-go="solve" onclick="slGo('solve')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 13.9 9.1 20 11l-6.1 1.9L12 19l-1.9-6.1L4 11l6.1-1.9z"/></svg><span>Solve</span></button><button data-go="writing" onclick="slGo('writing')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg><span>Grader</span></button><button data-go="leaderboard" onclick="slGo('leaderboard')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M6 4h12v5a6 6 0 0 1-12 0z"/><path d="M12 15v4M8 21h8"/></svg><span>Ranks</span></button></nav>
+<nav class="sl-tabbar" aria-label="Main"><button data-go="home" onclick="slGo('home')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2z"/></svg><span>Home</span></button><button data-go="study" onclick="slGo('study')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><span>Study</span></button><button data-go="solve" onclick="slGo('solve')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 13.9 9.1 20 11l-6.1 1.9L12 19l-1.9-6.1L4 11l6.1-1.9z"/></svg><span>Solve</span></button><button data-go="writing" onclick="slGo('writing')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg><span>Grader</span></button><button data-go="exams" onclick="slGo('exams')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 15l2.5 2.5L16 13"/></svg><span>Exams</span></button><button data-go="leaderboard" onclick="slGo('leaderboard')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M6 4h12v5a6 6 0 0 1-12 0z"/><path d="M12 15v4M8 21h8"/></svg><span>Ranks</span></button></nav>
 <div class="page-view active" id="view-home">
 <!-- LANDING:START (stage 4 of the redesign; see tools/apply-landing.py) -->
 <div class="lp">
@@ -3631,7 +3645,6 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
     <button class="ws-back" onclick="slGo('study')" aria-label="Back to Study"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg> Back</button>
     <div class="ws-title">Your Study Sets</div>
   </div>
-  <div id="slExamView" class="sl-ex-view" hidden></div>
   <div id="slFolderBar" class="sl-folder-bar" role="toolbar" aria-label="Folders"></div>
   <div id="slFolderHead" class="sl-folder-head" hidden></div>
   <div id="slSetsGrid" class="sl-sets-grid">
@@ -3789,8 +3802,6 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
     </div>
   </div>
 
-  <!-- Exam plans: countdown and today's tasks -->
-  <div id="slExamHome" class="sl-ex-home-wrap" hidden></div>
   <!-- Recent Study Sets on home -->
   <div class="sl-home-sets-section" id="slHomeSetsSection">
     <div class="sl-home-sets-header">
@@ -5540,8 +5551,8 @@ function applyTheme(theme) {
 function switchTab(t){
   document.querySelectorAll('.page-tab').forEach(x=>x.classList.remove('active'));
   var tabEl=document.getElementById('tab-'+t);if(tabEl)tabEl.classList.add('active');
-  try{slTabbarMark({home:'home',workspace:'study',writing:'writing',leaderboard:'leaderboard'}[t]||t);}catch(e){}
-  ['home','workspace','writing','leaderboard'].forEach(function(v){
+  try{slTabbarMark({home:'home',workspace:'study',writing:'writing',leaderboard:'leaderboard',exams:'exams'}[t]||t);}catch(e){}
+  ['home','workspace','writing','leaderboard','exams'].forEach(function(v){
     var el=document.getElementById('view-'+v);
     if(el)el.classList.toggle('active',v===t);
   });
@@ -5549,6 +5560,7 @@ function switchTab(t){
   if(hx)hx.classList.toggle('active',t==='home');
   window.scrollTo({top:0,behavior:'smooth'});
   try{if(t==='leaderboard')renderLb();}catch(e){}
+  try{if(t==='exams')renderSlExamsPage();}catch(e){}
   if(t!=='workspace'){
     setResultMode(false);
   } else {
@@ -5812,11 +5824,7 @@ function slRenderFolderBar(){
   const ico='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>';
   const chip=(key,label,n,icon)=>'<button type="button" class="sl-folder-chip'+(slActiveFolder===key?' on':'')+'" data-folder="'+escHtml(key)+'" aria-pressed="'+(slActiveFolder===key)+'" ondragover="slFolderDragOver(event)" ondragleave="this.classList.remove(\'drop\')" ondrop="slFolderDrop(event)">'+(icon||'')+'<span>'+escHtml(label)+'</span><span class="n">'+n+'</span></button>';
   bar.innerHTML=chip('','All sets',sets.length)+names.map(n=>chip(n,n,count(n),ico)).join('')+(names.length&&unsorted?chip('__none','Not in a folder',unsorted):'')+
-    '<button type="button" class="sl-folder-new" onclick="slNewFolderDialog()">+ New folder</button>'+
-    '<span class="sl-folder-sep" aria-hidden="true"></span>'+
-    slExams().filter(e=>e.date>=slTodayKey()&&(!slActiveFolder||(slActiveFolder==='__none'&&!e.folder))).sort((a,b)=>a.date<b.date?-1:1).map(e=>'<button type="button" class="sl-exam-chip" data-exam="'+escHtml(e.id)+'"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span></span><span class="n">'+(slDaysBetween(slTodayKey(),e.date)||'today')+(slDaysBetween(slTodayKey(),e.date)?'d':'')+'</span></button>').join('')+
-    '<button type="button" class="sl-exam-new" onclick="slExamDialog(null, slActiveFolder&&slActiveFolder!==\'__none\'?slActiveFolder:null)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>Plan an exam</button>';
-  bar.querySelectorAll('.sl-exam-chip').forEach(b=>{const e=slExams().find(x=>x.id===b.dataset.exam);if(e)b.querySelector('span').textContent=e.name;b.onclick=()=>slShowExamPlanner(b.dataset.exam);});
+    '<button type="button" class="sl-folder-new" onclick="slNewFolderDialog()">+ New folder</button>';
   bar.querySelectorAll('.sl-folder-chip').forEach(b=>b.onclick=()=>{slActiveFolder=b.dataset.folder;renderSlSets();});
   const head=document.getElementById('slFolderHead');
   if(head){
@@ -6191,17 +6199,30 @@ function slOpenSetAt(setId,mode){
 /* ── Planner screen (inside Your Study Sets) ── */
 var slExamOpenId=null;
 function slShowExamPlanner(id){
-  slExamOpenId=id||null;
-  try{switchWsTab('sets');}catch(e){}
-  renderSlExamView();
+  if(!document.getElementById('view-exams').classList.contains('active'))slGo('exams');
+  slExamOpenId=id||null;renderSlExamsPage();window.scrollTo({top:0});
 }
-function slCloseExamPlanner(){slExamOpenId=null;renderSlExamView();try{renderSlSets();}catch(e){}}
+function slCloseExamPlanner(){slExamOpenId=null;renderSlExamsPage();}
+function renderSlExamsPage(){
+  const list=document.getElementById('slExamsList');if(!list)return;
+  if(slExamOpenId&&slExams().some(e=>e.id===slExamOpenId)){list.hidden=true;renderSlExamView();return;}
+  slExamOpenId=null;list.hidden=false;renderSlExamView();
+  const today=slTodayKey();
+  const all=slExams();
+  const up=all.filter(e=>e.date>=today).sort((a,b)=>a.date<b.date?-1:1);
+  const past=all.filter(e=>e.date<today).sort((a,b)=>a.date<b.date?1:-1);
+  list.innerHTML='<div class="sl-exams-head"><div><h1>Exams</h1><p>Say what\u2019s on your exam and when. We\u2019ll plan every day so you cover it all in time.</p></div>'+
+    (up.length?'<button type="button" class="sl-exams-new" onclick="slExamDialog()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Plan an exam</button>':'')+'</div>'+
+    (up.length?'<div class="sl-ex-home-wrap">'+up.map(slExamCardHTML).join('')+'</div>':
+      '<div class="sl-exams-empty"><p>No exams yet.</p><button type="button" class="sl-exams-new" onclick="slExamDialog()">Plan your first exam</button></div>')+
+    (past.length?'<details class="sl-exams-past"><summary>Past exams ('+past.length+')</summary><div class="sl-ex-home-wrap">'+past.map(slExamCardHTML).join('')+'</div></details>':'');
+  list.querySelectorAll('.sl-ex-home-n').forEach(el=>{const e=all.find(x=>x.id===el.dataset.id);if(e)el.textContent=e.name;});
+}
 function renderSlExamView(){
   const view=document.getElementById('slExamView');if(!view)return;
-  const others=['slFolderBar','slFolderHead','slSetsGrid'].map(i=>document.getElementById(i)).filter(Boolean);
   const exam=slExams().find(e=>e.id===slExamOpenId);
-  if(!slExamOpenId){view.hidden=true;others.forEach(o=>o.style.display='');return;}
-  others.forEach(o=>o.style.display='none');view.hidden=false;
+  if(!slExamOpenId){view.hidden=true;view.innerHTML='';return;}
+  view.hidden=false;
   if(!exam){view.innerHTML='';slCloseExamPlanner();return;}
   const today=slTodayKey();const left=slDaysBetween(today,exam.date);
   const countdown=left>1?left+' days to go':left===1?'Exam tomorrow':left===0?'Exam today':'Exam done';
@@ -6336,7 +6357,7 @@ function slExamDialog(editId,presetFolder){
 }
 /* Asks the server to write the plan (gpt-4o-mini, a fraction of a cent). It
    runs in the background; the page polls study-status like podcasts do. */
-const slExamWriting={};
+var slExamWriting={};
 async function slWriteExamPlan(examId){
   const exam=slExams().find(e=>e.id===examId);if(!exam||slExamWriting[examId])return;
   const sig=exam.date+'|'+(exam.minutes||60)+'|'+exam.about;
@@ -6365,30 +6386,32 @@ async function slWriteExamPlan(examId){
 
 function slExamCardOpen(){
   const today=slTodayKey();
-  const next=slExams().filter(e=>e.date>=today).sort((a,b)=>a.date<b.date?-1:1)[0];
-  if(next)slShowExamPlanner(next.id);else slExamDialog();
+  slGo('exams');
+  if(!slExams().some(e=>e.date>=today))slExamDialog();
 }
 
+/* Keeps every place that shows exams up to date: the Exam card on the
+   Study home and the Exams page. */
 function renderSlExamHome(){
-  const box=document.getElementById('slExamHome');if(!box)return;
   const today=slTodayKey();
   const exams=slExams().filter(e=>e.date>=today).sort((a,b)=>a.date<b.date?-1:1);
   const sub=document.getElementById('cardExamSub');
-  if(sub){const n=exams[0];if(n){const l=slDaysBetween(today,n.date);sub.textContent=n.name.slice(0,26)+' · '+(l===0?'today':l===1?'tomorrow':l+' days');}else sub.textContent='Plan your study days';}
-  if(!exams.length){box.innerHTML='';box.hidden=true;return;}
-  box.hidden=false;
-  box.innerHTML=exams.slice(0,3).map(e=>{
-    const plan=slExamPlan(e);const isDone=t=>!!(e.done&&e.done[t.key]);
-    const due=plan.filter(t=>t.date<=today&&!isDone(t));
-    const left=slDaysBetween(today,e.date);
-    const prog=slExamProgress(e,plan);
-    return '<div class="sl-ex-home-item"><button type="button" class="sl-ex-home" onclick="slShowExamPlanner(\''+e.id+'\')"><div class="sl-ex-home-l"><div class="sl-ex-home-n"></div><div class="sl-ex-home-m">'+(left===0?'Exam today':left===1?'Exam tomorrow':left+' days to go')+' · '+prog.done+'/'+prog.total+' done</div></div><div class="sl-ex-home-r'+(due.length?' due':'')+'">'+(due.length?due.length+' to do today':'All caught up')+'</div></button>'+
-      '<div class="sl-ex-home-acts"><button type="button" class="sl-ex-home-act" aria-label="Edit exam" title="Edit" onclick="slExamDialog(\''+e.id+'\')"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>'+
-      '<button type="button" class="sl-ex-home-act del" aria-label="Delete exam" title="Delete" onclick="slDeleteExam(\''+e.id+'\')"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div></div>';
-  }).join('');
-  box.querySelectorAll('.sl-ex-home-n').forEach((el,i)=>{el.textContent=exams[i].name;});
+  if(sub){const n=exams[0];if(n){const l=slDaysBetween(today,n.date);sub.textContent=n.name.slice(0,26)+' \u00b7 '+(l===0?'today':l===1?'tomorrow':l+' days');}else sub.textContent='Plan your study days';}
+  const v=document.getElementById('view-exams');if(v&&v.classList.contains('active'))renderSlExamsPage();
 }
-
+document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){try{renderSlExamHome();}catch(e){}},0);});
+function slExamCardHTML(e){
+  const today=slTodayKey();
+  const plan=slExamPlan(e);const isDone=t=>!!(e.done&&e.done[t.key]);
+  const due=plan.filter(t=>t.date<=today&&!isDone(t));
+  const left=slDaysBetween(today,e.date);
+  const prog=slExamProgress(e,plan);
+  const when=left<0?'Done':left===0?'Exam today':left===1?'Exam tomorrow':left+' days to go';
+  const right=left<0?'':(slExamWriting[e.id]?'Writing\u2026':!plan.length?'No plan yet':due.length?due.length+' to do today':'All caught up');
+  return '<div class="sl-ex-home-item"><button type="button" class="sl-ex-home" onclick="slShowExamPlanner(\''+e.id+'\')"><div class="sl-ex-home-l"><div class="sl-ex-home-n" data-id="'+escHtml(e.id)+'"></div><div class="sl-ex-home-m">'+when+(e.folder?' \u00b7 '+escHtml(e.folder):'')+(prog.total?' \u00b7 '+prog.done+'/'+prog.total+' done':'')+'</div></div>'+(right?'<div class="sl-ex-home-r'+(due.length&&left>=0?' due':(!plan.length||slExamWriting[e.id])?' quiet':'')+'">'+right+'</div>':'')+'</button>'+
+    '<div class="sl-ex-home-acts"><button type="button" class="sl-ex-home-act" aria-label="Edit exam" title="Edit" onclick="slExamDialog(\''+e.id+'\')"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>'+
+    '<button type="button" class="sl-ex-home-act del" aria-label="Delete exam" title="Delete" onclick="slDeleteExam(\''+e.id+'\')"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div></div>';
+}
 /* ── Study set menu (⋯ on each card): Rename and Delete ── */
 function slSetMenu(btn,id){
   document.querySelectorAll('.sl-set-pop').forEach(p=>p.remove());
@@ -12769,6 +12792,12 @@ document.addEventListener('fullscreenchange', function() {
 
 <!-- LEADERBOARD PAGE -->
 
+<div class="page-view" id="view-exams">
+  <div class="sl-exams-page">
+    <div id="slExamsList"></div>
+    <div id="slExamView" class="sl-ex-view" hidden></div>
+  </div>
+</div>
 <div class="page-view" id="view-leaderboard">
   <div class="lb-page">
     <div class="lb-header">
@@ -12932,10 +12961,11 @@ function lpTab(btn){
    bar, the phone tab bar and the buttons inside the app agree on where
    "Study" or "Solve" is and which tab shows as current. */
 function slGo(where){
-  if(where==='home'||where==='writing'||where==='leaderboard'){switchTab(where);}
+  if(where==='exams'){slExamOpenId=null;switchTab('exams');}
+  else if(where==='home'||where==='writing'||where==='leaderboard'){switchTab(where);}
   else{switchTab('workspace');switchWsTab(where==='solve'?'solve':'create');}
   document.querySelectorAll('.page-tab').forEach(function(t){t.classList.remove('active');});
-  var tabId={home:'tab-home',study:'tab-workspace',solve:'tab-solve',writing:'tab-writing',leaderboard:'tab-leaderboard'}[where];
+  var tabId={home:'tab-home',study:'tab-workspace',exams:'tab-exams',solve:'tab-solve',writing:'tab-writing',leaderboard:'tab-leaderboard'}[where];
   var t=tabId&&document.getElementById(tabId);if(t)t.classList.add('active');
   document.querySelectorAll('.sl-tabbar button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-go')===where);});
 }
@@ -12972,7 +13002,7 @@ function slTabbarMark(where){
 }
 document.addEventListener('DOMContentLoaded',function(){
   var a=document.querySelector('.page-tab.active');
-  var m={'tab-home':'home','tab-workspace':'study','tab-writing':'writing','tab-leaderboard':'leaderboard'};
+  var m={'tab-home':'home','tab-workspace':'study','tab-exams':'exams','tab-writing':'writing','tab-leaderboard':'leaderboard'};
   slTabbarMark((a&&m[a.id])||'home');
 });
 </script>
