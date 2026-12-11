@@ -523,7 +523,8 @@ const handler = async (event) => {
   try { body = JSON.parse(event.body || '{}'); } catch (e) { return; }
 
   const { requestId, topic, modes, files, urls, difficulty, language, sourceMeta } = body;
-  if (!requestId) return;
+  // A job id is only ever a plain random token; anything else is not ours.
+  if (!requestId || !/^[A-Za-z0-9_-]{8,100}$/.test(String(requestId))) return;
 
   // Netlify answers a background invocation with 202 before this runs, so a
   // rejection can't be returned to the caller — it has to be written where the

@@ -4183,8 +4183,8 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button type="button" class="grader-tool-btn" onclick="slGraderPick('graderInput')" title="Upload a PDF, Word file or photo"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></svg> Upload</button>
         <button class="grader-tool-btn danger" onclick="document.getElementById('graderInput').value='';document.getElementById('graderInputNote').textContent='';updateGraderWordCount()" title="Clear">✕ Clear</button>
-        <button class="grader-tool-btn" onclick="navigator.clipboard.readText().then(t=>{document.getElementById('graderInput').value=t;updateGraderWordCount()})" title="Paste"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/></svg> Paste</button>
-        <button class="grader-tool-btn" onclick="navigator.clipboard.writeText(document.getElementById('graderInput').value)" title="Copy">⎘ Copy</button>
+        <button class="grader-tool-btn" onclick="slPaste(t=>{document.getElementById('graderInput').value=t;updateGraderWordCount()})" title="Paste"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/></svg> Paste</button>
+        <button class="grader-tool-btn" onclick="slCopy(document.getElementById('graderInput').value,'Copied')" title="Copy">⎘ Copy</button>
       </div>
     </div>
     <textarea class="grader-textarea grader-drop" id="graderInput" data-drop="graderInput" placeholder="Paste your paper here, or upload it (PDF, Word, text file or photo). You can also drop a file here." oninput="updateGraderWordCount()"></textarea>
@@ -6544,7 +6544,7 @@ async function slWriteExamPlan(examId){
   const exam=slExams().find(e=>e.id===examId);if(!exam||slExamWriting[examId])return;
   const sig=exam.date+'|'+(exam.minutes||60)+'|'+exam.about;
   slExamWriting[examId]=true;if(slExamOpenId===examId)renderSlExamView();
-  const requestId='exp-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
+  const requestId=slRandomId('exp');
   let result=null,error='';
   try{
     const r=await fetch('/.netlify/functions/exam-plan-background',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId,today:slTodayKey(),examDate:exam.date,examName:exam.name,about:exam.about,minutes:exam.minutes||60})});
@@ -6866,7 +6866,15 @@ function showLoading(){showResult(`<div class="shimmer-container"><div class="sh
 const STUDY_POLL_INTERVAL = 3000;
 const STUDY_POLL_TIMEOUT  = 14 * 60 * 1000;
 
-function studyRequestId(){return 'sl_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);}
+/* Job ids are the only key to a job's result, so they come from the browser's
+   crypto random source: 128 bits, not guessable (was Math.random + the time). */
+function slRandomId(prefix){
+  let r='';
+  try{const a=new Uint8Array(16);crypto.getRandomValues(a);r=Array.from(a,x=>x.toString(16).padStart(2,'0')).join('');}
+  catch(e){r=Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);}
+  return prefix+'_'+r;
+}
+function studyRequestId(){return slRandomId('sl');}
 function studySleep(ms){return new Promise(r=>setTimeout(r,ms));}
 
 function setGenProgress(text){
@@ -7270,7 +7278,7 @@ function notesCopyAll(){
     if(tk)lines.push('\nKey takeaway: '+tk.innerText.replace(/^Key takeaway/i,'').trim());
     lines.push('');
   });
-  navigator.clipboard.writeText(lines.join('\n')).then(()=>showInfoToast('Notes copied'));
+  slCopy(lines.join('\n'),'Notes copied');
 }
 /* Everything the notes prompt asks for beyond heading and body. Rendered
    read-only beneath the editable area: these are the model's findings, and
@@ -9657,6 +9665,19 @@ function applyDisplayName(name) {
   if (chatWelcome) chatWelcome.textContent = 'Hey ' + name + '!';
 }
 
+/* Copy and paste that still work, or say why, when the browser blocks the
+   clipboard (it threw an uncaught error and the button silently did nothing). */
+function slCopy(text,msg,done){
+  const ok=()=>{if(msg)showInfoToast(msg);if(done)done();};
+  const fallback=()=>{try{const t=document.createElement('textarea');t.value=text||'';t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();const r=document.execCommand('copy');t.remove();if(r)ok();else showInfoToast('Couldn\'t copy. Select the text and press Ctrl+C (or Cmd+C).');}catch(e){showInfoToast('Couldn\'t copy. Select the text and press Ctrl+C (or Cmd+C).');}};
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text||'').then(ok,fallback);return;}}catch(e){}
+  fallback();
+}
+function slPaste(cb){
+  const no=()=>showInfoToast('Your browser blocked pasting here. Click the box and press Ctrl+V (or Cmd+V).');
+  try{if(navigator.clipboard&&navigator.clipboard.readText){navigator.clipboard.readText().then(t=>cb(t||''),no);return;}}catch(e){}
+  no();
+}
 function showInfoToast(msg) {
   var d = document.createElement('div');
   d.style.cssText = 'position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:#1a1a2e;border:1px solid rgba(255,255,255,0.15);border-radius:14px;padding:11px 20px;font-size:13px;color:#f0efff;z-index:9999;box-shadow:0 4px 24px rgba(0,0,0,.5);pointer-events:none;animation:fadeUp .3s ease both';
@@ -12671,7 +12692,7 @@ function qnClear() {
 function qnCopy() {
   const ta = document.getElementById('qnTextarea');
   if (!ta || !ta.value.trim()) return;
-  navigator.clipboard.writeText(ta.value).then(() => {
+  slCopy(ta.value, '', () => {
     const badge = document.getElementById('qnSaved');
     if (badge) { badge.textContent = 'Copied!'; badge.classList.add('show'); clearTimeout(badge._t); badge._t = setTimeout(() => badge.classList.remove('show'), 1600); }
   });

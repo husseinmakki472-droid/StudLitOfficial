@@ -32,7 +32,7 @@ const handler = async (event) => {
   catch (e) { return { statusCode: 400, headers: corsHeaders, body: JSON.stringify({ error: 'Invalid JSON' }) }; }
 
   const { requestId } = body;
-  if (!requestId) {
+  if (!requestId || !/^[A-Za-z0-9_-]{8,100}$/.test(String(requestId))) {
     return { statusCode: 400, headers: corsHeaders, body: JSON.stringify({ error: 'requestId required' }) };
   }
 

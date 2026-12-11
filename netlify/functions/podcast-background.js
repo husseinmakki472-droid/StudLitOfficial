@@ -199,7 +199,7 @@ const handler = async (event) => {
   try { body = JSON.parse(event.body || '{}'); } catch (e) { return; }
   const { requestId, topic } = body;
   const material = String(body.context || '').slice(0, 150000)   // a whole multi-chapter lecture; long ones are split into sections;
-  if (!requestId) return;
+  if (!requestId || !/^[A-Za-z0-9_-]{8,100}$/.test(String(requestId))) return;
 
   let status;
   try { status = statusStore(); } catch (e) { console.error('podcast_status_store', e.message); return; }

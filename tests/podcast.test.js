@@ -45,8 +45,8 @@ const { handler, splitSections } = require(fn('podcast-background'));
   assert.strictEqual(joined, lecture.replace(/\s+/g, ''), 'no text lost or repeated');
 
   console.log = () => {};
-  await handler({ body: JSON.stringify({ requestId: 'p1', topic: 'Chapter 2', context: lecture }), headers: {} });
-  const result = JSON.parse(mem.get('p1') || '{}');
+  await handler({ body: JSON.stringify({ requestId: 'sl_testpod0001', topic: 'Chapter 2', context: lecture }), headers: {} });
+  const result = JSON.parse(mem.get('sl_testpod0001') || '{}');
   assert.strictEqual(result.status, 'done', 'episode finished: ' + (result.error || ''));
   const writes = calls.filter((c) => /WRITE PART/.test(c));
   const n = writes.length;

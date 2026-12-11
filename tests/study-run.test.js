@@ -28,9 +28,9 @@ const origLog = console.log;
 console.log = (...a) => { logs.push(a.join(' ')); };
 const { handler } = require(fn('study-background'));
 (async () => {
-  await handler({ body: JSON.stringify({ requestId: 'r1', topic: 'Matter', modes: ['summary'], files: [{ name: 'x.txt', content: 'Matter is anything with mass. Energy is the capacity to do work.' }] }), headers: {} });
+  await handler({ body: JSON.stringify({ requestId: 'sl_testrun0001', topic: 'Matter', modes: ['summary'], files: [{ name: 'x.txt', content: 'Matter is anything with mass. Energy is the capacity to do work.' }] }), headers: {} });
   console.log = origLog;
-  const result = JSON.parse(mem.get('r1') || '{}');
+  const result = JSON.parse(mem.get('sl_testrun0001') || '{}');
   assert.strictEqual(result.status, 'done', 'run finished: ' + (result.error || ''));
   assert.ok(logs.some((l) => l.includes('"study_cost"')), 'cost logged');
   const dayKeys = [...mem.keys()].filter((k) => k.startsWith('cost/'));
