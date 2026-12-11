@@ -72,3 +72,23 @@ const { handler, splitSections } = require(fn('podcast-background'));
   if (ok.length) throw new Error('biomes said but still flagged');
   process.stdout.write('podcast missedTitles ok\n');
 }
+
+// Repeat filter: extra lines that re-say the part are dropped, new topics kept
+// (real lines from a live Chapter 2 episode).
+{
+  const { dropRepeats } = require('../netlify/functions/podcast-background.js');
+  const said = [
+    { speaker: 'Alex', text: 'Exactly! And it can happen within a species, called intraspecific competition, or between different species, which is interspecific competition.' },
+    { speaker: 'Jordan', text: 'Totally! We have the fundamental niche, which is the idealized role, and the realized niche, which is the actual role the organism occupies.' },
+    { speaker: 'Alex', text: 'Primary succession happens in areas with no soil, like bare rock. Pioneer species, like lichens, are the first to colonize.' },
+  ];
+  const extra = [
+    { speaker: 'Jordan', text: 'Right! There\'s intraspecific competition within a species and interspecific competition between different species.' },
+    { speaker: 'Alex', text: 'Yes! The fundamental niche is the ideal space, while the realized niche is what the organism actually occupies.' },
+    { speaker: 'Alex', text: 'Oh, and we should mention the tundra. It has minimal precipitation, almost as dry as a desert.' },
+    { speaker: 'Jordan', text: 'Then there are temperate grasslands, with fertile soils and few trees, and the savannah, grassland dotted with trees.' },
+  ];
+  const kept = dropRepeats(extra, said).map((l) => l.text.slice(0, 20));
+  if (kept.length !== 2 || !/tundra/.test(kept[0] + extra[2].text) || !/grasslands/.test(extra[3].text)) throw new Error('dropRepeats wrong: ' + JSON.stringify(kept));
+  process.stdout.write('podcast dropRepeats ok\n');
+}

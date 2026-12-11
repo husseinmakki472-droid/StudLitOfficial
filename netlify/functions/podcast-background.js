@@ -21,12 +21,12 @@ const { usageCost } = require('./lib/grounded');
 const HOSTS = { Alex: 'onyx', Jordan: 'nova' };
 const TARGET_WORDS = 1400;            // about 7 minutes of speech
 // A long lecture gets an episode sized to it, within a cost limit: about one
-// word of script per 35 characters of lecture, from 1,500 words up to 1,900,
+// word of script per 35 characters of lecture, from 1,400 words up to 1,700,
 // plus a few short lines for any slide topic a part skipped (so a big
 // lecture lands around 12 to 14 minutes, ~$0.20 to $0.25). Voices are almost
 // all of the cost, so this limit is what keeps a podcast cheap.
-const LONG_MIN_WORDS = 1500;
-const LONG_MAX_WORDS = 1900;
+const LONG_MIN_WORDS = 1400;
+const LONG_MAX_WORDS = 1700;
 const CHARS_PER_WORD_OF_SCRIPT = 35;
 const SECTION_CHARS = 12000;          // one part of the episode per ~12,000 characters of lecture
 const MAX_SECTIONS = 8;
@@ -112,6 +112,26 @@ function missedTitles(titles, lines) {
     const k = titleKeys(t);
     return k.length && !k.some((w) => said.includes(w));
   });
+}
+
+// Drops extra lines that only repeat what the part already said: a line
+// whose distinctive words (5+ letters) were nearly all said before.
+const FILLER = new Set('about actually again almost always another because being between could different doesn every exactly first great happens important interesting itself might really right should something speaking species still their there these thing things think those totally which while whole would yeah'.split(' '));
+function contentWords(text) {
+  return Array.from(new Set((String(text).toLowerCase().match(/[a-z]{5,}/g) || [])
+    .filter((w) => !FILLER.has(w)).map((w) => w.replace(/(ies|es|s)$/, ''))));
+}
+function dropRepeats(extra, said) {
+  const seen = new Set([].concat.apply([], (said || []).map((l) => contentWords(l.text))));
+  const out = [];
+  for (const l of extra || []) {
+    const w = contentWords(l.text);
+    const fresh = w.filter((x) => !seen.has(x)).length;
+    if (w.length && fresh / w.length < 0.35) continue;
+    out.push(l);
+    w.forEach((x) => seen.add(x));
+  }
+  return out;
 }
 
 function podStore() { return blobStore('podcasts'); }
@@ -258,20 +278,22 @@ const handler = async (event) => {
       let out = cleanLines(p.lines);
       // Check the checklist: if slide topics were skipped, write a few short
       // lines for just those and slot them in (before the recap in the last part).
-      const missed = missedTitles(titles, out).slice(0, 4);
+      const missed = missedTitles(titles, out).slice(0, 8);
       if (long && missed.length && out.length) {
         try {
           const fx = await openai('chat/completions', {
             model: 'gpt-4o-mini', max_tokens: 900, temperature: 0.6,
             response_format: { type: 'json_object' },
             messages: [{ role: 'system', content: SCRIPT_SYSTEM }, { role: 'user', content:
-              material_i + '\n\nThe hosts skipped these slides from this section: ' + missed.join(' | ') +
+              material_i + '\n\nWHAT THE HOSTS ALREADY SAID IN THIS PART (do not repeat any of it):\n' + out.map((l) => l.text).join(' ').slice(0, 5000) +
+              '\n\nThe hosts skipped these slides from this section: ' + missed.join(' | ') +
+              '\nLeave out any that the material only names without explaining (a heading, a date, a person, an admin note). If none are left, return {"lines":[]}.' +
               '\nWrite a short stretch that continues the conversation and covers ONLY these, about one short line each (25 words or fewer), using what the material says about them. Bring each up naturally ("Oh, and...", "That connects to..."). Never say anything was skipped, missed or forgotten. Skip any that are just dates, names of people or admin notes. No welcome, no wrap-up, no sign-off.' }],
           }, apiKey);
           cost += usageCost('gpt-4o-mini', fx.usage);
           let q = {};
           try { q = JSON.parse(fx.choices[0].message.content || '{}'); } catch (e) {}
-          const extra = cleanLines(q.lines).slice(0, missed.length + 1)
+          const extra = dropRepeats(cleanLines(q.lines), out).slice(0, missed.length + 1)
             .map((l) => Object.assign({}, l, { text: l.text.replace(/^(so|okay|ok|alright|also|and|oh|lastly|now|next|first)?,?\s*(we|i)\s+(totally\s+|also\s+)?(skipped|missed|forgot)\b[^.!?]*[.!?]\s*/i, '') }))
             .filter((l) => l.text.length > 3);
           if (extra.length) {
@@ -332,4 +354,4 @@ const handler = async (event) => {
   }
 };
 
-module.exports = { splitSections, slideTitles, missedTitles, handler, cleanLines };
+module.exports = { splitSections, slideTitles, missedTitles, dropRepeats, handler, cleanLines };
