@@ -609,6 +609,11 @@ async function runGrounded(o) {
   // maps saved before the tag existed. A file that is nearly all logistics
   // (a syllabus) is studied as it is.
   concepts.forEach(c => { if (c.importance !== 'admin' && isAdminConcept(c)) c.importance = 'admin'; });
+  // A slide that is mostly logistics is a logistics slide: its few other
+  // lines (a room, a name) go with it.
+  const byPage = new Map();
+  concepts.forEach(c => { if (!c.page) return; if (!byPage.has(c.page)) byPage.set(c.page, []); byPage.get(c.page).push(c); });
+  byPage.forEach(list => { const a = list.filter(c => c.importance === 'admin').length; if (a && a * 2 >= list.length) list.forEach(c => { c.importance = 'admin'; }); });
   const contentConcepts = concepts.filter(c => c.importance !== 'admin');
   const studyConcepts = contentConcepts.length >= 6 ? contentConcepts : concepts;
   const adminConcepts = studyConcepts === concepts ? [] : concepts.filter(c => c.importance === 'admin');
@@ -620,8 +625,8 @@ async function runGrounded(o) {
   // stop at 50 cards, about 40%). Capped at 300 so a huge file stays finishable.
   const coreCount = studyConcepts.filter(c => c.importance === 'core').length;
   const capFor = mode => mode === 'flashcards'
-    ? Math.max(30, Math.min(300, Math.max(Math.round(pages.length * 0.8), coreCount)))
-    : Math.max(20, Math.min(250, Math.max(Math.round(pages.length * 0.6), coreCount)));
+    ? Math.max(30, Math.min(300, Math.max(Math.round(pages.length * 0.8), Math.round(coreCount * 1.5))))
+    : Math.max(20, Math.min(250, Math.max(Math.round(pages.length * 0.6), Math.round(coreCount * 1.3))));
 
   // Groups of consecutive concepts — what one generation call works from.
   // A group is never cut in the middle of a page while there is headroom
@@ -688,7 +693,7 @@ async function runGrounded(o) {
             '- beyondSource: when the source names a term, process or example without explaining it (a slide that just says "Example: rain shadow"), add ONE short plain clarification so the student is not left guessing; each entry must say plainly that it is not from the material. Otherwise [].\n' +
             'TONE\n' +
             '- Short sentences, plain words, active voice. Explain the way a good tutor talks, not the way a textbook reads.\n' +
-            '- No filler and no padding: never write "it is important to note", "plays a crucial role", "in conclusion", "this highlights" or sentences about why a topic matters unless the source says so.\n' +
+            '- No filler and no padding: never write "it is important to note", "plays a crucial role", "in conclusion", "this highlights" or sentences about why a topic matters unless the source says so.\n' +            '- Never praise or rank a thing the source only names ("X is a notable species", "an important organism in ecology", "showcasing the diversity of life"). If a slide only names something, state the name and exactly what the source says about it.\n' +
             '- Never say the same thing twice in a section.\n' +
             '- Never write inventory ids (like C12) in any text field; they belong only in conceptIds.\n' +
             '- Cover everything in the inventory; do not summarise away details.\n' +
@@ -945,7 +950,7 @@ async function runGrounded(o) {
     // for what is still missing, and only with time to spare.
     const fillTwice = async mode => {
       // Already more than the limit keeps: filling more would only be cut.
-      if (itemsFor(mode).length >= capFor(mode)) { report.gapFilled[mode] = 0; return; }
+      if (!missingFor(mode).length) { report.gapFilled[mode] = 0; return; }
       await fillMode(mode);
       const first = report.gapFilled[mode] || 0;
       if (missingFor(mode).length && Date.now() < deadline - 60 * 1000) {
@@ -1015,6 +1020,9 @@ async function runGrounded(o) {
     results.notes.sections.forEach(s => { if (!s.admin) { s.content = stripFiller(s.content); tidyOverview(s); } });
     results.notes.sections = mergeNoteSections(results.notes.sections.map(tidyNoteFields)).map(withLabel);
     results.notes.sections.forEach(tidyOverview);
+    results.notes.sections = foldAdminSections(results.notes.sections);
+    results.notes.sections.forEach(s => { if (!s.admin) { s.content = stripVague(s.content); if (VAGUE.test(String(s.overview || ''))) s.overview = ''; } });
+    results.notes.sections = mergeThinRuns(results.notes.sections, conceptById).map(withLabel);
     dedupeAcrossSections(results.notes.sections);
     if (Date.now() < hardStop - 45 * 1000) {
       try { await groupNoteTopics(call, results.notes.sections, lang); }
@@ -1235,10 +1243,14 @@ function uniqueBy(list, text) {
 // Strict on purpose: a biology term must never be mistaken for logistics, so
 // only course-running headings and unmistakable details (emails, links, test
 // dates, grade weights, rooms) count.
-const ADMIN_SECTION = /\b(course (info|information|logistics|outline|overview|details|schedule|policies|costs?)|syllabus|lab(oratory)? (outline|schedule|sections?|details|policies)|lecture schedule|weekly (overview|schedule)|class schedule|grading|marking scheme|evaluation (scheme|breakdown)|classroom (etiquette|expectations|decorum|behaviou?r)|etiquette|attendance|office hours|contact (info|information|details)|textbook|land acknowledge?ments?|courses offered|missed (tests?|labs?|exams?)|(graduate|teaching) assistants?|\bGAs\b|\bTAs\b|course (staff|team|instructors?)|your (instructor|professor)|meet (the|your) (instructor|professor|team))\b/i;
+const ADMIN_SECTION = /\b(course (info|information|logistics|outline|overview|details|schedule|policies|costs?)|syllabus|lab(oratory)? (outline|schedule|sections?|details|policies)|lecture schedule|weekly (overview|schedule)|class schedule|grading|marking scheme|evaluation (scheme|breakdown)|classroom (etiquette|expectations|decorum|behaviou?r)|etiquette|attendance|office hours|contact (info|information|details)|textbook|land acknowledge?ments?|courses offered|class list|student list|course logistics|missed (tests?|labs?|exams?)|(graduate|teaching) assistants?|\bGAs\b|\bTAs\b|course (staff|team|instructors?)|your (instructor|professor)|meet (the|your) (instructor|professor|team))\b/i;
 const ADMIN_TEXT = /(@[a-z0-9-]+\.[a-z]{2,}|https?:\/\/|\bzoom (link|lectures?|meeting)\b|\bbrightspace\b|\bmoodle\b|\boffice hours?\b|\bterm tests?\b|\bmidterms?\b|\bfinal exams?\b|\bdue (by|on|before)\b|\blate (penalty|submissions?|assignments?)\b|\bmake-?up (tests?|exams?)\b|\bpro-?rated\b|\bprerequisites?\b|\bcourse code\b|\b(room|rm\.?)\s?[a-z]?\d{2,4}\b|\bacademic (integrity|misconduct|dishonesty)\b|\bland acknowledg|\bdoctor'?s notes?\b|\bgrade of (0|zero)\b|% of (the |your )?(final )?grade\b|\bworth \d+(\.\d+)?%)/i;
+// "The list includes Madison Bygrove." — a person's name read off a class list.
+const PERSON_LIST = /^[Tt]he list includes (?:[Dd]r\.? |prof\.? )?[A-Z][a-z'’-]+(?: [A-Z][a-z'’-]+){1,2}\.?$/;
+const COURSE_SELF = /^(?:this|the) course (?:is|includes|uses|has|will|requires|covers no|offers)\b/i;
 function isAdminConcept(c) {
-  return ADMIN_SECTION.test(String((c && c.section) || '')) || ADMIN_TEXT.test(String((c && c.name) || '') + ' ' + String((c && c.statement) || ''));
+  const st = String((c && c.statement) || '').trim();
+  return ADMIN_SECTION.test(String((c && c.section) || '')) || ADMIN_TEXT.test(String((c && c.name) || '') + ' ' + st) || PERSON_LIST.test(st) || COURSE_SELF.test(st);
 }
 // One compact box built straight from the checked inventory: nothing is
 // rewritten, so nothing can drift from the source. Name lists are joined.
@@ -1262,6 +1274,72 @@ function courseInfoSection(items) {
 const FILLER = /^(?:in short,?\s*)?(?:this|the) (?:section|slide|part|page|lecture section|segment|overview)s?\b|^(?:it is (?:important|essential|crucial) to (?:note|understand|remember))|^(?:this (?:highlights|emphasi[sz]es|underscores|shows the importance))|^(?:understanding (?:this|these) (?:concepts?|points?) is (?:essential|important|crucial))/i;
 function stripFiller(text) {
   return String(text || '').split(/\n{2,}/).map(p => splitSentences(p).filter(x => x.trim() && !FILLER.test(x.trim())).join(' ')).filter(p => p.trim()).join('\n\n');
+}
+
+
+// Praise that teaches nothing: "X is a notable species in this course",
+// "plays a vital role", "showcasing the diversity of life". The verifier
+// passes these because they are not false, so they are removed by rule.
+const VAGUE = /\b(?:is|are|was|were) (?:a |an |another )?(?:notable|important|significant|key|crucial|vital|essential|fascinating|interesting|major|prominent|remarkable)\b[^.]*\b(?:species|organisms?|plants?|animals?|examples?|concepts?|topics?|parts?|components?|figures?|members?|subjects?|in (?:this|the) (?:course|lecture|class))\b|\bplays? (?:a |an )?(?:vital|key|crucial|significant|important|essential|major|central) role\b|\bshowcas(?:e|es|ing) the (?:diversity|importance|complexity|richness)\b|\bhighlighting (?:the|its) (?:importance|role|significance)\b|\bis (?:studied|discussed|mentioned|featured|covered|included) in (?:this|the) (?:course|lecture|class)\b/i;
+function stripVague(text) {
+  return String(text || '').split(/\n{2,}/).map(p => splitSentences(p).filter(x => x.trim() && !VAGUE.test(x)).join(' ')).filter(p => p.trim()).join('\n\n');
+}
+// A section the notes writer gave a logistics heading ("Class List",
+// "Course Logistics", "Classroom Expectations") goes into the Course info box.
+function foldAdminSections(sections) {
+  const keep = [], moved = [];
+  (sections || []).forEach(s => { if (!s.admin && ADMIN_SECTION.test(String(s.heading || ''))) moved.push(s); else keep.push(s); });
+  if (!moved.length) return keep;
+  let box = keep.find(s => s.admin);
+  if (!box) { box = courseInfoSection([]); keep.push(box); }
+  const lines = [];
+  moved.forEach(s => {
+    splitSentences(String(s.content || '').replace(/\n+/g, ' ')).forEach(x => { if (x.trim() && !FILLER.test(x.trim()) && !VAGUE.test(x)) lines.push(x.trim()); });
+    (s.bullets || []).forEach(b => lines.push(String(b).replace(/^\s*\*\*([^*]+)\*\*\s*:?\s*/, '$1: ').trim()));
+    (s.keyTerms || []).forEach(k => k && k.term && lines.push(k.term + ': ' + (k.definition || '')));
+    box.pages = Array.from(new Set([].concat(box.pages || [], s.pages || [])));
+    box.conceptIds = Array.from(new Set([].concat(box.conceptIds || [], s.conceptIds || [])));
+  });
+  const names = [], said = (box.bullets || []).map(norm);
+  lines.forEach(t => {
+    const m = t.match(/^(?:[^:]{0,30}:\s*)?the list includes ([^.;]{2,60})\.?$/i);
+    if (m) { names.push(m[1].trim()); return; }
+    const n = norm(t); if (!n || said.some(x => x === n || nearDuplicate(x, n))) return;
+    said.push(n); box.bullets.push(t);
+  });
+  if (names.length) {
+    const i = box.bullets.findIndex(b => /^Names listed: /.test(b));
+    if (i >= 0) box.bullets[i] = box.bullets[i].replace(/\.$/, '') + ', ' + names.join(', ') + '.';
+    else box.bullets.push('Names listed: ' + names.join(', ') + '.');
+  }
+  return keep.filter(s => !s.admin).concat(keep.filter(s => s.admin));
+}
+// One slide per species (or case, or person) made one thin section each.
+// Neighbouring thin sections from the same heading in the source become one
+// section under that heading; nothing is reworded.
+function mergeThinRuns(sections, conceptById) {
+  const srcHead = s => { const c = {}; (s.conceptIds || []).forEach(id => { const h = (conceptById.get(id) || {}).section; if (h) c[h] = (c[h] || 0) + 1; });
+    let best = '', n = 0; Object.keys(c).forEach(h => { if (c[h] > n) { best = h; n = c[h]; } }); return best; };
+  const thin = s => !s.admin && !(s.table) && !((s.formulas || []).length) && (s.bullets || []).length <= 2 && splitSentences(String(s.content || '')).length <= 1;
+  const out = [];
+  for (let i = 0; i < sections.length;) {
+    const s = sections[i];
+    if (!thin(s) || !srcHead(s)) { out.push(s); i++; continue; }
+    const h = srcHead(s); let j = i + 1;
+    while (j < sections.length && thin(sections[j]) && srcHead(sections[j]) === h) j++;
+    if (j - i < 3) { for (let k = i; k < j; k++) out.push(sections[k]); i = j; continue; }
+    const run = sections.slice(i, j);
+    const m = Object.assign({}, run[0], { heading: h, overview: '', content: run.map(x => x.content).filter(x => String(x || '').trim()).join(' ') });
+    m.pages = Array.from(new Set([].concat(...run.map(x => x.pages || []))));
+    m.conceptIds = Array.from(new Set([].concat(...run.map(x => x.conceptIds || []))));
+    m.bullets = [].concat(...run.map(x => x.bullets || []));
+    m.keyTerms = [].concat(...run.map(x => x.keyTerms || []));
+    m.examples = [].concat(...run.map(x => x.examples || []));
+    m.keyTakeaway = run.map(x => x.keyTakeaway).find(Boolean) || '';
+    m.figure = run.map(x => x.figure).find(Boolean) || null;
+    out.push(m); i = j;
+  }
+  return out;
 }
 
 /* "In short, this section discusses natural hazards." says nothing: drop it.
@@ -1313,6 +1391,12 @@ function capItems(items, cap, conceptById) {
   const tiers = [[], [], []];
   items.forEach((it, i) => tiers[rank(it)].push(i));
   const keep = new Set();
+  // First one item for every distinct core point, so a big deck never drops
+  // the only card on a point while keeping a second card on another.
+  const seenCore = new Set();
+  tiers[0].forEach(i => { if (keep.size >= cap) return; const ids = (items[i].conceptIds || []).filter(id => (conceptById.get(id) || {}).importance === 'core');
+    if (ids.some(id => !seenCore.has(id))) { keep.add(i); ids.forEach(id => seenCore.add(id)); } });
+  tiers[0] = tiers[0].filter(i => !keep.has(i));
   for (const tier of tiers) {
     const room = cap - keep.size;
     if (room <= 0) break;
@@ -1571,5 +1655,5 @@ module.exports = { capItems, tidyNoteFields, splitSentences, tidyOverview, group
   AI_ERRORS, noteAiError, isFatalAiError,
   runGrounded, toPages, chunkPages, coveredBy, norm, fragmentsOf, contentWords,
   balanceAnswers, mergeNoteSections, checkAgainstSource, pagesForClaims, remapLetters,
-  makeMeter, usageCost, mapKeyFor, MAP_VERSION, rescueMissedLines, isAdminConcept, stripFiller,
+  makeMeter, usageCost, mapKeyFor, MAP_VERSION, rescueMissedLines, isAdminConcept, stripFiller, stripVague, foldAdminSections, mergeThinRuns,
 };

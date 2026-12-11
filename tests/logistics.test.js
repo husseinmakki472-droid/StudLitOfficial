@@ -114,6 +114,33 @@ test('biology wording is not mistaken for logistics', () => {
   assert.ok(g.isAdminConcept({ name: 'x', statement: 'Anything', section: 'Laboratory Outline' }));
 });
 
+test('vague praise sentences are removed, real ones kept', () => {
+  const out = g.stripVague('The Rufous-and-white Wren is a notable species in this course. It eats insects. The acacia ant plays a vital role in mutualism. The ant clears vegetation around the acacia.');
+  assert.ok(!/notable|vital role/.test(out), out);
+  assert.ok(/eats insects/.test(out) && /clears vegetation/.test(out), out);
+});
+test('a person on a class list is logistics; a biology list is not', () => {
+  assert.ok(g.isAdminConcept({ statement: 'The list includes Madison Bygrove.' }));
+  assert.ok(!g.isAdminConcept({ statement: 'The list includes mitochondria.' }));
+  assert.ok(g.isAdminConcept({ statement: 'The course is Integrative Biology at the University of Windsor.' }));
+});
+test('sections with a logistics heading fold into the Course info box, names joined', () => {
+  const secs = [{ heading: 'Ecology', bullets: ['**Ecology**: the study of organisms and their environment.'], pages: ['s1'], conceptIds: [] },
+    { heading: 'Class List', bullets: ['The list includes Madison Bygrove.', 'The list includes Cam Chevalier.'], pages: ['s9'], conceptIds: [] },
+    { heading: 'Classroom Expectations', content: 'Students should raise their hand to ask questions.', bullets: [], pages: ['s10'], conceptIds: [] }];
+  const out = g.foldAdminSections(secs);
+  assert.deepStrictEqual(out.map(s => s.heading), ['Ecology', 'Course info']);
+  const box = out[1].bullets.join(' | ');
+  assert.ok(/Names listed: Madison Bygrove, Cam Chevalier\./.test(box) && /raise their hand/.test(box), box);
+});
+test('thin one-slide sections under one source heading become one section', () => {
+  const cb = new Map([['C1', { section: 'A symbiosis in Costa Rica' }], ['C2', { section: 'A symbiosis in Costa Rica' }], ['C3', { section: 'A symbiosis in Costa Rica' }], ['C4', { section: 'Ecosystems' }]]);
+  const sec = (h, id, b) => ({ heading: h, conceptIds: [id], pages: ['s' + id.slice(1)], bullets: [b], content: '' });
+  const out = g.mergeThinRuns([sec('Wren', 'C1', 'Wren: Thryophilus rufalbus.'), sec('Acacia', 'C2', 'Acacia: Vachellia collinsii.'), sec('Ant', 'C3', 'Ant: Pseudomyrmex ferruginea.'), sec('Ecosystems', 'C4', 'Ecosystem: biotic and abiotic parts.')], cb);
+  assert.deepStrictEqual(out.map(s => s.heading), ['A symbiosis in Costa Rica', 'Ecosystems']);
+  assert.strictEqual(out[0].bullets.length, 3);
+});
+
 (async () => {
   for (const [name, fn] of queue) {
     try { await fn(); console.log('  ✓ ' + name); pass++; } catch (e) { console.log('  ✗ ' + name + '\n      ' + e.message); fail++; }
