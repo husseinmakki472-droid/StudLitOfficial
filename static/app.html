@@ -2755,6 +2755,21 @@ body.sl-set-dragging .sl-folder-chip:not(.on){border-style:dashed}
 .sl-costs-none{font-size:13px;color:rgba(240,239,255,0.6);margin:4px 0}
 [data-theme="light"] .sl-costs-top div{background:#f7f5ff;border-color:#e4ddff}[data-theme="light"] .sl-costs-top b{color:#15122a}
 [data-theme="light"] .sl-costs-table td{color:#2c2846}[data-theme="light"] .sl-costs-table th,[data-theme="light"] .sl-costs-top span,[data-theme="light"] .sl-costs-none{color:#6b6688}
+.pod-upload{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:12px 0 4px}
+.pod-upload-btn{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:14px;font-weight:700;padding:10px 16px;border-radius:12px;border:1px solid rgba(124,92,252,0.5);background:rgba(124,92,252,0.14);color:#f0efff;cursor:pointer}
+.pod-upload-btn .ic{width:16px;height:16px}
+.pod-upload-btn:hover{border-color:#a98bff}.pod-upload-btn:focus-visible{outline:2px solid #a98bff;outline-offset:2px}
+.pod-upload-types{font-size:12.5px;color:rgba(240,239,255,0.55)}
+.pod-file-list{width:100%;display:flex;flex-direction:column;gap:6px}
+.pod-file{display:flex;align-items:center;gap:10px;text-align:left;padding:8px 10px 8px 12px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);font-size:13.5px}
+.pod-file .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f0efff;font-weight:600}
+.pod-file .st{font-size:12.5px;color:#7ee2a8;flex-shrink:0}.pod-file.bad .st{color:#ff9a9a}
+.pod-file-x{flex-shrink:0;width:28px;height:28px;border-radius:8px;border:none;background:transparent;color:rgba(240,239,255,0.6);cursor:pointer}
+.pod-file-x:hover{background:rgba(255,255,255,0.08);color:#fff}
+.pod-or{font-size:12.5px;color:rgba(240,239,255,0.5);margin:10px 0 6px}
+[data-theme="light"] .pod-upload-btn{background:#f2eeff;border-color:#cfc3fb;color:#2c1f73}
+[data-theme="light"] .pod-file{background:#fff;border-color:#e2ddf0}[data-theme="light"] .pod-file .n{color:#15122a}
+[data-theme="light"] .pod-file .st{color:#1d7a46}[data-theme="light"] .pod-upload-types,[data-theme="light"] .pod-or{color:#6b6688}
 .sl-ex-tip{font-size:12.5px;line-height:1.45;color:rgba(240,239,255,0.55);margin:-4px 0 10px}
 [data-theme="light"] .sl-ex-tip{color:#6b6688}
 .sl-ex-row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -3774,7 +3789,14 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
     <div class="sl-input-panel" id="panelPodcast">
       <div class="sl-panel-card">
         <div class="pod-heading"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10a7 7 0 0 1-14 0M12 17v5"/></svg> AI Podcast</div>
-        <div class="pod-sub">Type a topic and two hosts will talk you through it in a 5 to 10 minute episode. To make one from your lecture, upload it and add Podcast to the study set.</div>
+        <div class="pod-sub">Upload a lecture or type a topic, and two hosts will talk you through it in a 5 to 10 minute episode.</div>
+        <div class="pod-upload">
+          <button type="button" class="pod-upload-btn" id="podUploadBtn" onclick="document.getElementById('podFileInput').click()"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>Upload a lecture</button>
+          <span class="pod-upload-types">PDF, slides, Word or text</span>
+          <input type="file" id="podFileInput" accept=".pdf,.pptx,.docx,.txt,.md" multiple hidden onchange="slPodHandleFiles(this)">
+          <div id="podFileList" class="pod-file-list" aria-live="polite"></div>
+        </div>
+        <div class="pod-or" aria-hidden="true">or type a topic</div>
         <textarea class="pod-topic-input" id="podcastTopicInput" placeholder="e.g. The French Revolution, how photosynthesis works, machine learning basics…" maxlength="1000"></textarea>
         <div class="pod-style-label" hidden>Style</div>
         <div class="pod-styles" hidden>
@@ -3783,7 +3805,7 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
           <button class="pod-style-btn" onclick="podSelectStyle(this)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9h4"/><path d="M10 6h8M10 10h8M10 14h5"/></svg> Interview</button>
           <button class="pod-style-btn" onclick="podSelectStyle(this)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg> Quick Recap</button>
         </div>
-        <button class="pod-gen-btn" onclick="slPodcastFromPanel()"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10a7 7 0 0 1-14 0M12 17v5"/></svg> Generate Podcast</button>
+        <button class="pod-gen-btn" id="podGenBtn" onclick="slPodcastFromPanel()"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10a7 7 0 0 1-14 0M12 17v5"/></svg> Generate Podcast</button>
       </div>
     </div>
 
@@ -11485,7 +11507,40 @@ function slPodDelete(){
   if(activeSetContext)autoSaveSetContext();
 }
 /* The Podcast card on the Study page: a topic, or whatever is uploaded. */
+/* Lecture files for a podcast: read the same way as the main Upload, shown
+   under the button, and used as the episode's material. A new upload
+   replaces the previous one. */
+let slPodFiles=[];
+async function slPodHandleFiles(input){
+  const files=Array.from(input.files||[]);input.value='';if(!files.length)return;
+  slPodFiles=[];
+  for(const file of files){
+    const lname=file.name.toLowerCase();
+    const f={name:file.name,type:slFileTypeLabel(lname,file.type),icon:slFileIcon(lname,file.type),mimeType:file.type,reading:true};
+    slPodFiles.push(f);slPodRenderFiles();
+    try{await slReadFileContent(file,f);}catch(e){f.readError=e.message||'Read failed';}
+    f.reading=false;
+    if(!f.readError&&!String(f.textContent||'').trim())f.readError='No readable text in this file';
+    slPodRenderFiles();
+  }
+}
+function slPodRenderFiles(){
+  const list=document.getElementById('podFileList'),btn=document.getElementById('podGenBtn');if(!list)return;
+  list.innerHTML=slPodFiles.map((f,i)=>'<div class="pod-file'+(f.readError?' bad':'')+'"><span class="n"></span><span class="st">'+(f.reading?'Reading\u2026':f.readError?(/no readable text/i.test(f.readError)?'No readable text':'Couldn\u2019t read this file'):'Ready')+'</span><button type="button" class="pod-file-x" aria-label="Remove '+escHtml(f.name)+'" onclick="slPodFiles.splice('+i+',1);slPodRenderFiles()">\u2715</button></div>').join('');
+  list.querySelectorAll('.pod-file .n').forEach((el,i)=>{el.textContent=slPodFiles[i].name;});
+  const busy=slPodFiles.some(f=>f.reading);
+  if(btn){btn.disabled=busy;btn.style.opacity=busy?'0.6':'';}
+  const up=document.getElementById('podUploadBtn');if(up)up.lastChild.textContent=slPodFiles.length?'Upload a different lecture':'Upload a lecture';
+}
 async function slPodcastFromPanel(){
+  if(slPodFiles.some(f=>f.reading))return;
+  const ready=slPodFiles.filter(f=>!f.readError&&String(f.textContent||'').trim());
+  if(slPodFiles.length&&!ready.length){showInfoToast('That file has no text we can read. Try another file or type a topic.');return;}
+  if(ready.length){
+    uploadedFiles=ready.slice();
+    const t=document.getElementById('podcastTopicInput');
+    if(t&&!t.value.trim())t.value=ready[0].name.replace(/\.[a-z0-9]{1,5}$/i,'').replace(/[_]+/g,' ').trim();
+  }
   const topic=(document.getElementById('podcastTopicInput')?.value||'').trim();
   const fileCtx=uploadedFiles.filter(f=>f.textContent).map(f=>f.textContent).join('\n\n');
   if(!topic&&!fileCtx){document.getElementById('podcastTopicInput')?.focus();return;}

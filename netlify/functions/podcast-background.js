@@ -93,7 +93,7 @@ const handler = async (event) => {
   let body;
   try { body = JSON.parse(event.body || '{}'); } catch (e) { return; }
   const { requestId, topic } = body;
-  const material = String(body.context || '').slice(0, 60000);
+  const material = String(body.context || '').slice(0, 90000)   // a whole chapter of lecture text;
   if (!requestId) return;
 
   let status;
