@@ -7,7 +7,7 @@
 <title>StudLit — AI Study Platform</title>
 <meta name="description" content="StudLit transforms your notes, textbooks, and lectures into flashcards, quizzes, summaries, and more — powered by AI.">
 <meta property="og:title" content="StudLit — AI Study Platform">
-<meta property="og:description" content="Turn any content into smart study tools instantly. Flashcards, quizzes, summaries, and 10 AI study modes.">
+<meta property="og:description" content="Upload your lecture and get notes, flashcards, quizzes, a tutor and podcasts, all checked against your own slides.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#7c5cfc">
 <link rel="manifest" href="/manifest.json">
@@ -4061,22 +4061,26 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
 
 <section class="pricing-section">
   <div class="pricing-heading">Simple pricing.</div>
-  <div class="pricing-sub">Start free — no card needed. Then 3 days of Pro, free.</div>
+  <div class="pricing-sub">Start free, no card needed. Pro starts with 3 days free.</div>
   <div class="pricing-card">
     <div class="pricing-badge">✦ 3-Day Free Trial Included</div>
     <div class="pricing-name">StudLit Pro</div>
-    <div class="price-row"><span class="price-currency">$</span><span class="price-amount">14.99</span><span class="price-period">CAD/mo</span></div>
-    <div class="pricing-trial-note"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg> Your first 3 days of Pro are completely free</div>
+    <div class="billing-toggle" role="group" aria-label="Billing period">
+      <button type="button" class="billing-opt" id="homeBillMonthly" onclick="slHomePlan('monthly')" aria-pressed="false">Monthly</button>
+      <button type="button" class="billing-opt active" id="homeBillAnnual" onclick="slHomePlan('annual')" aria-pressed="true">Yearly <span class="billing-save">Save 44%</span></button>
+    </div>
+    <div class="price-row"><span class="price-currency">$</span><span class="price-amount" id="homePriceAmount">8.33</span><span class="price-period" id="homePricePeriod">CAD/mo</span></div>
+    <div class="price-effective" id="homePriceNote">$99.99 CAD billed once a year</div>
     <hr class="pricing-divider">
     <ul class="pricing-features">
-      <li>All 10 AI study modes unlocked</li>
-      <li>Upload lessons, notes &amp; images</li>
-      <li>Hundreds of study sets a month</li>
-      <li>AI Tutor &amp; personalized study plans</li>
-      <li>Practice tests with scoring</li>
-      <li>Works on all your devices</li>
+      <li>Notes, flashcards, quizzes, practice tests and a tutor lesson from your lectures</li>
+      <li>Every question checked against your own slides</li>
+      <li>Podcasts made from your lectures</li>
+      <li>Exam planner that tells you what to study each day</li>
+      <li>Paper Grader and step-by-step Solve</li>
+      <li>30+ full study sets a month, on all your devices</li>
     </ul>
-    <button class="btn-primary" onclick="showPricingModal()">Start Free Trial — $14.99 CAD/mo after</button>
+    <button class="btn-primary" id="homePricingCta" onclick="setPlan(slHomePlanChoice);showPricingModal()">Start Free Trial</button>
     <div class="pricing-cancel-note">Cancel anytime. No hidden fees.</div>
   </div>
 </section>
@@ -4222,9 +4226,9 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
     </div>
     <hr class="pricing-divider" style="margin:16px 0">
     <ul class="pricing-features" style="margin-bottom:20px">
-      <li>All 10 AI study modes</li>
-      <li>Upload notes, images &amp; documents</li>
-      <li>Up to 300 study sets a month</li>
+      <li>Every study mode, checked against your slides</li>
+      <li>Podcasts and exam plans from your lectures</li>
+      <li>30+ full study sets a month</li>
       <li>Import your Quizlet sets</li>
       <li>Cancel anytime</li>
     </ul>
@@ -4407,7 +4411,7 @@ function slPlanDetail() {
   if (me.status === 'trialing' && me.currentPeriodEnd) {
     return 'Trial ends ' + new Date(me.currentPeriodEnd).toLocaleDateString();
   }
-  return 'Up to 300 study sets a month, every study mode.';
+  return '30+ full study sets a month, every study mode.';
 }
 
 function slRenderAuth() {
@@ -6728,6 +6732,17 @@ const STUDLIT_PLANS = {
 };
 let selectedPlan = 'annual';
 
+/* The Home page card's Monthly / Yearly switch; its button opens the
+   upgrade pop-up on the same plan. */
+var slHomePlanChoice='annual';
+function slHomePlan(plan){
+  slHomePlanChoice=plan==='monthly'?'monthly':'annual';
+  const yearly=slHomePlanChoice==='annual';
+  const a=document.getElementById('homePriceAmount'),n=document.getElementById('homePriceNote');
+  if(a)a.textContent=yearly?'8.33':'14.99';
+  if(n)n.textContent=yearly?'$99.99 CAD billed once a year':'Billed monthly. Switch to yearly to save 44%.';
+  [['monthly','homeBillMonthly'],['annual','homeBillAnnual']].forEach(([p,id])=>{const el=document.getElementById(id);if(el){el.classList.toggle('active',p===slHomePlanChoice);el.setAttribute('aria-pressed',p===slHomePlanChoice?'true':'false');}});
+}
 function setPlan(plan) {
   if (!STUDLIT_PLANS[plan]) return;
   selectedPlan = plan;
