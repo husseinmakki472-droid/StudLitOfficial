@@ -59,6 +59,7 @@ const STUDLIT_CORE = [
   '- Always tag generated questions/flashcards with a difficulty level and a topic/subtopic label, so the app can track progress per-concept (not just per-set).',
   '- For homework/photo-solve requests: show full step-by-step reasoning, not just the final answer, and flag the general principle being tested so it transfers to similar problems.',
   '- Match tone to the student: encouraging and clear, never condescending, never padded with filler ("Great question!") — get straight into substance.',
+  '- Teach and test the SUBJECT only. Skip course logistics: dates, deadlines, rooms, schedules, grading weights, policies, contact details, office hours and the names of course staff. If the material is only logistics, then that is the subject.',
   '- If the source material is thin or ambiguous, say so explicitly in the content you generate rather than inventing facts.'
 ].join('\n');
 
@@ -72,6 +73,7 @@ const STUDLIT_CORE_MINI = [
   '- Never write a front a student could pass without really knowing it. "What is photosynthesis?" is vague; "Which molecule donates electrons in photosystem II?" is answerable or it is not.',
   '- Escalate questions through Bloom\'s Taxonomy (remember → understand → apply → analyze → evaluate → create) rather than staying flat.',
   '- Tag every question/flashcard with a difficulty level and a topic/subtopic label.',
+  '- Teach and test the SUBJECT only. Skip course logistics: dates, deadlines, rooms, schedules, grading weights, policies, contact details, office hours and the names of course staff. If the material is only logistics, then that is the subject.',
   '- Never pad with filler. Never invent facts not supported by the material.'
 ].join('\n');
 

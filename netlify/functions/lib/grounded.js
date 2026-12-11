@@ -621,7 +621,7 @@ async function runGrounded(o) {
   const coreCount = studyConcepts.filter(c => c.importance === 'core').length;
   const capFor = mode => mode === 'flashcards'
     ? Math.max(30, Math.min(300, Math.max(Math.round(pages.length * 0.8), coreCount)))
-    : Math.max(20, Math.min(180, Math.round(pages.length * 0.6)));
+    : Math.max(20, Math.min(250, Math.max(Math.round(pages.length * 0.6), coreCount)));
 
   // Groups of consecutive concepts — what one generation call works from.
   // A group is never cut in the middle of a page while there is headroom

@@ -2435,6 +2435,8 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 /* ── PDF pages ── every page drawn, scrolled as one document ── */
 .pdf-pages{display:flex;flex-direction:column;gap:14px;padding:4px}
 .pdf-meta{font-size:11.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:rgba(240,239,255,0.4);padding:2px 2px 6px}
+.pptx-slide{position:relative;background:#fff;border-radius:10px;overflow:hidden;margin:0 0 14px;box-shadow:0 2px 16px rgba(0,0,0,.3)}
+.pptx-slide .pdf-page-num{position:absolute;top:8px;right:10px;z-index:2;background:rgba(0,0,0,.55);color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px}
 .sl-content-note{font-size:12.5px;color:var(--text3,rgba(240,239,255,.5));padding:10px 14px;margin:0 0 12px;border:1px dashed rgba(255,255,255,.14);border-radius:10px}
 .pdf-loading{padding:48px 20px;text-align:center;font-size:13.5px;font-weight:600;color:rgba(240,239,255,0.45)}
 .pdf-page{position:relative;border-radius:10px;overflow:hidden;background:rgba(255,255,255,0.05);box-shadow:0 2px 14px rgba(0,0,0,.28)}
@@ -6862,7 +6864,7 @@ async function slFilesSave(sessId,files){
     const recs=[];
     for(const f of keep){
       const r={name:f.name,type:f.type,icon:f.icon,mimeType:f.mimeType||'',imageData:f.imageData||null,htmlContent:f.htmlContent||null,textContent:f.textContent||null};
-      try{if(f.blobUrl)r.blob=await fetch(f.blobUrl).then(x=>x.blob());}catch(e){}
+      try{if(f.blobUrl)r.blob=await fetch(f.blobUrl).then(x=>x.blob());else if(f._file&&/\.pptx$/i.test(f.name||''))r.deck=f._file;}catch(e){}
       recs.push(r);
     }
     const db=await slFileDb();
@@ -6876,7 +6878,7 @@ async function slFilesLoad(sessId){
     if(!Array.isArray(recs))return [];
     return recs.map(r=>{const f={name:r.name,type:r.type,icon:r.icon,mimeType:r.mimeType};
       if(r.imageData)f.imageData=r.imageData;if(r.htmlContent)f.htmlContent=r.htmlContent;if(r.textContent)f.textContent=r.textContent;
-      if(r.blob)f.blobUrl=URL.createObjectURL(r.blob);return f;});
+      if(r.blob)f.blobUrl=URL.createObjectURL(r.blob);if(r.deck)f.pptxUrl=URL.createObjectURL(r.deck);return f;});
   }catch(e){return [];}
 }
 async function slFilesDelete(ids){
@@ -8696,7 +8698,8 @@ async function _extractPptx(file,fileObj){
     // Only a slide that shows something text extraction cannot see counts as
     // low-text; an empty title slide with no picture has nothing to miss.
     if(len<40&&hasPicture)low.push(i+1);
-    if(len<200&&hasPicture)visual.push({n:i+1,pics,known:body.slice(0,1500)});
+    const bigPicture=pics.length&&area>=0.3*sldCx*sldCy;
+    if((len<200&&hasPicture)||(SL_READ_PICTURE_PAGES&&len<900&&bigPicture))visual.push({n:i+1,pics,known:body.slice(0,1500),big:len>=200});
     parts.push('[Slide '+(i+1)+']\n'+body+(notes.trim()?'\nSpeaker notes: '+notes.trim():''));
     if(pics.length)figPics[i+1]=pics;
   }
@@ -8733,8 +8736,10 @@ async function slReadPptxVisualSlides(file,fileObj){
   const plan=fileObj._pptxVisual;delete fileObj._pptxVisual;
   if(!plan||!plan.slides.length)return;
   const Z=await _loadJsZip();const zip=await Z.loadAsync(file);
-  const pick=plan.slides.slice(0,SL_VISUAL_MAX_PAGES);
-  fileObj.visualSkipped=plan.slides.slice(SL_VISUAL_MAX_PAGES).map(s=>s.n);
+  // Near-empty picture slides first, then text slides with a big figure.
+  const ordered=plan.slides.slice().sort((a,b)=>(a.big?1:0)-(b.big?1:0));
+  const pick=ordered.slice(0,SL_VISUAL_MAX_PAGES);
+  fileObj.visualSkipped=ordered.slice(SL_VISUAL_MAX_PAGES).map(s=>s.n);
   const MIME={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',bmp:'image/bmp',webp:'image/webp',svg:'image/svg+xml'};
   const loadImg=async path=>{
     const ext=(path.split('.').pop()||'').toLowerCase();if(!MIME[ext]||!zip.files[path])return null;  // EMF/WMF/TIFF: browsers cannot draw them
@@ -8823,6 +8828,10 @@ function slFileTypeLabel(lname,type){
 // 60 pages a file: a typical lecture deck has 20-45 picture slides, and 24
 // left a real 107-slide chapter with 43 unread. About $0.30 at the cap.
 const SL_VISUAL_MAX_PAGES=60;
+/* Also read pages that have typed text AND a large picture (a textbook figure
+   whose definitions exist only in the image). More image reads, so more cost:
+   still capped at SL_VISUAL_MAX_PAGES a file. */
+const SL_READ_PICTURE_PAGES=true;
 function slSplitPages(text){
   const out=new Map();const re=/^\[Page (\d+)\]$/gm;const marks=[];let m;
   while((m=re.exec(text)))marks.push({n:+m[1],at:m.index,end:m.index+m[0].length});
@@ -8835,7 +8844,35 @@ async function slReadVisualPages(file,fileObj){
   const pageText=slSplitPages(fileObj.textContent||'');
   // Scanned file: every page. Otherwise: pages with little text on them.
   const short=[];for(let n=1;n<=pdf.numPages;n++){const t=pageText.get(n);if(t===undefined||t.replace(/\s+/g,'').length<200)short.push(n);}
-  const want=fileObj.textContent?short:Array.from({length:pdf.numPages},(_,i)=>i+1);
+  /* A short page that has some text but no picture (a title or section slide)
+     has nothing more to read: skip it rather than pay for an image read.
+     Pages with no text at all are still read (scans, vector diagrams). */
+  if(fileObj.textContent){
+    for(let k=short.length-1;k>=0;k--){
+      const n=short[k];const t=(pageText.get(n)||'').replace(/\s+/g,'');if(!t)continue;
+      try{const pg=await pdf.getPage(n);const {boxes,w,h}=await slPdfPicBoxes(pg,lib);let a=0;boxes.forEach(b=>{a+=(b.x2-b.x)*(b.y2-b.y);});if(a/(w*h||1)<0.06){short.splice(k,1);fileObj.visualPages=(fileObj.visualPages||[]).concat(n);}}catch(e){}
+    }
+  }
+  /* A page can have a typed list AND a figure whose labels and definitions
+     exist only in the picture (a textbook figure pasted on a slide). Those
+     pages are read too when pictures cover a large share of the page and the
+     typed text is modest, biggest pictures first, after the near-empty pages
+     and within the same per-file cap. */
+  const pic=[];
+  if(fileObj.textContent&&SL_READ_PICTURE_PAGES){
+    for(let n=1;n<=Math.min(pdf.numPages,400);n++){
+      if(short.includes(n))continue;
+      const t=(pageText.get(n)||'').replace(/\s+/g,'');if(t.length>900)continue;
+      try{
+        const pg=await pdf.getPage(n);const {boxes,w,h}=await slPdfPicBoxes(pg,lib);
+        let a=0;boxes.forEach(b=>{a+=(b.x2-b.x)*(b.y2-b.y);});
+        const share=Math.min(1,a/(w*h||1));
+        if(share>=0.3)pic.push({n,share});
+      }catch(e){}
+    }
+    pic.sort((x,y)=>y.share-x.share);
+  }
+  const want=fileObj.textContent?short.concat(pic.map(x=>x.n)):Array.from({length:pdf.numPages},(_,i)=>i+1);
   if(!want.length)return;
   const pick=want.slice(0,SL_VISUAL_MAX_PAGES);
   fileObj.visualSkipped=want.slice(SL_VISUAL_MAX_PAGES);
@@ -12222,13 +12259,148 @@ async function _mountPdfPages(el) {
 }
 
 /* Call after any innerHTML that may contain a PDF container. */
+/* ── PowerPoint slides in Content ─────────────────────────────────────────
+   A .pptx has no page images, so its slides are drawn here from the file:
+   the slide's background, its text boxes (with the theme's colours and the
+   master's text sizes, shrunk to fit their box like PowerPoint does), its
+   pictures and its tables, each at its place. Runs on the student's device:
+   nothing is uploaded and nothing is paid for. Fonts can differ from the
+   real deck, so it is labelled a preview. */
+const SL_PPTX_W=1280;
+async function slPptxOpen(blob){
+  const Z=await _loadJsZip();const zip=await Z.loadAsync(blob);
+  const read=async p=>zip.files[p]?zip.files[p].async('string'):null;
+  const xml=s=>s?new DOMParser().parseFromString(s,'application/xml'):null;
+  const relsOf=async path=>{const rp=path.replace(/([^/]+)$/,'_rels/$1.rels');const d=xml(await read(rp));const m={};if(!d)return m;
+    Array.from(d.getElementsByTagName('Relationship')).forEach(r=>{if(r.getAttribute('TargetMode')==='External')return;m[r.getAttribute('Id')]={t:_pptxResolve(path.replace(/[^/]+$/,''),r.getAttribute('Target')),type:r.getAttribute('Type')||''};});return m;};
+  const pres=xml(await read('ppt/presentation.xml'));
+  const sz=pres&&pres.getElementsByTagName('p:sldSz')[0];
+  const cx=sz?+sz.getAttribute('cx'):9144000, cy=sz?+sz.getAttribute('cy'):6858000;
+  const prels=await relsOf('ppt/presentation.xml');
+  const order=pres?Array.from(pres.getElementsByTagName('p:sldId')).map(e=>(prels[e.getAttribute('r:id')]||{}).t).filter(p=>p&&zip.files[p]):[];
+  const slides=order.length?order:Object.keys(zip.files).filter(n=>/^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a,b)=>parseInt(a.match(/(\d+)\.xml/)[1])-parseInt(b.match(/(\d+)\.xml/)[1]));
+  // Theme colours: dk1/lt1/dk2/lt2/accent1-6.
+  const theme={};
+  const themePath=Object.keys(zip.files).find(n=>/^ppt\/theme\/theme\d+\.xml$/.test(n));
+  const td=xml(await read(themePath));
+  if(td){const cs=td.getElementsByTagName('a:clrScheme')[0];if(cs)Array.from(cs.children).forEach(c=>{const s=c.getElementsByTagName('a:srgbClr')[0],y=c.getElementsByTagName('a:sysClr')[0];const v=s?s.getAttribute('val'):(y?(y.getAttribute('lastClr')||''):'');if(v)theme[c.localName||c.nodeName.replace(/^a:/,'')]='#'+v;});}
+  return {zip,read,xml,relsOf,cx,cy,slides,theme,cache:{}};
+}
+function slPptxColor(el,theme,fallback){
+  if(!el)return fallback;
+  const s=el.getElementsByTagName('a:srgbClr')[0];if(s)return '#'+s.getAttribute('val');
+  const k=el.getElementsByTagName('a:schemeClr')[0];
+  if(k){const v=k.getAttribute('val');const map={tx1:'dk1',bg1:'lt1',tx2:'dk2',bg2:'lt2'};return theme[map[v]||v]||fallback;}
+  const y=el.getElementsByTagName('a:sysClr')[0];if(y)return '#'+(y.getAttribute('lastClr')||'000000');
+  return fallback;
+}
+async function slPptxLayers(P,path){
+  if(P.cache[path])return P.cache[path];
+  const doc=P.xml(await P.read(path));const rels=await P.relsOf(path);
+  const out={doc,rels,path};P.cache[path]=out;return out;
+}
+function slPptxPh(sp){const ph=sp.getElementsByTagName('p:ph')[0];return ph?{type:ph.getAttribute('type')||'body',idx:ph.getAttribute('idx')||''}:null;}
+function slPptxXfrm(sp){const x=sp.getElementsByTagName('a:xfrm')[0]||sp.getElementsByTagName('p:xfrm')[0];if(!x)return null;const o=x.getElementsByTagName('a:off')[0],e=x.getElementsByTagName('a:ext')[0];if(!o||!e)return null;return {x:+o.getAttribute('x'),y:+o.getAttribute('y'),w:+e.getAttribute('cx'),h:+e.getAttribute('cy')};}
+function slPptxFindPh(doc,ph){
+  if(!doc||!ph)return null;
+  const sps=Array.from(doc.getElementsByTagName('p:sp'));
+  const same=t=>t===ph.type||((t==='title'||t==='ctrTitle')&&(ph.type==='title'||ph.type==='ctrTitle'));
+  return sps.find(s=>{const p=slPptxPh(s);return p&&ph.idx&&p.idx===ph.idx;})||sps.find(s=>{const p=slPptxPh(s);return p&&same(p.type);})||null;
+}
+async function slPptxDrawSlide(P,i){
+  const W=SL_PPTX_W,H=Math.round(W*P.cy/P.cx),k=W/P.cx;
+  const c=document.createElement('canvas');c.width=W;c.height=H;const ctx=c.getContext('2d');
+  const slide=await slPptxLayers(P,P.slides[i]);
+  const layRel=Object.values(slide.rels).find(r=>/slideLayout/.test(r.type));
+  const layout=layRel?await slPptxLayers(P,layRel.t):null;
+  const masRel=layout&&Object.values(layout.rels).find(r=>/slideMaster/.test(r.type));
+  const master=masRel?await slPptxLayers(P,masRel.t):null;
+  // Background: slide, then layout, then master; white if none is a plain colour.
+  let bg='#ffffff';
+  for(const L of [slide,layout,master]){const b=L&&L.doc&&L.doc.getElementsByTagName('p:bg')[0];if(b){const f=b.getElementsByTagName('a:solidFill')[0]||b.getElementsByTagName('p:bgRef')[0];const col=slPptxColor(f,P.theme,null);if(col){bg=col;break;}}}
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  const lum=h=>{const n=parseInt(String(h).slice(1),16);return ((n>>16&255)*0.3+(n>>8&255)*0.59+(n&255)*0.11)/255;};
+  const defText=lum(bg)<0.5?'#ffffff':(P.theme.dk1||'#000000');
+  const ms=master&&master.doc;
+  const styleSz=(kind,lvl)=>{if(!ms)return null;const st=ms.getElementsByTagName(kind==='title'?'p:titleStyle':'p:bodyStyle')[0];if(!st)return null;const l=st.getElementsByTagName('a:lvl'+(lvl+1)+'pPr')[0];const d=l&&l.getElementsByTagName('a:defRPr')[0];return d&&d.getAttribute('sz')?+d.getAttribute('sz')/100:null;};
+  const loadImg=async (rels,id)=>{const r=rels[id];if(!r||!P.zip.files[r.t])return null;const ext=(r.t.split('.').pop()||'').toLowerCase();const MIME={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',bmp:'image/bmp',webp:'image/webp',svg:'image/svg+xml'};if(!MIME[ext])return null;
+    const url=URL.createObjectURL(new Blob([await P.zip.files[r.t].async('arraybuffer')],{type:MIME[ext]}));try{const im=new Image();im.src=url;await im.decode();return im;}catch(e){return null;}finally{setTimeout(()=>URL.revokeObjectURL(url),0);}};
+  const box=b=>({x:b.x*k,y:b.y*k,w:b.w*k,h:b.h*k});
+  const drawText=(sp,b,isTitle,ph,laySp)=>{
+    const laySz=lvl=>{if(!laySp)return null;const ls=laySp.getElementsByTagName('a:lstStyle')[0];const l=ls&&ls.getElementsByTagName('a:lvl'+(lvl+1)+'pPr')[0];const d=l&&l.getElementsByTagName('a:defRPr')[0];return d&&d.getAttribute('sz')?+d.getAttribute('sz')/100:null;};
+    const tb=sp.getElementsByTagName('p:txBody')[0];if(!tb)return;
+    const paras=Array.from(tb.getElementsByTagName('a:p'));
+    const fit=tb.getElementsByTagName('a:normAutofit')[0];let scale=fit&&fit.getAttribute('fontScale')?+fit.getAttribute('fontScale')/100000:1;
+    const bodyPr=tb.getElementsByTagName('a:bodyPr')[0];const lb=laySp&&laySp.getElementsByTagName('a:bodyPr')[0];const mSp=ph&&slPptxFindPh(ms,ph);const mb=mSp&&mSp.getElementsByTagName('a:bodyPr')[0];const anchor=(bodyPr&&bodyPr.getAttribute('anchor'))||(lb&&lb.getAttribute('anchor'))||(mb&&mb.getAttribute('anchor'))||null;
+    const lines=paras.map(p=>{
+      const pPr=p.getElementsByTagName('a:pPr')[0];const lvl=pPr&&pPr.getAttribute('lvl')?+pPr.getAttribute('lvl'):0;
+      const runs=Array.from(p.getElementsByTagName('a:r'));const t=runs.map(r=>(r.getElementsByTagName('a:t')[0]||{}).textContent||'').join('');
+      const rPr=runs.length?runs[0].getElementsByTagName('a:rPr')[0]:null;
+      let size=rPr&&rPr.getAttribute('sz')?+rPr.getAttribute('sz')/100:(laySz(lvl)||styleSz(isTitle?'title':'body',lvl)||(isTitle?36:(lvl?20:24)));
+      const bold=rPr&&rPr.getAttribute('b')!=null?rPr.getAttribute('b')==='1':false;
+      const col=slPptxColor(rPr&&rPr.getElementsByTagName('a:solidFill')[0],P.theme,defText);
+      const bullet=!isTitle&&ph&&ph.type==='body'&&t.trim()&&!(pPr&&pPr.getElementsByTagName('a:buNone')[0]);
+      const layP=laySp&&laySp.getElementsByTagName('a:lvl1pPr')[0];const algn=(pPr&&pPr.getAttribute('algn'))||(layP&&layP.getAttribute('algn'))||(ph&&(ph.type==='ctrTitle'||ph.type==='subTitle')?'ctr':'l');
+      return {t,lvl,size,bold,col,bullet,algn};
+    }).filter(l=>l.t.trim()||true);
+    const pad=8;
+    const layout=s=>{const out=[];let y=0;lines.forEach(l=>{const px=l.size*s*(W/(P.cx/12700));ctx.font=(l.bold?'700 ':'400 ')+px+'px Calibri, Arial, sans-serif';const indent=l.lvl*px*1.2+(l.bullet?px*1.0:0);const maxW=Math.max(20,b.w-pad*2-indent);
+      const words=l.t.split(/\s+/).filter(Boolean);let cur='';const rows=[];if(!words.length)rows.push('');words.forEach(w=>{const tr=cur?cur+' '+w:w;if(ctx.measureText(tr).width>maxW&&cur){rows.push(cur);cur=w;}else cur=tr;});if(cur)rows.push(cur);
+      rows.forEach((r,ri)=>{out.push({r,px,indent,l,first:ri===0,y});y+=px*1.18;});y+=px*0.25;});return {out,h:y};};
+    let L=layout(scale);let guard=0;while(L.h>b.h-pad*2&&scale>0.45&&guard++<12){scale*=0.9;L=layout(scale);}
+    let y0=b.y+pad;if(anchor==='ctr')y0=b.y+(b.h-L.h)/2;else if(anchor==='b')y0=b.y+b.h-pad-L.h;
+    L.out.forEach(o=>{ctx.font=(o.l.bold?'700 ':'400 ')+o.px+'px Calibri, Arial, sans-serif';ctx.fillStyle=o.l.col;ctx.textBaseline='top';
+      let x=b.x+pad+o.indent;const tw=ctx.measureText(o.r).width;if(o.l.algn==='ctr')x=b.x+(b.w-tw)/2;else if(o.l.algn==='r')x=b.x+b.w-pad-tw;
+      if(o.l.bullet&&o.first)ctx.fillText('•',x-o.px*0.9,y0+o.y);ctx.fillText(o.r,x,y0+o.y);});
+  };
+  const shapes=slide.doc?Array.from(slide.doc.getElementsByTagName('p:spTree')[0].children):[];
+  const walk=async(nodes,tf)=>{
+    for(const n of nodes){
+      const nm=n.nodeName;
+      if(nm==='p:grpSp'){const g=n.getElementsByTagName('p:grpSpPr')[0];const x=g&&g.getElementsByTagName('a:xfrm')[0];let t=tf;
+        if(x){const o=x.getElementsByTagName('a:off')[0],e=x.getElementsByTagName('a:ext')[0],co=x.getElementsByTagName('a:chOff')[0],ce=x.getElementsByTagName('a:chExt')[0];
+          if(o&&e&&co&&ce){const sx=(+e.getAttribute('cx'))/((+ce.getAttribute('cx'))||1),sy=(+e.getAttribute('cy'))/((+ce.getAttribute('cy'))||1);const ox=+o.getAttribute('x')-(+co.getAttribute('x'))*sx,oy=+o.getAttribute('y')-(+co.getAttribute('y'))*sy;t=b=>{const r={x:ox+b.x*sx,y:oy+b.y*sy,w:b.w*sx,h:b.h*sy};return tf?tf(r):r;};}}
+        await walk(Array.from(n.children).filter(c=>/^p:(sp|pic|grpSp|graphicFrame)$/.test(c.nodeName)),t);continue;}
+      if(!/^p:(sp|pic|graphicFrame)$/.test(nm))continue;
+      const ph=slPptxPh(n);
+      let xf=slPptxXfrm(n);
+      if(!xf&&ph){const a=slPptxFindPh(layout&&layout.doc,ph),m2=slPptxFindPh(ms,ph);xf=(a&&slPptxXfrm(a))||(m2&&slPptxXfrm(m2))||null;}
+      if(!xf)continue;if(tf)xf=tf(xf);
+      const b=box(xf);
+      if(nm==='p:pic'||n.getElementsByTagName('a:blip')[0]){const emb=(n.getElementsByTagName('a:blip')[0]||{getAttribute:()=>null}).getAttribute('r:embed');const im=emb&&await loadImg(slide.rels,emb);if(im){try{ctx.drawImage(im,b.x,b.y,Math.max(1,b.w),Math.max(1,b.h));}catch(e){}}}
+      if(nm==='p:sp'){const spPr=n.getElementsByTagName('p:spPr')[0];const f=spPr&&Array.from(spPr.children).find(c=>c.nodeName==='a:solidFill');if(f){ctx.fillStyle=slPptxColor(f,P.theme,'transparent');ctx.fillRect(b.x,b.y,b.w,b.h);}
+        drawText(n,b,!!(ph&&(ph.type==='title'||ph.type==='ctrTitle')),ph,(slPptxFindPh(layout&&layout.doc,ph)||null));}
+      if(nm==='p:graphicFrame'){const tbl=n.getElementsByTagName('a:tbl')[0];if(tbl){const rows=Array.from(tbl.getElementsByTagName('a:tr'));const cols=Array.from(tbl.getElementsByTagName('a:gridCol')).map(g=>+g.getAttribute('w')*k);let yy=b.y;
+        rows.forEach(r=>{const rh=Math.max(+r.getAttribute('h')*k,24);let xx=b.x;Array.from(r.getElementsByTagName('a:tc')).forEach((tc,ci)=>{const w=cols[ci]||b.w/Math.max(1,cols.length);ctx.strokeStyle='rgba(120,120,120,.6)';ctx.strokeRect(xx,yy,w,rh);const t=Array.from(tc.getElementsByTagName('a:t')).map(x=>x.textContent).join(' ');ctx.fillStyle=defText;ctx.font='400 '+Math.round(14*W/(P.cx/12700))+'px Calibri, Arial, sans-serif';ctx.textBaseline='top';ctx.fillText(t.slice(0,60),xx+6,yy+6);xx+=w;});yy+=rh;});}}
+    }
+  };
+  await walk(shapes,null);
+  return c;
+}
+async function _mountPptxSlides(el){
+  if(el.dataset.pptxMounted==='1')return;el.dataset.pptxMounted='1';
+  let P;try{const blob=await fetch(el.dataset.pptxSrc).then(r=>r.blob());P=await slPptxOpen(blob);}catch(e){el.innerHTML='<div class="pdf-loading">Could not draw these slides.</div>';return;}
+  el.innerHTML='<div class="sl-content-note">Slide preview drawn from your file. Fonts and some effects may look different from PowerPoint.</div>';
+  const max=Math.min(P.slides.length,300);
+  const holders=[];for(let i=0;i<max;i++){const d=document.createElement('div');d.className='pptx-slide';d.style.aspectRatio=P.cx+'/'+P.cy;d.innerHTML='<span class="pdf-page-num">'+(i+1)+' / '+P.slides.length+'</span>';el.appendChild(d);holders.push(d);}
+  const draw=async i=>{const d=holders[i];if(d.dataset.done)return;d.dataset.done='1';try{const c=await slPptxDrawSlide(P,i);c.style.width='100%';c.style.height='auto';c.style.display='block';d.prepend(c);}catch(e){d.insertAdjacentHTML('afterbegin','<div class="pdf-loading">Slide '+(i+1)+' could not be drawn.</div>');}};
+  if('IntersectionObserver' in window){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);draw(holders.indexOf(e.target));}}),{rootMargin:'600px'});holders.forEach(h=>io.observe(h));}
+  else for(let i=0;i<max;i++)await draw(i);
+}
+
 function _mountPendingPreviews() {
+  document.querySelectorAll('.pptx-pages[data-pptx-src]').forEach(el => { if (el.dataset.pptxMounted !== '1') _mountPptxSlides(el); });
   document.querySelectorAll('.pdf-pages[data-pdf-src]').forEach(el => {
     if (el.dataset.pdfMounted !== '1') _mountPdfPages(el);
   });
 }
 
 function _renderFilePreview(f) {
+  const isDeck = /\.pptx$/i.test(f.name || '');
+  if (isDeck && (f.pptxUrl || f._file)) {
+    if (!f.pptxUrl) f.pptxUrl = URL.createObjectURL(f._file);
+    return `<div class="pptx-pages" data-pptx-src="${escHtml(f.pptxUrl)}"><div class="pdf-loading">Opening ${escHtml(f.name || 'slides')}…</div></div>`;
+  }
   if (f.imageData && f.mimeType) {
     return `<img src="data:${escHtml(f.mimeType)};base64,${f.imageData}" style="max-width:100%;border-radius:10px;box-shadow:0 2px 16px rgba(0,0,0,.3)">`;
   }

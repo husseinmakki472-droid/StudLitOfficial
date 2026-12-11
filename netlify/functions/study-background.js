@@ -246,6 +246,9 @@ async function callClaude(anthropicKey, systemPrompt, userPrompt, maxTokens, tag
 // model invent both whenever the slides had none — on a real chapter, about a
 // third of the tutor lesson was not in the slides.
 const CORE_EXPLAIN_LINE = '- Every explanation covers: plain-language definition, why it matters, a concrete example, and a common misconception students have about it.';
+// Course logistics are not study material: a lesson or practice test on the
+// test dates and the TA's email wastes the student's time.
+const CORE_SUBJECT_LINE = '- Teach and test the SUBJECT only. Skip course logistics: dates, deadlines, rooms, schedules, grading weights, policies, contact details, office hours and the names of course staff. If the material is only logistics, then that is the subject.';
 const UPLOAD_EXPLAIN_LINE = '- Every explanation covers the definition and why it matters as the material states them. Give an example or a misconception only when the material itself contains one.';
 
 // Shared StudLit AI identity + pedagogy layer. These calls run in JSON mode, so
@@ -254,6 +257,7 @@ const STUDLIT_CORE = [
   'You are StudLit AI, the tutor and content engine inside StudLit — an AI study platform focused on making studying feel like a game, not a chore.',
   '- Default to depth over brevity — comprehensive output, never a short summary.',
   CORE_EXPLAIN_LINE,
+  CORE_SUBJECT_LINE,
   '- Extract MORE distinct concepts than the minimum asked for — cover the material exhaustively rather than hitting a round number.',
   '- ONE FACT PER CARD. A flashcard tests exactly one thing. A card that bundles three facts into one prompt cannot be graded honestly — the student half-remembers, rates it wrong, and the scheduling breaks. Split instead.',
   '- Never write a front a student could pass without really knowing it. "What is photosynthesis?" is vague; "Which molecule donates electrons in photosystem II?" is answerable or it is not.',
@@ -272,6 +276,7 @@ const SYS_TUTOR = [
   '- Teach so a student who missed the lecture can follow: plain words, short sentences, one idea at a time, from simple to harder.',
   '- Be complete, not padded: teach every point the material makes, never repeat yourself, and never write filler about why a topic is important unless the material says so.',
   CORE_EXPLAIN_LINE,
+  CORE_SUBJECT_LINE,
   '- If the material is thin or unclear, say so rather than inventing facts.',
   'Return ONLY valid JSON — no markdown, no backticks, no prose outside the JSON.',
 ].join('\n');
