@@ -1033,6 +1033,13 @@ async function runGrounded(o) {
       catch (e) { warnings.push('Notes were not grouped into topics (' + e.message + ').'); }
     }
     results.notes.sections.forEach(s => { if (s.admin) s.topic = 'Course info'; });
+    // Textbook-style notes: each topic becomes one section that opens with a
+    // short explanation of how its points connect, written only from the
+    // checked points and then checked again against the pages.
+    if (Date.now() < hardStop - 100 * 1000) {
+      try { results.notes.sections = await teachTopics(results.notes.sections); }
+      catch (e) { warnings.push('Notes were not combined into topics (' + e.message + ').'); }
+    }
   }
   if (results.flashcards) {
     const seen = new Set();
@@ -1060,6 +1067,87 @@ async function runGrounded(o) {
       .sort((a, b) => (firstOrder(a) - firstOrder(b)) || (a._i - b._i))
       .map(q => { delete q._i; return withLabel(q); });
     results.quiz.questions = capItems(results.quiz.questions, capFor('quiz'), conceptById);
+  }
+
+
+  async function teachTopics(sections) {
+    const groups = [];
+    sections.forEach(sec => {
+      const last = groups[groups.length - 1];
+      if (!sec.admin && sec.topic && last && !last.admin && last.topic === sec.topic) last.items.push(sec);
+      else groups.push({ topic: sec.topic, admin: !!sec.admin, items: [sec] });
+    });
+    // Nothing to combine (short file, or the topic grouping did not run).
+    if (!groups.some(gr => !gr.admin && gr.topic && gr.items.length >= 2)) return sections;
+    const pointsOf = gr => {
+      const lines = [];
+      gr.items.forEach(x => {
+        lines.push('## ' + (x.heading || ''));
+        String(x.content || '').split(/\n{2,}/).forEach(p => p.trim() && lines.push(p.trim()));
+        (x.bullets || []).forEach(b => lines.push('- ' + String(b).replace(/\*\*/g, '')));
+        (x.keyTerms || []).forEach(k => k && k.term && lines.push('- ' + k.term + ': ' + (k.definition || '')));
+        (x.examples || []).forEach(e => lines.push('- Example: ' + e));
+      });
+      return lines.join('\n').slice(0, 9000);
+    };
+    const written = await Promise.all(groups.map(gr => (gr.admin || !gr.topic || gr.items.length < 2) ? null : limit(async () => {
+      if (Date.now() > hardStop - 70 * 1000) return null;
+      try {
+        const r = await call({ tag: 'notes', model: MODEL_FAST, maxTokens: 1800, timeoutMs: 90000, temperature: 0.3,
+          system: 'You turn checked study points into a short textbook explanation for a student who missed the lecture. Use ONLY the POINTS given: add no fact, number, example, name or claim that is not in them.' + (lang || ''),
+          user: 'TOPIC: ' + gr.topic + '\n\nPOINTS:\n' + pointsOf(gr) +
+            '\n\nWrite 2 to 4 short paragraphs (3 to 5 sentences each) that teach this topic: open with the big idea, then explain how the points connect (cause and effect, comparisons, sequences, how one idea leads to the next), in plain words and short sentences. ' +
+            'Every sentence must be supported by the POINTS. Keep terms, names and numbers exactly as they are. No praise, no filler, never "this section", never a sentence about why the topic matters unless a point says so. ' +
+            'Return JSON {"paragraphs":["..."]}' });
+        return Array.isArray(r && r.paragraphs) ? r.paragraphs.map(x => stripVague(stripFiller(String(x || '')))).filter(x => x.trim()) : null;
+      } catch (e) { return null; }
+    })));
+    // Check every new sentence against the pages its topic cites.
+    const claims = [];
+    groups.forEach((gr, gi) => {
+      const paras = written[gi]; if (!paras) return;
+      const pages = Array.from(new Set([].concat(...gr.items.map(x => pagesOf(x)))));
+      paras.forEach((p, pi) => splitSentences(p).forEach((t, ti) => claims.push({ gi, pi, ti, text: t, pages })));
+    });
+    let verdicts = [];
+    if (claims.length && Date.now() < hardStop - 40 * 1000) verdicts = await verifyClaims(call, limit, claims, pageText, langNote, hardStop, 'notes');
+    const drop = new Set();
+    claims.forEach((c, i) => { if (verdicts[i] === 'N' || verdicts[i] === 'C') drop.add(c.gi + '|' + c.pi + '|' + c.ti); });
+    const out = [];
+    groups.forEach((gr, gi) => {
+      const paras = written[gi];
+      if (!paras) { gr.items.forEach(x => out.push(x)); return; }
+      const content = paras.map((p, pi) => splitSentences(p).filter((t, ti) => !drop.has(gi + '|' + pi + '|' + ti)).join(' ')).filter(p => p.trim()).join('\n\n');
+      if (!content) { gr.items.forEach(x => out.push(x)); return; }
+      const its = gr.items;
+      const tables = its.map(x => x.table).filter(t => t && Array.isArray(t.columns) && Array.isArray(t.rows));
+      const bullets = [];
+      its.forEach(x => {
+        if (x.overview && String(x.overview).trim()) bullets.push(String(x.overview).trim());
+        String(x.content || '').split(/\n{2,}/).forEach(p => { if (p.trim()) bullets.push(p.trim()); });
+        (x.bullets || []).forEach(b => bullets.push(b));
+      });
+      // Tables after the first become rows of bullets, so nothing is lost.
+      tables.slice(1).forEach(t => t.rows.forEach(row => bullets.push((row || []).map((c, ci) => (ci ? (t.columns[ci] || '') + ': ' : '') + (c || '')).filter(x => String(x).trim()).join('; '))));
+      const said = [];
+      const merged = {
+        heading: gr.topic, topic: '', overview: '', content,
+        pages: Array.from(new Set([].concat(...its.map(x => pagesOf(x))))),
+        conceptIds: Array.from(new Set([].concat(...its.map(x => x.conceptIds || [])))),
+        bullets: bullets.filter(b => { const n = norm(String(b).replace(/^\s*\*\*[^*]+\*\*\s*:?\s*/, '')); if (!n || said.some(x => x === n || nearDuplicate(x, n))) return false; said.push(n); return true; }),
+        keyTerms: [].concat(...its.map(x => x.keyTerms || [])).filter((k, i, a) => k && a.findIndex(o => o && norm(o.term || '') === norm(k.term || '')) === i),
+        examples: [].concat(...its.map(x => x.examples || [])).filter((e, i, a) => a.findIndex(o => norm(o) === norm(e)) === i),
+        formulas: [].concat(...its.map(x => x.formulas || [])).filter((f, i, a) => a.findIndex(o => norm((o && o.expr) || '') === norm((f && f.expr) || '')) === i),
+        table: tables[0] || null,
+        applications: [].concat(...its.map(x => x.applications || [])),
+        causeEffect: its.map(x => x.causeEffect).filter(Boolean).join(' '),
+        keyTakeaway: its.map(x => x.keyTakeaway).find(Boolean) || '',
+        beyondSource: [].concat(...its.map(x => x.beyondSource || [])).slice(0, 3),
+        figure: its.map(x => x.figure).find(Boolean) || null,
+      };
+      out.push(withLabel(merged));
+    });
+    return out;
   }
 
   // ── 8. Report ─────────────────────────────────────────────────────────────

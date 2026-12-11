@@ -739,6 +739,11 @@ const handler = async (event) => {
     let coverageReport = null;
     // Text of a few lines or more, or any uploaded image (photos of notes and
     // screenshots are transcribed page by page inside the pipeline).
+    // The grounded modes (notes, flashcards, quiz) and the other modes (tutor,
+    // fill-in-the-blanks, written tests, summary) need nothing from each
+    // other, so they run side by side instead of one after the other: a big
+    // chapter with every mode used to take 12 minutes. Both back off on 429s.
+    const groundedTask = (async () => {
     if (openaiKey && groundedWanted.length && (fullText.trim().length >= 300 || imageBlocks.length)) {
       try {
         const groundedStartedAt = Date.now();
@@ -754,7 +759,7 @@ const handler = async (event) => {
           mapCache: mapCacheStore(),
           // Leave room for any other selected modes, which run afterwards
           // inside the same 15-minute function.
-          deadline: Date.now() + (modesArr.length > groundedWanted.length ? 8.5 : 11.5) * 60 * 1000,
+          deadline: Date.now() + 11.5 * 60 * 1000,
           progress: async (text) => saveProgress(text),
         });
         for (const m of groundedWanted) {
@@ -773,6 +778,166 @@ const handler = async (event) => {
         console.error(JSON.stringify({ event: 'grounded_failed', requestId, error: e.message }));
       }
     }
+
+    })();
+    const otherTask = (async () => {
+    // ── OTHER MODES — independent of each other, so run them concurrently ──
+    // ── TUTOR — chunked, so a long upload becomes a full lesson ───────────
+    if (modesArr.indexOf('tutor') !== -1) {
+      // About ten slides a part: with ~25 the model taught the first half and
+      // stopped (seen with both gpt-4o and mini on a real lecture).
+      const tChunks = fullText.trim().length > 4500
+        ? capChunks(splitIntoChunks(fullText, 3500), 40) : null;
+      const lessonQty = '\n\nFor THIS material produce one section per main idea it contains, in the order the material gives them. Teach EVERY page of this part: each [Page N] or [Slide N] must be covered by a section, and each section lists the pages it covers in a "pages" field, e.g. "pages":["Page 27","Page 28"]. Every section needs: its defined key terms, explanatory paragraphs, worked examples taken from the material (none if it has none), the misconception students hit, a key takeaway and a reflective question. Teach someone who has never seen this before — never skip a step, and never add content the material does not contain.';
+
+      if (tChunks) {
+        const allSections = [];
+        let tDone = 0;
+        const byChunk = new Array(tChunks.length);
+        const pageMarks = t => (String(t).match(/\[(?:Page|Slide) \d+\]/g) || []).map(m => m.slice(1, -1));
+        // The text of the named pages only, for a second pass over what the
+        // first one skipped.
+        const pagesText = (t, names) => {
+          const parts = String(t).split(/(?=\[(?:Page|Slide) \d+\])/);
+          return parts.filter(p => names.some(n => p.startsWith('[' + n + ']'))).join('\n');
+        };
+        const writePart = async (ci, text, label) => {
+          const prompt = 'Topic: ' + topicStr + '\n\n[' + label + ' of the material]\n' + text +
+            lessonQty + uploadRule('tutor') + '\n\nCover ONLY what is in this part. Return JSON:\n{\n  "topic": "name",\n  "results": {\n    ' + tutorMap + '\n  }\n}';
+          const r = useClaudeFor('tutor')
+            ? await callClaude(anthropicKey, sysWithLang(SYS_TUTOR), prompt, 8000, 'tutor')
+            : await callOpenAI(openaiKey, sysWithLang(SYS_TUTOR), [...imageBlocks, { type: 'text', text: prompt }], 8000, modelFor('tutor'), 'tutor');
+          if (r && r.topic && r.topic !== 'the uploaded content') resolvedTopic = r.topic;
+          return (r && r.results && r.results.tutor && r.results.tutor.sections) || [];
+        };
+        await runPool(tChunks.length, 6, async function (ci) {
+          try {
+            const sec = await writePart(ci, tChunks[ci], 'Part ' + (ci + 1) + ' of ' + tChunks.length);
+            // Pages the part holds that no section claims: one more pass for
+            // just those, so the lesson does not quietly skip slides.
+            const marks = pageMarks(tChunks[ci]);
+            const claimed = new Set(sec.flatMap(x => Array.isArray(x.pages) ? x.pages.map(String) : []));
+            const missed = marks.filter(m => !claimed.has(m) && !Array.from(claimed).some(c => c.replace(/\s+/g, ' ').toLowerCase() === m.toLowerCase()));
+            const missedText = missed.length ? pagesText(tChunks[ci], missed) : '';
+            if (missed.length && missedText.replace(/\[(?:Page|Slide) \d+\]/g, '').trim().length > 120) {
+              try { sec.push(...await writePart(ci, missedText, 'More of part ' + (ci + 1))); } catch (e) { /* keep what we have */ }
+            }
+            byChunk[ci] = sec;
+          } catch (e) { /* a lost part must not sink the lesson */ }
+          tDone++;
+          await saveProgress('Tutor lesson: ' + tDone + ' of ' + tChunks.length + ' parts…');
+        });
+        // In the material's order, whatever order the parts finished in;
+        // within a part, by the first page each section covers.
+        const firstPage = x => { const m = String((Array.isArray(x.pages) && x.pages[0]) || '').match(/\d+/); return m ? +m[0] : Infinity; };
+        byChunk.forEach(sec => { if (Array.isArray(sec)) allSections.push(...sec.map((x, i) => ({ x, i })).sort((a, b) => (firstPage(a.x) - firstPage(b.x)) || (a.i - b.i)).map(o => o.x)); });
+
+        if (allSections.length) {
+          allSections.forEach((sec, i) => { sec.number = i + 1; });
+          // One closing pass over the whole lesson, which needs to see every
+          // section rather than any single chunk.
+          let closing = {};
+          try {
+            const headings = allSections.map(x => x.heading).filter(Boolean).join('; ');
+            const r2 = await callAI(sysWithLang(SYS_OTHER),
+              'Topic: ' + topicStr + '\n\nA lesson was written covering these sections: ' + headings +
+              '\n\nWrite ONLY the closing material for it.' +
+              (hasUpload ? ' Use only the uploaded material: realWorldApplication must be one the material itself names, or an empty string; the summary and quiz may only use points the material makes.' : '') +
+              ' Return JSON:\n{\n  "topic": "name",\n  "results": {\n    "tutor":{"title":"specific lesson title","realWorldApplication":"' + (hasUpload ? 'a use the material itself names, or empty string' : 'a concrete named scenario where this is used in practice') + '","summary":"thorough recap of every major point and how they connect","quiz":[{"question":"applies a concept","answer":"complete answer"},{"question":"analyses or compares","answer":"complete answer"},{"question":"predicts from a scenario","answer":"complete answer"}]}\n  }\n}',
+              5000, 'tutor');
+            closing = (r2 && r2.results && r2.results.tutor) || {};
+          } catch (e) { /* sections alone are still a lesson */ }
+          combinedResults.tutor = Object.assign({}, closing, { sections: allSections });
+        }
+        await saveProgress('Tutor lesson done — ' + allSections.length + ' sections');
+      } else {
+        await saveProgress('Writing tutor lesson…');
+        const prompt = 'Topic: ' + topicStr + (MODE_QTY.tutor ? '\n\n' + (shortUpload ? 'OUTPUT GUIDE: ' + qtyFromSource(MODE_QTY.tutor) : 'REQUIRED OUTPUT: ' + MODE_QTY.tutor) : '') +
+          uploadRule('tutor') + '\n\nReturn JSON:\n{\n  "topic": "name",\n  "results": {\n    ' + tutorMap + '\n  }\n}';
+        try {
+          const r = await callAI(sysWithLang(SYS_TUTOR), prompt, 10000, 'tutor');
+          if (r && r.results && r.results.tutor) combinedResults.tutor = r.results.tutor;
+          if (r && r.topic && r.topic !== 'the uploaded content') resolvedTopic = r.topic;
+        } catch (e) { /* skip */ }
+        await saveProgress('Tutor lesson done');
+      }
+    }
+
+    // ── ENUMERATING MODES — chunked, because a list of every key term in a
+    //    document cannot be built from a sample of it ──────────────────────
+    const ENUMERATED = ['keyconcepts', 'fitb'];
+    for (const mode of ENUMERATED) {
+      if (modesArr.indexOf(mode) === -1) continue;
+      const eChunks = fullText.trim().length > 8000
+        ? capChunks(splitIntoChunks(fullText, 8000), 16) : null;
+      if (!eChunks) continue;          // short docs are handled by the loop below
+
+      const key = mode === 'keyconcepts' ? 'concepts' : 'sentences';
+      const perChunk = mode === 'keyconcepts'
+        ? 'List EVERY key term that appears in THIS part — however many it has — with its definition as the material gives it, why it matters according to the material, and a priority of core, supporting or contextual.'
+        : 'Write one fill-in-the-blank sentence for each key fact in THIS part — as many as it has, no padding — drawn ONLY from THIS part. Each needs 2-3 blanks.';
+      const collected = [];
+      let eDone = 0;
+      await runPool(eChunks.length, 3, async function (ci) {
+        const prompt = 'Topic: ' + topicStr + '\n\n[Part ' + (ci + 1) + ' of ' + eChunks.length + ']\n' + eChunks[ci] +
+          '\n\n' + perChunk + (mode === 'fitb' ? diffInstr : '') +
+          '\n\nReturn JSON:\n{\n  "topic": "name",\n  "results": {\n    ' + MODE_MAP[mode] + '\n  }\n}';
+        try {
+          const r = useClaudeFor(mode)
+            ? await callClaude(anthropicKey, sysWithLang(SYS_BATCH), prompt, 5000, mode)
+            : await callOpenAI(openaiKey, sysWithLang(SYS_BATCH), [...imageBlocks, { type: 'text', text: prompt }], 5000, modelFor(mode), mode);
+          const items = (r && r.results && r.results[mode] && r.results[mode][key]) || [];
+          collected.push(...items);
+          if (r && r.topic && r.topic !== 'the uploaded content') resolvedTopic = r.topic;
+        } catch (e) { /* one lost part must not sink the list */ }
+        eDone++;
+        await saveProgress(mode + ': ' + eDone + ' of ' + eChunks.length + ' parts…');
+      });
+
+      if (collected.length) {
+        // Terms repeat across a document; keep the fullest version of each.
+        const seen = new Map();
+        for (const it of collected) {
+          const id = String(it.term || it.text || '').toLowerCase().trim().replace(/\s+/g, ' ');
+          if (!id) continue;
+          const prev = seen.get(id);
+          if (!prev || JSON.stringify(it).length > JSON.stringify(prev).length) seen.set(id, it);
+        }
+        combinedResults[mode] = {};
+        combinedResults[mode][key] = Array.from(seen.values());
+      }
+      await saveProgress(mode + ' done — ' + ((combinedResults[mode] && combinedResults[mode][key]) || []).length + ' items');
+    }
+
+    const remaining = modesArr.filter(m =>
+      m !== 'quiz' && m !== 'flashcards' && m !== 'notes' && m !== 'tutor' &&
+      !(ENUMERATED.indexOf(m) !== -1 && combinedResults[m]));
+    let rDone = 0;
+    await runPool(remaining.length, 3, async function (i) {
+      const mode = remaining[i];
+      const structure = MODE_MAP[mode] || ('"' + mode + '":{"content":"study content"}');
+      const dInstr = ['practicetest', 'fitb'].indexOf(mode) !== -1 ? diffInstr : '';
+      const qty = MODE_QTY[mode] ? '\n\n' + (shortUpload ? 'OUTPUT GUIDE (one per point the material has — no padding): ' + qtyFromSource(MODE_QTY[mode]) : 'REQUIRED OUTPUT: ' + MODE_QTY[mode]) : '';
+      const prompt = 'Topic: ' + topicStr + '\n\nGenerate comprehensive ' + mode + ' content.' + qty + dInstr + uploadRule(mode) + '\n\nReturn JSON:\n{\n  "topic": "name",\n  "results": {\n    ' + structure + '\n  }\n}';
+      try {
+        // 10k rather than 6k — these floors ask for materially more than the
+        // old budget could hold, and a truncated array loses the whole mode.
+        const r = await callAI(sysWithLang(SYS_OTHER), prompt, 10000, mode);
+        // Take only the mode that was asked for. Assigning the whole results
+        // object lets a stray key in one response overwrite another mode's
+        // work — a chunked tutor lesson merged from fifteen calls could be
+        // replaced by a single throwaway section returned alongside a summary.
+        if (r && r.results && r.results[mode]) combinedResults[mode] = r.results[mode];
+        if (r && r.topic && r.topic !== 'the uploaded content') resolvedTopic = r.topic;
+      } catch (e) { /* skip */ }
+      rDone++;
+      // Each completed mode is published immediately so the page can render it
+      // while the rest are still generating.
+      await saveProgress(mode + ' done (' + rDone + ' of ' + remaining.length + ')');
+    });
+
+    })();
+    await groundedTask;
 
     // ── QUIZ — themed batches of 10, run concurrently ───────────────────
     if (modesArr.indexOf('quiz') !== -1 && !groundedDone.has('quiz')) {
@@ -974,160 +1139,7 @@ const handler = async (event) => {
       await saveProgress('Notes done');
     }
 
-    // ── OTHER MODES — independent of each other, so run them concurrently ──
-    // ── TUTOR — chunked, so a long upload becomes a full lesson ───────────
-    if (modesArr.indexOf('tutor') !== -1) {
-      // About ten slides a part: with ~25 the model taught the first half and
-      // stopped (seen with both gpt-4o and mini on a real lecture).
-      const tChunks = fullText.trim().length > 4500
-        ? capChunks(splitIntoChunks(fullText, 3500), 40) : null;
-      const lessonQty = '\n\nFor THIS material produce one section per main idea it contains, in the order the material gives them. Teach EVERY page of this part: each [Page N] or [Slide N] must be covered by a section, and each section lists the pages it covers in a "pages" field, e.g. "pages":["Page 27","Page 28"]. Every section needs: its defined key terms, explanatory paragraphs, worked examples taken from the material (none if it has none), the misconception students hit, a key takeaway and a reflective question. Teach someone who has never seen this before — never skip a step, and never add content the material does not contain.';
-
-      if (tChunks) {
-        const allSections = [];
-        let tDone = 0;
-        const byChunk = new Array(tChunks.length);
-        const pageMarks = t => (String(t).match(/\[(?:Page|Slide) \d+\]/g) || []).map(m => m.slice(1, -1));
-        // The text of the named pages only, for a second pass over what the
-        // first one skipped.
-        const pagesText = (t, names) => {
-          const parts = String(t).split(/(?=\[(?:Page|Slide) \d+\])/);
-          return parts.filter(p => names.some(n => p.startsWith('[' + n + ']'))).join('\n');
-        };
-        const writePart = async (ci, text, label) => {
-          const prompt = 'Topic: ' + topicStr + '\n\n[' + label + ' of the material]\n' + text +
-            lessonQty + uploadRule('tutor') + '\n\nCover ONLY what is in this part. Return JSON:\n{\n  "topic": "name",\n  "results": {\n    ' + tutorMap + '\n  }\n}';
-          const r = useClaudeFor('tutor')
-            ? await callClaude(anthropicKey, sysWithLang(SYS_TUTOR), prompt, 8000, 'tutor')
-            : await callOpenAI(openaiKey, sysWithLang(SYS_TUTOR), [...imageBlocks, { type: 'text', text: prompt }], 8000, modelFor('tutor'), 'tutor');
-          if (r && r.topic && r.topic !== 'the uploaded content') resolvedTopic = r.topic;
-          return (r && r.results && r.results.tutor && r.results.tutor.sections) || [];
-        };
-        await runPool(tChunks.length, 6, async function (ci) {
-          try {
-            const sec = await writePart(ci, tChunks[ci], 'Part ' + (ci + 1) + ' of ' + tChunks.length);
-            // Pages the part holds that no section claims: one more pass for
-            // just those, so the lesson does not quietly skip slides.
-            const marks = pageMarks(tChunks[ci]);
-            const claimed = new Set(sec.flatMap(x => Array.isArray(x.pages) ? x.pages.map(String) : []));
-            const missed = marks.filter(m => !claimed.has(m) && !Array.from(claimed).some(c => c.replace(/\s+/g, ' ').toLowerCase() === m.toLowerCase()));
-            const missedText = missed.length ? pagesText(tChunks[ci], missed) : '';
-            if (missed.length && missedText.replace(/\[(?:Page|Slide) \d+\]/g, '').trim().length > 120) {
-              try { sec.push(...await writePart(ci, missedText, 'More of part ' + (ci + 1))); } catch (e) { /* keep what we have */ }
-            }
-            byChunk[ci] = sec;
-          } catch (e) { /* a lost part must not sink the lesson */ }
-          tDone++;
-          await saveProgress('Tutor lesson: ' + tDone + ' of ' + tChunks.length + ' parts…');
-        });
-        // In the material's order, whatever order the parts finished in;
-        // within a part, by the first page each section covers.
-        const firstPage = x => { const m = String((Array.isArray(x.pages) && x.pages[0]) || '').match(/\d+/); return m ? +m[0] : Infinity; };
-        byChunk.forEach(sec => { if (Array.isArray(sec)) allSections.push(...sec.map((x, i) => ({ x, i })).sort((a, b) => (firstPage(a.x) - firstPage(b.x)) || (a.i - b.i)).map(o => o.x)); });
-
-        if (allSections.length) {
-          allSections.forEach((sec, i) => { sec.number = i + 1; });
-          // One closing pass over the whole lesson, which needs to see every
-          // section rather than any single chunk.
-          let closing = {};
-          try {
-            const headings = allSections.map(x => x.heading).filter(Boolean).join('; ');
-            const r2 = await callAI(sysWithLang(SYS_OTHER),
-              'Topic: ' + topicStr + '\n\nA lesson was written covering these sections: ' + headings +
-              '\n\nWrite ONLY the closing material for it.' +
-              (hasUpload ? ' Use only the uploaded material: realWorldApplication must be one the material itself names, or an empty string; the summary and quiz may only use points the material makes.' : '') +
-              ' Return JSON:\n{\n  "topic": "name",\n  "results": {\n    "tutor":{"title":"specific lesson title","realWorldApplication":"' + (hasUpload ? 'a use the material itself names, or empty string' : 'a concrete named scenario where this is used in practice') + '","summary":"thorough recap of every major point and how they connect","quiz":[{"question":"applies a concept","answer":"complete answer"},{"question":"analyses or compares","answer":"complete answer"},{"question":"predicts from a scenario","answer":"complete answer"}]}\n  }\n}',
-              5000, 'tutor');
-            closing = (r2 && r2.results && r2.results.tutor) || {};
-          } catch (e) { /* sections alone are still a lesson */ }
-          combinedResults.tutor = Object.assign({}, closing, { sections: allSections });
-        }
-        await saveProgress('Tutor lesson done — ' + allSections.length + ' sections');
-      } else {
-        await saveProgress('Writing tutor lesson…');
-        const prompt = 'Topic: ' + topicStr + (MODE_QTY.tutor ? '\n\n' + (shortUpload ? 'OUTPUT GUIDE: ' + qtyFromSource(MODE_QTY.tutor) : 'REQUIRED OUTPUT: ' + MODE_QTY.tutor) : '') +
-          uploadRule('tutor') + '\n\nReturn JSON:\n{\n  "topic": "name",\n  "results": {\n    ' + tutorMap + '\n  }\n}';
-        try {
-          const r = await callAI(sysWithLang(SYS_TUTOR), prompt, 10000, 'tutor');
-          if (r && r.results && r.results.tutor) combinedResults.tutor = r.results.tutor;
-          if (r && r.topic && r.topic !== 'the uploaded content') resolvedTopic = r.topic;
-        } catch (e) { /* skip */ }
-        await saveProgress('Tutor lesson done');
-      }
-    }
-
-    // ── ENUMERATING MODES — chunked, because a list of every key term in a
-    //    document cannot be built from a sample of it ──────────────────────
-    const ENUMERATED = ['keyconcepts', 'fitb'];
-    for (const mode of ENUMERATED) {
-      if (modesArr.indexOf(mode) === -1) continue;
-      const eChunks = fullText.trim().length > 8000
-        ? capChunks(splitIntoChunks(fullText, 8000), 16) : null;
-      if (!eChunks) continue;          // short docs are handled by the loop below
-
-      const key = mode === 'keyconcepts' ? 'concepts' : 'sentences';
-      const perChunk = mode === 'keyconcepts'
-        ? 'List EVERY key term that appears in THIS part — however many it has — with its definition as the material gives it, why it matters according to the material, and a priority of core, supporting or contextual.'
-        : 'Write one fill-in-the-blank sentence for each key fact in THIS part — as many as it has, no padding — drawn ONLY from THIS part. Each needs 2-3 blanks.';
-      const collected = [];
-      let eDone = 0;
-      await runPool(eChunks.length, 3, async function (ci) {
-        const prompt = 'Topic: ' + topicStr + '\n\n[Part ' + (ci + 1) + ' of ' + eChunks.length + ']\n' + eChunks[ci] +
-          '\n\n' + perChunk + (mode === 'fitb' ? diffInstr : '') +
-          '\n\nReturn JSON:\n{\n  "topic": "name",\n  "results": {\n    ' + MODE_MAP[mode] + '\n  }\n}';
-        try {
-          const r = useClaudeFor(mode)
-            ? await callClaude(anthropicKey, sysWithLang(SYS_BATCH), prompt, 5000, mode)
-            : await callOpenAI(openaiKey, sysWithLang(SYS_BATCH), [...imageBlocks, { type: 'text', text: prompt }], 5000, modelFor(mode), mode);
-          const items = (r && r.results && r.results[mode] && r.results[mode][key]) || [];
-          collected.push(...items);
-          if (r && r.topic && r.topic !== 'the uploaded content') resolvedTopic = r.topic;
-        } catch (e) { /* one lost part must not sink the list */ }
-        eDone++;
-        await saveProgress(mode + ': ' + eDone + ' of ' + eChunks.length + ' parts…');
-      });
-
-      if (collected.length) {
-        // Terms repeat across a document; keep the fullest version of each.
-        const seen = new Map();
-        for (const it of collected) {
-          const id = String(it.term || it.text || '').toLowerCase().trim().replace(/\s+/g, ' ');
-          if (!id) continue;
-          const prev = seen.get(id);
-          if (!prev || JSON.stringify(it).length > JSON.stringify(prev).length) seen.set(id, it);
-        }
-        combinedResults[mode] = {};
-        combinedResults[mode][key] = Array.from(seen.values());
-      }
-      await saveProgress(mode + ' done — ' + ((combinedResults[mode] && combinedResults[mode][key]) || []).length + ' items');
-    }
-
-    const remaining = modesArr.filter(m =>
-      m !== 'quiz' && m !== 'flashcards' && m !== 'notes' && m !== 'tutor' &&
-      !(ENUMERATED.indexOf(m) !== -1 && combinedResults[m]));
-    let rDone = 0;
-    await runPool(remaining.length, 3, async function (i) {
-      const mode = remaining[i];
-      const structure = MODE_MAP[mode] || ('"' + mode + '":{"content":"study content"}');
-      const dInstr = ['practicetest', 'fitb'].indexOf(mode) !== -1 ? diffInstr : '';
-      const qty = MODE_QTY[mode] ? '\n\n' + (shortUpload ? 'OUTPUT GUIDE (one per point the material has — no padding): ' + qtyFromSource(MODE_QTY[mode]) : 'REQUIRED OUTPUT: ' + MODE_QTY[mode]) : '';
-      const prompt = 'Topic: ' + topicStr + '\n\nGenerate comprehensive ' + mode + ' content.' + qty + dInstr + uploadRule(mode) + '\n\nReturn JSON:\n{\n  "topic": "name",\n  "results": {\n    ' + structure + '\n  }\n}';
-      try {
-        // 10k rather than 6k — these floors ask for materially more than the
-        // old budget could hold, and a truncated array loses the whole mode.
-        const r = await callAI(sysWithLang(SYS_OTHER), prompt, 10000, mode);
-        // Take only the mode that was asked for. Assigning the whole results
-        // object lets a stray key in one response overwrite another mode's
-        // work — a chunked tutor lesson merged from fifteen calls could be
-        // replaced by a single throwaway section returned alongside a summary.
-        if (r && r.results && r.results[mode]) combinedResults[mode] = r.results[mode];
-        if (r && r.topic && r.topic !== 'the uploaded content') resolvedTopic = r.topic;
-      } catch (e) { /* skip */ }
-      rDone++;
-      // Each completed mode is published immediately so the page can render it
-      // while the rest are still generating.
-      await saveProgress(mode + ' done (' + rDone + ' of ' + remaining.length + ')');
-    });
+    await otherTask;
 
     // ── SOURCE CHECK for the modes the grounded pipeline does not write ────
     // Tutor lessons, practice tests, summaries and fill-in-the-blanks used to
