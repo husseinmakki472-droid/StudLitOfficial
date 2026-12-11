@@ -72,6 +72,25 @@ function splitSections(text, n) {
   return out.filter(Boolean);
 }
 
+// The title of each slide or page in a stretch of lecture: the first line
+// after each [Page N] / [Slide N] marker. Handed to the writer so it touches
+// every topic in its section, not just the first few (biomes got skipped
+// once because communities filled the section's time).
+function slideTitles(text, max) {
+  const out = [];
+  const seen = new Set();
+  const re = /\[(?:Page|Slide) \d+\]\s*\n\s*([^\n]{3,90})/g;
+  let m;
+  while ((m = re.exec(text)) && out.length < (max || 60)) {
+    const t = m[1].replace(/\s+/g, ' ').replace(/[•·▪]/g, '').trim();
+    const key = t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (!key || key.length < 3 || /^\d+$/.test(key) || /^(chapter|lecture) \d+$/.test(key) || seen.has(key)) continue;
+    seen.add(key);
+    out.push(t);
+  }
+  return out;
+}
+
 function podStore() { return blobStore('podcasts'); }
 function statusStore() { return blobStore('study-results'); }
 
@@ -194,6 +213,8 @@ const handler = async (event) => {
         '\n\nWRITE PART ' + (i + 1) + ' of ' + parts.length + ': ' + part.heading +
         '\nCover: ' + ((part.points || []).join('; ') || part.heading) +
         (long ? '\nCover the main ideas of this whole section, not just its first pages.' : '') +
+        (long && slideTitles(sections[i]).length ? '\nSlides in this section, in order: ' + slideTitles(sections[i]).join(' | ') +
+          '\nMention every one of these topics at least briefly (group related slides together); spend more time on the big ideas.' : '') +
         '\nLength: about ' + each + ' words, at least ' + Math.round(each / 22) + ' turns. ' + role;
       const r = await openai('chat/completions', {
         model: 'gpt-4o-mini', max_tokens: 2500, temperature: 0.7,
@@ -255,4 +276,4 @@ const handler = async (event) => {
   }
 };
 
-module.exports = { splitSections, handler, cleanLines };
+module.exports = { splitSections, slideTitles, handler, cleanLines };
