@@ -4,6 +4,8 @@
 // its own daily counts, so a student cannot claim a "first set of the day"
 // over and over by editing their browser.
 
+const H = require('./hours');
+
 const DIFF_XP = { Easy: 5, Medium: 12, Hard: 20 };
 const CAPS = { quiz_complete: 100 };
 const RATE_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
@@ -44,7 +46,11 @@ function blankRecord() {
 function roll(rec, now) {
   const r = Object.assign(blankRecord(), rec || {});
   const dk = dayKey(now), wk = weekKey(now), mk = monthKey(now);
-  if (r.weekKey !== wk) { r.weekKey = wk; r.week = 0; }
+  if (r.weekKey !== wk) {
+    // Keep last week's score so a study group can still crown last week's winner.
+    if (r.weekKey) r.prevWeek = { key: r.weekKey, p: r.week || 0, at: r.at || 0 };
+    r.weekKey = wk; r.week = 0;
+  }
   if (r.monthKey !== mk) { r.monthKey = mk; r.month = 0; }
   if (!r.day || r.day.key !== dk) r.day = { key: dk, xp: 0, counts: {}, topics: {} };
   return r;
@@ -83,6 +89,14 @@ function award(recIn, type, data, now) {
   const today = rec.day.key;
   let xp = 0, flags = [], detail = '';
   let studied = false;
+  let minutes = 0;
+
+  // Focus-timer start/pause/stop only move study hours, never points.
+  if (type === 'timer_start' || type === 'timer_pause' || type === 'timer_stop') {
+    const h = H.timerEvent(module.exports, rec, type, d, t);
+    if (h.minutes > 0) rec.at = t;
+    return { rec, xp: 0, flags: h.flags, detail: '', minutes: h.minutes };
+  }
 
   if (type === 'quiz_complete') {
     const tk = 'q:' + topicKey(d.topic);
@@ -100,10 +114,15 @@ function award(recIn, type, data, now) {
     rec.sets = (rec.sets || 0) + 1;
     studied = true;
   } else if (type === 'timer_complete') {
-    const minutes = clamp(parseInt(d.minutes, 10) || 0, 0, 180);
+    // Points work exactly as before; study hours are credited separately,
+    // by the server's own clock (lib/hours.js).
+    const claimed = clamp(parseInt(d.minutes, 10) || 0, 0, 180);
     const n = seenCount('timer');
-    xp = n >= 8 ? 0 : minutes >= 25 ? 8 : minutes >= 10 ? 4 : 0;
+    xp = n >= 8 ? 0 : claimed >= 25 ? 8 : claimed >= 10 ? 4 : 0;
     counts.timer = n + 1;
+    const h = H.timerEvent(module.exports, rec, 'timer_complete', d, t);
+    minutes = h.minutes;
+    if (h.flags.length) flags = flags.concat(h.flags);
   } else if (type === 'save_set') {
     const n = seenCount('save');
     xp = n === 0 ? 5 : n === 1 ? 2 : 0;
@@ -146,7 +165,8 @@ function award(recIn, type, data, now) {
   rec.rate.xp += xp;
   rec.day.xp += xp;
   rec.total += xp; rec.week += xp; rec.month += xp;
-  return { rec, xp, flags, detail };
+  if (xp > 0 || minutes > 0) rec.at = t;
+  return { rec, xp, flags, detail, minutes };
 }
 
 /** Old on-device points, carried over once and capped. */

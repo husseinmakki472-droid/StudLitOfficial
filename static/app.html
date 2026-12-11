@@ -1910,6 +1910,96 @@ LEADERBOARD PAGE
 .lb-tab{flex:1;font-family:'Poppins',sans-serif;font-size:13px;font-weight:700;color:var(--text-3);background:transparent;border:none;border-radius:10px;padding:8px;cursor:pointer;transition:all .18s}
 .lb-tab:hover{color:var(--text);background:rgba(255,255,255,0.05)}
 .lb-tab.active{background:linear-gradient(135deg,#7c5cfc,#b06ef3);color:#fff !important;box-shadow:0 2px 10px rgba(124,92,252,0.3)}
+/* ── Study groups + study hours ─────────────────────────────────────── */
+.sg-btn{display:block;width:100%;text-align:center;font-family:'Poppins',sans-serif;font-weight:700;font-size:13.5px;padding:12px;border-radius:13px;border:none;cursor:pointer;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;transition:transform .15s,box-shadow .15s}
+.sg-btn:hover{transform:translateY(-1px);box-shadow:0 6px 18px var(--glow)}
+.sg-btn:disabled{opacity:.55;cursor:default;transform:none;box-shadow:none}
+.sg-btn2{display:block;width:100%;text-align:center;font-family:'Poppins',sans-serif;font-weight:700;font-size:13.5px;padding:11px;border-radius:13px;border:1.5px solid var(--border-2);background:transparent;color:var(--text);cursor:pointer}
+.sg-btn2:hover{border-color:var(--accent)}
+.sg-link{background:none;border:none;color:var(--accent);font-weight:700;font-size:12.5px;cursor:pointer;padding:4px 2px;font-family:inherit}
+.sg-link.danger{color:#f87171}
+.sg-muted{color:var(--text-3);font-size:12px}
+.sg-gap{height:10px}
+.sg-card{background:var(--card-bg);border:1.5px solid var(--border);border-radius:18px;padding:15px;margin-bottom:12px}
+.sg-group{display:flex;align-items:center;gap:12px;padding:12px;border:1.5px solid var(--border);border-radius:15px;margin-bottom:9px;background:var(--card-bg);cursor:pointer;transition:border-color .15s,transform .15s;width:100%;text-align:left;color:var(--text);font-family:inherit}
+.sg-group:hover{border-color:rgba(124,92,252,.5);transform:translateY(-1px)}
+.sg-emo{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:22px;background:rgba(124,92,252,.15);flex-shrink:0}
+.sg-gname{font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sg-pill{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(124,92,252,.16);color:#a78bfa;margin-right:5px}
+[data-theme="light"] .sg-pill{color:#6d4ee8}
+.sg-myrank{margin-left:auto;text-align:right;font-weight:800;font-size:16px;flex-shrink:0}
+.sg-myrank.gold{color:#fbbf24}
+.sg-myrank small{display:block;font-size:11px;font-weight:600;color:var(--text-3)}
+.sg-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.sg-back{background:var(--surface-2);border:1px solid var(--border);color:var(--text);width:34px;height:34px;border-radius:10px;cursor:pointer;font-size:16px;flex-shrink:0}
+.sg-menu-btn{margin-left:auto;background:var(--surface-2);border:1px solid var(--border);color:var(--text);height:34px;padding:0 12px;border-radius:10px;cursor:pointer;font-weight:700;font-size:12.5px;font-family:inherit;flex-shrink:0}
+.sg-mode{display:flex;align-items:flex-start;gap:9px;background:rgba(124,92,252,.09);border:1px solid rgba(124,92,252,.28);border-radius:13px;padding:9px 12px;font-size:12.5px;color:var(--text-2);margin-bottom:10px;line-height:1.5}
+.sg-mode b{color:var(--text)}
+.sg-count{font-size:12.5px;color:var(--text-2);margin-bottom:10px}
+.sg-count b{color:#fbbf24}
+.sg-race{font-size:12.5px;color:#fb7185;background:rgba(244,63,94,.08);border:1px solid rgba(244,63,94,.25);border-radius:11px;padding:7px 11px;margin-bottom:10px}
+.sg-table{background:var(--card-bg);border:1.5px solid var(--border);border-radius:18px;overflow:hidden;margin-bottom:12px}
+.sg-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:9px;padding:11px 12px;border-bottom:1px solid var(--border)}
+.sg-row:last-child{border-bottom:none}
+.sg-row.me{background:rgba(124,92,252,.09);box-shadow:inset 3px 0 0 #7c5cfc}
+.sg-row.champ{background:rgba(251,191,36,.06)}
+.sg-pos{font-weight:800;text-align:center;color:var(--text-3);font-size:15px}
+.sg-pos.g{color:#fbbf24}.sg-pos.s{color:#94a3b8}.sg-pos.b{color:#b45309}
+.sg-u{display:flex;align-items:center;gap:9px;min-width:0}
+.sg-av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:12px;color:#fff;position:relative;flex-shrink:0;background-size:cover;background-position:center}
+.sg-av.has-photo{color:transparent}
+.sg-dot{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;background:#22c55e;border:2px solid var(--bg-2)}
+@media (prefers-reduced-motion:no-preference){.sg-dot{animation:sgPulse 2s ease-in-out infinite}}
+@keyframes sgPulse{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.5)}50%{box-shadow:0 0 0 5px rgba(34,197,94,0)}}
+.sg-nm{font-size:13.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sg-sub{font-size:10.5px;color:var(--text-3)}
+.sg-you{font-size:9px;font-weight:700;background:rgba(124,92,252,.15);color:#7c5cfc;border-radius:4px;padding:1px 6px;margin-left:5px;vertical-align:2px}
+.sg-score{text-align:right}
+.sg-score b{font-size:14px}
+.sg-score div{font-size:10px;color:var(--text-3);white-space:nowrap}
+.sg-remove{background:rgba(248,113,113,.12);color:#f87171;border:none;border-radius:8px;font-size:11px;font-weight:700;padding:5px 9px;cursor:pointer;margin-left:6px}
+.sg-field{margin-bottom:13px}
+.sg-field label{display:block;font-size:11.5px;font-weight:700;color:var(--text-2);margin-bottom:6px}
+.sg-input{width:100%;border:1.5px solid var(--border-2);border-radius:11px;padding:10px 12px;font-size:14px;color:var(--text);background:var(--surface);font-family:inherit;outline:none}
+.sg-input:focus{border-color:var(--accent)}
+.sg-emos{display:flex;gap:6px;flex-wrap:wrap}
+.sg-emos button{width:38px;height:38px;border-radius:11px;font-size:19px;border:1.5px solid var(--border);background:transparent;cursor:pointer}
+.sg-emos button.on{border-color:var(--accent);background:rgba(124,92,252,.15)}
+.sg-opt{border:1.5px solid var(--border);border-radius:13px;padding:11px 12px;margin-bottom:7px;display:flex;gap:11px;align-items:flex-start;cursor:pointer;background:transparent;width:100%;text-align:left;color:var(--text);font-family:inherit}
+.sg-opt.on{border-color:var(--accent);background:rgba(124,92,252,.1)}
+.sg-opt .ic2{font-size:18px;line-height:1.2;width:22px;text-align:center}
+.sg-opt b{font-size:13px;display:block}
+.sg-opt span{font-size:11.5px;color:var(--text-3)}
+.sg-err{color:#f87171;font-size:12px;min-height:16px;margin-top:6px}
+.sg-invite{display:flex;gap:8px;align-items:center;background:var(--surface);border:1.5px dashed var(--border-2);border-radius:12px;padding:9px 11px;margin:8px 0}
+.sg-invite code{font-family:ui-monospace,Menlo,monospace;font-size:15px;font-weight:700;letter-spacing:2px;flex:1}
+.sg-recap{text-align:center;position:relative;overflow:hidden;background:radial-gradient(circle at 50% 0%,rgba(251,191,36,.18),transparent 62%),var(--card-bg)}
+.sg-crown{font-size:40px;line-height:1.1}
+.sg-stat3{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:12px 0}
+.sg-stat3 div{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:8px 4px}
+.sg-stat3 b{display:block;font-size:14px}
+.sg-stat3 span{font-size:10px;color:var(--text-3)}
+.sg-confetti i{position:absolute;top:-12px;width:7px;height:11px;border-radius:2px;opacity:0}
+@media (prefers-reduced-motion:no-preference){.sg-confetti i{animation:sgFall 1.8s ease-in forwards}}
+@keyframes sgFall{0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:0;transform:translateY(190px) rotate(540deg)}}
+.sg-manage{margin-bottom:12px}
+.sg-manage .sg-row-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.sg-chip{font-family:inherit;font-size:12px;font-weight:700;border:1.5px solid var(--border-2);background:transparent;color:var(--text);border-radius:999px;padding:6px 12px;cursor:pointer}
+.sg-chip.on{border-color:var(--accent);background:rgba(124,92,252,.12)}
+.sg-hist{display:flex;justify-content:space-between;font-size:12px;padding:6px 0;border-bottom:1px solid var(--border);color:var(--text-2)}
+.sg-hist:last-child{border-bottom:none}
+.sg-empty{text-align:center;padding:22px 10px;color:var(--text-2);font-size:13px}
+.sg-hours-card{background:var(--card-bg);border:1.5px solid var(--border);border-radius:20px;padding:16px;margin-bottom:14px}
+.sg-hours-card:empty{display:none}
+.sg-big{font-size:26px;font-weight:800;font-family:'Poppins',sans-serif}
+.sg-bars{display:flex;align-items:flex-end;gap:7px;height:80px;margin:12px 0 5px}
+.sg-bars div{flex:1;border-radius:6px 6px 3px 3px;background:linear-gradient(180deg,var(--accent-2),var(--accent));min-height:3px;position:relative}
+.sg-bars div.today{background:linear-gradient(180deg,#fbbf24,#f59e0b)}
+.sg-bars div.zero{background:var(--surface-2)}
+.sg-days{display:flex;gap:7px}.sg-days span{flex:1;text-align:center;font-size:10px;color:var(--text-3)}
+.sg-badges{display:flex;gap:8px;margin-top:12px}
+.sg-badge{flex:1;border:1.5px solid rgba(251,191,36,.35);background:rgba(251,191,36,.07);border-radius:12px;padding:8px 4px;text-align:center;font-size:11px;font-weight:700}
+.sg-badge em{display:block;font-style:normal;font-size:20px}
 .lb-panel{display:none}
 .lb-panel.active{display:block;animation:fadeUp .25s ease both}
 .lb-practice-note{display:flex;align-items:flex-start;gap:10px;margin-bottom:14px;padding:11px 14px;border:1px solid rgba(124,92,252,0.25);background:rgba(124,92,252,0.08);border-radius:14px;font-size:12.5px;line-height:1.55;color:var(--text-2)}
@@ -4791,6 +4881,7 @@ async function slSignOut() {
   // person on this browser doesn't see it. Signing back in brings it back
   // (the sync step swaps it in, the same way switching accounts does).
   const uid = (typeof slSyncUid === 'function') ? slSyncUid() : null;
+  try { if (typeof SG !== 'undefined') { SG.list = null; SG.view = null; SG.screen = 'list'; SG.uid = ''; if (typeof sgStopTimers === 'function') sgStopTimers(); } localStorage.removeItem('sl-in-group'); } catch (e) {}
   if (uid) {
     try { await slSyncRun(false); } catch (e) {}          // send anything not yet saved
     try {
@@ -10690,6 +10781,7 @@ async function lbLoadBoard(){
     if(seq!==_lbLoadSeq)return;
     lbNickCard(window._lbMe);
     lbRenderLocal();
+    try{sgRenderHours();}catch(e){}
     var rk=document.getElementById('lbMyRank');if(rk)rk.textContent=j.me.rank?'#'+j.me.rank:'#—';
     if(!j.top.length){rl.innerHTML='<div class="lb-empty">No points yet '+(LB_PERIOD==='week'?'this week':LB_PERIOD==='month'?'this month':'')+'. Finish a quiz to take first place!</div>';return;}
     var html=j.top.map(lbRowHTML).join('');
@@ -10717,7 +10809,16 @@ function lbUpdateHeader(s){
   Object.keys(upd).forEach(function(id){ var el=document.getElementById(id); if(el) el.textContent=upd[id]; });
 
 }
-function renderLb() { lbRenderLocal(); lbLoadBoard(); }
+function renderLb() {
+  lbRenderLocal(); lbLoadBoard();
+  try {
+    // A different account signed in: forget the last one's groups.
+    var _u = slSyncUid() || '';
+    if (SG.uid !== _u) { SG.uid = _u; SG.list = null; SG.view = null; SG.screen = 'list'; }
+    sgRenderHours();
+    var gp = document.getElementById('lbp-groups'); if (gp && gp.classList.contains('active')) sgShow();
+  } catch (e) {}
+}
 function lbRenderLocal() {
   var s = lbLoadStats();
   lbUpdateHeader(s);
@@ -12287,6 +12388,7 @@ function wzChatKeydown2(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault(
     endsAt: 0,            // epoch ms; authoritative while running
     remaining: 25 * 60,   // seconds; authoritative while paused
     round: 0,             // work phases completed in this run of sessions
+    blockId: null,        // id of the running focus block, for server-timed study hours
   };
   let _iv = null, _lastCredit = 0, _baseTitle = document.title;
   // Last values written into the custom inputs, so a paint can tell an
@@ -12307,6 +12409,36 @@ function wzChatKeydown2(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault(
     if (!Number.isFinite(S.remaining)) S.remaining = S.workMins * 60;
   }
   function clamp(n, lo, hi) { n = parseInt(n, 10); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : lo; }
+
+  // ── Study hours (timed by the server, see lib/hours.js) ─────────────────
+  // Each focus block gets an id. The server notes its own clock when the block
+  // starts or resumes, and credits only real time when it ends.
+  function hoursEvent(type, extra) {
+    try {
+      if (!S.blockId) return Promise.resolve(null);
+      const p = scoreEventServer(type, Object.assign({ id: S.blockId }, extra || {}));
+      if (p && p.then) p.then(g => { if (g && g.minutes > 0 && typeof slHoursChanged === 'function') slHoursChanged(); }).catch(() => {});
+      return p;
+    } catch (e) { return Promise.resolve(null); }
+  }
+  function startBlock() {
+    if (S.phase !== 'work') return;
+    if (!S.blockId) S.blockId = (typeof slRandomId === 'function' ? slRandomId('blk') : 'blk_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).slice(0, 60);
+    hoursEvent('timer_start');
+    try {
+      if (localStorage.getItem('sl-in-group') === '1' && typeof showInfoToast === 'function' && !S._toldGroup) {
+        S._toldGroup = true; showInfoToast('Your group can see you\'re locked in 🔒');
+      }
+    } catch (e) {}
+  }
+  // Ending a focus block early still counts the real minutes studied.
+  function stopBlock() {
+    if (S.phase === 'work' && S.blockId) {
+      const done = Math.floor((phaseLen() - secsLeft()) / 60);
+      hoursEvent('timer_stop', { minutes: done });
+    }
+    S.blockId = null; S._toldGroup = false;
+  }
 
   // ── Focus log ───────────────────────────────────────────────────────────
   function today() {
@@ -12375,9 +12507,13 @@ function wzChatKeydown2(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault(
     if (wasWork) {
       S.round++;
       try {
-        scoreEventServer('timer_complete', { minutes: S.workMins })
-          .then(g => { if (g && g.xp > 0) addXP(g.xp, 'timer'); });
+        scoreEventServer('timer_complete', { minutes: S.workMins, id: S.blockId || '' })
+          .then(g => {
+            if (g && g.xp > 0) addXP(g.xp, 'timer');
+            if (g && g.minutes > 0 && typeof slHoursChanged === 'function') slHoursChanged();
+          });
       } catch (e) {}
+      S.blockId = null; S._toldGroup = false;
     }
     S.phase = wasWork ? 'break' : 'work';
     S.remaining = phaseLen();
@@ -12391,6 +12527,7 @@ function wzChatKeydown2(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault(
       S.running = true;
       S.endsAt = Date.now() + S.remaining * 1000;
       _lastCredit = Date.now();
+      if (S.phase === 'work') startBlock();
     } else {
       S.running = false;
       S.endsAt = 0;
@@ -12556,21 +12693,25 @@ function wzChatKeydown2(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault(
     if (S.running) {
       S.remaining = secsLeft();
       S.running = false; S.endsAt = 0; _lastCredit = 0;
+      if (S.phase === 'work') hoursEvent('timer_pause');
     } else {
       if (S.remaining <= 0) S.remaining = phaseLen();
       S.running = true;
       S.endsAt = Date.now() + S.remaining * 1000;
       _lastCredit = Date.now();
       ensureLoop();
+      startBlock();
     }
     save(); render();
   };
   window.sltReset = function () {
+    stopBlock();
     S.running = false; S.endsAt = 0; _lastCredit = 0;
     S.remaining = phaseLen();
     save(); render();
   };
   window.sltSkip = function () {
+    stopBlock();
     S.running = false; S.endsAt = 0; _lastCredit = 0;
     S.phase = S.phase === 'work' ? 'break' : 'work';
     S.remaining = phaseLen();
@@ -12608,6 +12749,7 @@ function wzChatKeydown2(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault(
     }
   };
   window.sltPreset = function (work, brk) {
+    stopBlock();
     S.workMins = clamp(work, 1, 600);
     S.breakMins = clamp(brk, 1, 120);
     S.running = false; S.endsAt = 0; _lastCredit = 0;
@@ -13169,6 +13311,7 @@ document.addEventListener('fullscreenchange', function() {
       <div class="lb-main">
         <div class="lb-tabs">
           <button class="lb-tab active" onclick="switchLbTab('rankings',this)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M6 4h12v5a6 6 0 0 1-12 0z"/><path d="M12 15v4M8 21h8"/></svg> Rankings</button>
+          <button class="lb-tab" id="lbTabGroups" onclick="switchLbTab('groups',this);sgShow()"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.4-3.3 2.9-5.5 6-5.5s5.6 2.2 6 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.6c2.6-.4 5 1.4 5.5 4.4"/></svg> Groups</button>
           <button class="lb-tab" onclick="switchLbTab('badges',this)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="15" r="6"/><path d="M8.2 10.2 5 2h4l3 6M15.8 10.2 19 2h-4l-3 6"/></svg> Badges</button>
           <button class="lb-tab" onclick="switchLbTab('history',this)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/></svg> History</button>
         </div>
@@ -13185,6 +13328,7 @@ document.addEventListener('fullscreenchange', function() {
             <div id="lbRankList"></div>
           </div>
         </div>
+        <div class="lb-panel" id="lbp-groups"><div id="sgRoot"></div></div>
         <div class="lb-panel" id="lbp-badges">
           <div class="lb-badges-card"><div class="lb-badges-title"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="15" r="6"/><path d="M8.2 10.2 5 2h4l3 6M15.8 10.2 19 2h-4l-3 6"/></svg> Your Badges</div><div class="lb-badges-grid" id="lbBadgeGrid"></div></div>
         </div>
@@ -13193,6 +13337,7 @@ document.addEventListener('fullscreenchange', function() {
         </div>
       </div>
       <div class="lb-side">
+        <div class="sg-hours-card" id="sgHoursCard"></div>
         <div class="lb-level-card">
           <div class="lb-level-card-top">
             <div class="lb-level-card-name" id="lbLevelName"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20h10M12 20v-8"/><path d="M12 12c0-4-3-6-7-6 0 4 3 6 7 6zM12 10c0-3 2-5 6-5 0 3-2 5-6 5z"/></svg> Newcomer</div>
@@ -13407,5 +13552,317 @@ async function slMagicLink(){
   }catch(e){slAuthMsg(String((e&&e.message)||e));}
 }
 </script>
+<script>
+/* ── Study groups + study hours (netlify/functions/groups.js) ──────────
+   Friends compete on a private weekly board: by points, focus hours, or both.
+   Everything is decided on the server; this only shows it. */
+var SG={screen:'list',list:null,view:null,create:{name:'',emoji:'🧬',mode:'points'},manage:false,timer:null,refresh:null,joinCode:null};
+var SG_EMOJIS=['🧬','📚','🔥','⚛️','🧠','☕','🏆','🧪','📐','💻','🩺','⚖️','🎨','🌍','🚀','⭐'];
+var SG_MODES={
+  points:{ic:'★',name:'Points',line:'Most StudLit points this week wins'},
+  hours:{ic:'⏱',name:'Study Hours',line:'Most focus-timer time this week wins'},
+  both:{ic:'⚡',name:'Both',line:'Points + study hours (1 hour of focus = 30 points)'}
+};
+function sgH(m){m=Math.max(0,Math.round(m||0));var h=Math.floor(m/60),mm=m%60;return h?h+'h '+mm+'m':mm+'m';}
+function sgScoreText(mode,r){return mode==='hours'?sgH(r.minutes):(mode==='both'?(r.score||0).toLocaleString():(r.points||0).toLocaleString()+' pts');}
+function sgScoreSub(mode,r){return mode==='hours'?(r.points||0)+' pts':mode==='both'?(r.points||0)+' pts · '+sgH(r.minutes):sgH(r.minutes)+' focus';}
+async function sgCall(payload){
+  var res=await fetch('/.netlify/functions/groups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  var j=await res.json().catch(function(){return{};});
+  if(!res.ok){var e=new Error(j.error||'Study groups aren\'t available right now.');e.status=res.status;e.data=j;throw e;}
+  return j;
+}
+function sgRoot(){return document.getElementById('sgRoot');}
+function sgToast(m){try{showInfoToast(m);}catch(e){}}
+function sgStopTimers(){if(SG.timer){clearInterval(SG.timer);SG.timer=null;}if(SG.refresh){clearInterval(SG.refresh);SG.refresh=null;}}
+function sgVisible(){var p=document.getElementById('lbp-groups'),v=document.getElementById('view-leaderboard');return !!(p&&p.classList.contains('active')&&v&&v.classList.contains('active')&&document.visibilityState!=='hidden');}
+
+/* Entry point when the Groups tab opens. */
+function sgShow(){
+  if(SG.joinCode){sgJoinPrompt(SG.joinCode);return;}
+  if(SG.screen==='group'&&SG.view){sgOpen(SG.view.id,true);return;}
+  sgLoadList();
+}
+function sgSignedOut(){
+  var el=sgRoot();if(!el)return;
+  el.innerHTML='<div class="sg-card sg-empty"><div style="font-size:30px">👥</div><b style="color:var(--text);font-size:15px">Study with your friends</b><p style="margin:6px 0 14px">Make a private group, invite friends, and race for the weekly crown.</p><button class="sg-btn" onclick="slOpenAuth(\'signin\')">Sign in to start</button></div>';
+}
+async function sgLoadList(){
+  var el=sgRoot();if(!el)return;
+  sgStopTimers();SG.screen='list';SG.justMade=null;
+  if(!slSyncUid()){sgSignedOut();return;}
+  if(!SG.list)el.innerHTML='<div class="sg-empty">Loading your groups…</div>';
+  try{
+    SG.list=await sgCall({action:'list'});
+    try{localStorage.setItem('sl-in-group',SG.list.groups.length?'1':'0');}catch(e){}
+    sgRenderList();sgRenderHours();
+  }catch(e){el.innerHTML='<div class="sg-card sg-empty">'+escHtml(e.message)+'<br><br><button class="sg-btn2" style="max-width:200px;margin:0 auto" onclick="sgLoadList()">Try again</button></div>';}
+}
+function sgRenderList(){
+  var el=sgRoot();if(!el||!SG.list)return;
+  var L=SG.list,h='';
+  if(!L.groups.length){
+    h='<div class="sg-card sg-empty"><div style="font-size:30px">🏁</div><b style="color:var(--text);font-size:15px">No study groups yet</b><p style="margin:6px 0 2px">Compete with friends on points, study hours, or both. A new winner every week.</p></div>';
+  }else{
+    h=L.groups.map(function(g){
+      var m=SG_MODES[g.mode]||SG_MODES.points;
+      var val=g.mode==='hours'?sgH(g.myMinutes):g.mode==='both'?g.myScore.toLocaleString()+' combo':g.myScore.toLocaleString()+' pts';
+      return '<button class="sg-group" onclick="sgOpen(\''+g.id+'\')"><div class="sg-emo">'+escHtml(g.emoji)+'</div><div style="min-width:0"><div class="sg-gname">'+escHtml(g.name)+'</div><div><span class="sg-pill">'+m.ic+' '+m.name+'</span><span class="sg-muted">'+g.members+(g.members===1?' member':' members')+'</span></div></div>'+
+        '<div class="sg-myrank'+(g.myRank===1?' gold':'')+'">#'+(g.myRank||'–')+(g.iAmChamp?' 👑':'')+'<small>'+val+'</small></div></button>';
+    }).join('');
+  }
+  var full=L.groups.length>=L.limit;
+  h+='<div class="sg-gap"></div><button class="sg-btn" onclick="sgCreateScreen()"'+(full?' disabled':'')+'>+ Start a study group</button><div style="height:8px"></div>'+
+    '<button class="sg-btn2" onclick="sgJoinScreen()"'+(full?' disabled':'')+'>Join with a code</button>'+
+    '<p class="sg-muted" style="text-align:center;margin-top:10px">'+(full?'You\'re in '+L.limit+' groups, the most you can be in.':'Up to '+L.limit+' groups · up to 30 friends each')+'</p>';
+  el.innerHTML=h;
+}
+
+/* ── Create ─────────────────────────────────────────────────────────── */
+function sgCreateScreen(){
+  sgStopTimers();SG.screen='create';var c=SG.create,el=sgRoot();if(!el)return;
+  el.innerHTML='<div class="sg-head"><button class="sg-back" onclick="sgLoadList()" aria-label="Back">←</button><div class="sg-gname" style="font-size:16px">Start a study group</div></div>'+
+    '<div class="sg-card"><div class="sg-field"><label for="sgName">Group name</label><input id="sgName" class="sg-input" maxlength="30" placeholder="e.g. BIOL 2111 Squad" value="'+escHtml(c.name)+'" oninput="SG.create.name=this.value"></div>'+
+    '<div class="sg-field"><label>Icon</label><div class="sg-emos">'+SG_EMOJIS.map(function(e){return '<button type="button" class="'+(e===c.emoji?'on':'')+'" onclick="SG.create.emoji=\''+e+'\';sgCreateScreen()" aria-label="Icon '+e+'">'+e+'</button>';}).join('')+'</div></div>'+
+    '<div class="sg-field"><label>How is the weekly winner decided?</label>'+['points','hours','both'].map(function(k){var m=SG_MODES[k];return '<button type="button" class="sg-opt'+(c.mode===k?' on':'')+'" onclick="SG.create.mode=\''+k+'\';sgCreateScreen()"><div class="ic2">'+m.ic+'</div><div><b>'+m.name+'</b><span>'+m.line+'</span></div></button>';}).join('')+'</div>'+
+    '<button class="sg-btn" id="sgCreateBtn" onclick="sgCreate()">Create group</button><div class="sg-err" id="sgErr"></div>'+
+    '<p class="sg-muted" style="text-align:center">You\'ll get a link to invite friends.</p></div>';
+}
+async function sgCreate(){
+  var b=document.getElementById('sgCreateBtn'),err=document.getElementById('sgErr');
+  if(b)b.disabled=true;if(err)err.textContent='';
+  try{
+    var r=await sgCall({action:'create',name:SG.create.name,emoji:SG.create.emoji,mode:SG.create.mode});
+    SG.create={name:'',emoji:'🧬',mode:'points'};SG.list=null;SG.justMade=r.id;
+    sgOpen(r.id);
+  }catch(e){if(err)err.textContent=e.message;if(b)b.disabled=false;}
+}
+
+/* ── Join ───────────────────────────────────────────────────────────── */
+function sgJoinScreen(){
+  sgStopTimers();SG.screen='join';var el=sgRoot();if(!el)return;
+  el.innerHTML='<div class="sg-head"><button class="sg-back" onclick="sgLoadList()" aria-label="Back">←</button><div class="sg-gname" style="font-size:16px">Join a study group</div></div>'+
+    '<div class="sg-card"><div class="sg-field"><label for="sgCode">Invite code</label><input id="sgCode" class="sg-input" maxlength="12" placeholder="8-letter code from your friend" style="text-transform:uppercase;letter-spacing:2px" onkeydown="if(event.key===\'Enter\')sgJoinPrompt(this.value)"></div>'+
+    '<button class="sg-btn" onclick="sgJoinPrompt(document.getElementById(\'sgCode\').value)">Find group</button><div class="sg-err" id="sgErr"></div></div>';
+  var i=document.getElementById('sgCode');if(i)i.focus();
+}
+async function sgJoinPrompt(code){
+  var el=sgRoot();if(!el)return;
+  sgStopTimers();SG.screen='join';
+  if(!slSyncUid()){SG.joinCode=code;sgSignedOut();return;}
+  el.innerHTML='<div class="sg-empty">Finding the group…</div>';
+  try{
+    var g=await sgCall({action:'preview',code:code});
+    SG.joinCode=null;
+    if(g.isMember){sgOpen(g.id);return;}
+    var m=SG_MODES[g.mode]||SG_MODES.points;
+    el.innerHTML='<div class="sg-head"><button class="sg-back" onclick="sgLoadList()" aria-label="Back">←</button><div class="sg-gname" style="font-size:16px">You\'re invited</div></div>'+
+      '<div class="sg-card" style="text-align:center"><div class="sg-emo" style="margin:4px auto 10px;width:56px;height:56px;font-size:30px">'+escHtml(g.emoji)+'</div>'+
+      '<div class="sg-gname" style="font-size:18px;white-space:normal">'+escHtml(g.name)+'</div><div class="sg-muted" style="margin:3px 0 12px">'+g.members+(g.members===1?' member':' members')+'</div>'+
+      '<div class="sg-mode" style="text-align:left">'+m.ic+' <span><b>'+m.name+' challenge</b> — '+m.line.toLowerCase()+'</span></div>'+
+      '<button class="sg-btn" id="sgJoinBtn" onclick="sgJoin(\''+escHtml(String(code).replace(/[^A-Za-z0-9]/g,''))+'\')">Join group</button><div class="sg-err" id="sgErr"></div></div>';
+  }catch(e){
+    SG.joinCode=null;
+    el.innerHTML='<div class="sg-head"><button class="sg-back" onclick="sgLoadList()" aria-label="Back">←</button><div class="sg-gname" style="font-size:16px">Join a study group</div></div><div class="sg-card sg-empty">'+escHtml(e.message)+'<br><br><button class="sg-btn2" style="max-width:220px;margin:0 auto" onclick="sgJoinScreen()">Enter a code</button></div>';
+  }
+}
+async function sgJoin(code){
+  var b=document.getElementById('sgJoinBtn'),err=document.getElementById('sgErr');if(b)b.disabled=true;
+  try{var r=await sgCall({action:'join',code:code});SG.list=null;try{localStorage.setItem('sl-in-group','1');}catch(e){}sgToast(r.already?'You\'re already in this group.':'You joined '+r.name+'! 🎉');sgOpen(r.id);}
+  catch(e){if(err)err.textContent=e.message;if(b)b.disabled=false;}
+}
+
+/* ── A group ────────────────────────────────────────────────────────── */
+async function sgOpen(id,quiet){
+  var el=sgRoot();if(!el)return;
+  sgStopTimers();SG.screen='group';
+  if(!quiet||!SG.view||SG.view.id!==id){SG.manage=false;el.innerHTML='<div class="sg-empty">Loading…</div>';}
+  try{
+    var v=await sgCall({action:'view',id:id});
+    var prev=SG.view&&SG.view.id===id?SG.view:null;
+    SG.view=v;sgRenderGroup();sgPassedCheck(v,prev);
+    SG.timer=setInterval(function(){var c=document.getElementById('sgCountdown');if(c&&SG.view)c.innerHTML=sgCountdownText(SG.view.weekEnds);},30000);
+    // Keep "studying now" and scores fresh while the group is on screen.
+    SG.refresh=setInterval(function(){if(SG.screen==='group'&&SG.view&&sgVisible()&&!SG.manage)sgOpen(SG.view.id,true);},60000);
+  }catch(e){
+    if(e.status===404){SG.view=null;SG.list=null;sgToast(e.message);sgLoadList();return;}
+    el.innerHTML='<div class="sg-card sg-empty">'+escHtml(e.message)+'<br><br><button class="sg-btn2" style="max-width:200px;margin:0 auto" onclick="sgOpen(\''+id+'\')">Try again</button></div>';
+  }
+}
+function sgCountdownText(end){
+  var ms=Math.max(0,end-Date.now()),d=Math.floor(ms/86400000),h=Math.floor(ms%86400000/3600000),m=Math.floor(ms%3600000/60000);
+  var t=d?d+'d '+h+'h':h?h+'h '+m+'m':m+'m';
+  return 'Week ends in <b>'+t+'</b> — '+(SG.view&&SG.view.rows.length>1?'take the crown!':'invite friends to compete!');
+}
+function sgRaceText(v){
+  var r=v.rows;if(r.length<2||!(r[0].score>0))return '';
+  var gap=r[0].score-r[1].score;
+  if(gap>Math.max(1,r[0].score*0.1))return '';
+  var unit=v.mode==='hours'?sgH(gap):gap+(gap===1?' point':' points');
+  return gap===0?'🏁 Dead heat at the top! Next point takes #1':'🏁 Close race! Only '+unit+' between #1 and #2';
+}
+function sgRowHTML(v,r){
+  var pc=r.rank<=3?['g','s','b'][r.rank-1]:'';
+  var photo=r.avatar&&typeof slAvCached==='function'?slAvCached(r.avatar):'';
+  var col=typeof lbColor==='function'?lbColor(r.name):'#7c5cfc';
+  var sub=[];if(r.streak)sub.push('🔥 '+r.streak);if(r.studying)sub.push('studying now');if(r.owner)sub.push('creator');
+  return '<div class="sg-row'+(r.me?' me':'')+(r.champ?' champ':'')+'"><div class="sg-pos '+pc+'">'+r.rank+'</div>'+
+    '<div class="sg-u"><div class="sg-av'+(photo?' has-photo':'')+'" data-av="'+escHtml(r.avatar||'')+'" style="background-color:'+col+(photo?';background-image:url(&quot;'+photo+'&quot;)':'')+'">'+escHtml(r.name==='Hidden student'?'?':r.name.charAt(0).toUpperCase())+(r.studying?'<span class="sg-dot" title="Studying now"></span>':'')+'</div>'+
+    '<div style="min-width:0"><div class="sg-nm">'+escHtml(r.name)+(r.champ?' 👑':'')+(r.me?'<span class="sg-you">YOU</span>':'')+'</div><div class="sg-sub">'+escHtml(sub.join(' · ')||' ')+'</div></div></div>'+
+    '<div class="sg-score"><b>'+sgScoreText(v.mode,r)+'</b><div>'+sgScoreSub(v.mode,r)+'</div>'+
+    (SG.manage&&v.owner&&!r.me?'<button class="sg-remove" onclick="sgRemove(\''+r.key+'\',\''+escHtml(r.name).replace(/'/g,'')+'\')">Remove</button>':'')+'</div></div>';
+}
+function sgInviteLink(v){return location.origin+'/app.html?join='+encodeURIComponent(v.code);}
+function sgRenderGroup(){
+  var el=sgRoot(),v=SG.view;if(!el||!v)return;
+  var m=SG_MODES[v.mode]||SG_MODES.points,h='';
+  h+='<div class="sg-head"><button class="sg-back" onclick="SG.view=null;sgLoadList()" aria-label="Back">←</button><div class="sg-emo">'+escHtml(v.emoji)+'</div>'+
+    '<div style="min-width:0"><div class="sg-gname" style="font-size:16px">'+escHtml(v.name)+'</div><div class="sg-muted">'+v.members+(v.members===1?' member':' members')+' · <button class="sg-link" onclick="sgInvite()">invite friends</button></div></div>'+
+    '<button class="sg-menu-btn" onclick="SG.manage=!SG.manage;sgRenderGroup()">'+(SG.manage?'Done':(v.owner?'Manage':'Options'))+'</button></div>';
+  if(SG.justMade===v.id){
+    h+='<div class="sg-card"><b>Your group is ready! 🎉</b><div class="sg-muted" style="margin-top:3px">Send this link to your friends. They\'ll join as soon as they sign in.</div>'+
+      '<div class="sg-invite"><code>'+escHtml(v.code)+'</code><button class="sg-link" onclick="sgInvite()">Share link</button></div></div>';
+  }
+  if(v.champ){h+=sgRecapHTML(v);}
+  if(SG.manage)h+=sgManageHTML(v);
+  h+='<div class="sg-mode">'+m.ic+' <span><b>'+m.name+'</b> — '+m.line+(v.pendingMode?'<br><span style="color:var(--text-3)">Switching to <b>'+SG_MODES[v.pendingMode].name+'</b> next Monday.</span>':'')+'</span></div>';
+  h+='<div class="sg-count" id="sgCountdown">'+sgCountdownText(v.weekEnds)+'</div>';
+  var race=sgRaceText(v);if(race)h+='<div class="sg-race">'+race+'</div>';
+  h+='<div class="sg-table">'+v.rows.map(function(r){return sgRowHTML(v,r);}).join('')+'</div>';
+  if(v.rows.length<2)h+='<div class="sg-card sg-empty" style="padding:14px">It\'s just you so far. <button class="sg-link" onclick="sgInvite()">Invite friends</button> to start the race.</div>';
+  if(v.history&&v.history.length){
+    h+='<div class="sg-card"><div style="font-weight:700;font-size:13px;margin-bottom:4px">👑 Past champs</div>'+v.history.map(function(w){
+      return '<div class="sg-hist"><span>Week of '+escHtml(sgWeekLabel(w.week))+'</span><span><b style="color:var(--text)">'+escHtml(w.name)+'</b> · '+(w.mode==='hours'?sgH(w.score):w.score+(w.mode==='both'?' combo':' pts'))+'</span></div>';
+    }).join('')+'</div>';
+  }
+  el.innerHTML=h;
+  if(typeof slAvFetch==='function'){
+    var ids=v.rows.map(function(r){return r.avatar;}).filter(Boolean);
+    if(ids.length)slAvFetch(ids).then(function(){el.querySelectorAll('.sg-av[data-av]').forEach(function(a){var d=slAvCached(a.getAttribute('data-av'));if(d&&typeof slAvPaint==='function'){slAvPaint(a,d);a.classList.add('has-photo');}});});
+  }
+}
+function sgWeekLabel(wk){try{return new Date(wk+'T12:00:00Z').toLocaleDateString(undefined,{month:'short',day:'numeric'});}catch(e){return wk;}}
+
+/* Monday recap: once per group per week. */
+function sgRecapHTML(v){
+  var key='sg-recap-'+v.id;
+  try{if(localStorage.getItem(key)===v.champ.week)return '';}catch(e){}
+  var c=v.champ,cf='';
+  var cols=['#fbbf24','#b06ef3','#22c55e','#ec4899','#38bdf8','#f97316'];
+  for(var i=0;i<14;i++)cf+='<i style="left:'+(4+i*7)+'%;background:'+cols[i%cols.length]+';animation-delay:'+(i%5)*0.12+'s"></i>';
+  return '<div class="sg-card sg-recap"><div class="sg-confetti">'+cf+'</div><div class="sg-crown">👑</div>'+
+    '<div class="sg-muted">Last week\'s champ in '+escHtml(v.name)+'</div><div class="sg-gname" style="font-size:18px;white-space:normal;margin-top:2px">'+(c.me?'You! 🎉':escHtml(c.name))+'</div>'+
+    '<div class="sg-stat3"><div><b>'+(c.topHours?'⏱ '+escHtml(c.topHours.name):'—')+'</b><span>'+(c.topHours?'most hours · '+sgH(c.topHours.m):'most hours')+'</span></div>'+
+    '<div><b>'+sgH(c.totals.m)+'</b><span>group hours</span></div><div><b>'+(c.totals.p||0).toLocaleString()+'</b><span>group points</span></div></div>'+
+    '<button class="sg-btn" onclick="try{localStorage.setItem(\''+key+'\',\''+c.week+'\')}catch(e){};sgRenderGroup()">Let\'s go this week</button></div>';
+}
+
+/* "You just passed Sam!" — compares with the last time you looked this week. */
+function sgPassedCheck(v,prev){
+  var key='sg-ranks-'+v.id,old=null;
+  try{old=JSON.parse(localStorage.getItem(key)||'null');}catch(e){}
+  var me=v.rows.find(function(r){return r.me;});if(!me)return;
+  var snap={week:v.week,rank:me.rank,above:v.rows.filter(function(r){return r.rank<me.rank;}).map(function(r){return r.key;})};
+  try{localStorage.setItem(key,JSON.stringify(snap));}catch(e){}
+  if(!old||old.week!==v.week||!(me.rank<old.rank))return;
+  var passed=v.rows.filter(function(r){return old.above.indexOf(r.key)!==-1&&r.rank>me.rank;});
+  if(passed.length)sgToast(passed.length===1?'🚀 You just passed '+passed[0].name+'!':'🚀 You just passed '+passed.length+' people!');
+}
+
+function sgManageHTML(v){
+  var h='<div class="sg-card sg-manage">';
+  if(v.owner){
+    h+='<div style="font-weight:700;font-size:13px">Group settings</div>'+
+      '<div class="sg-field" style="margin-top:10px"><label for="sgRename">Name</label><div style="display:flex;gap:8px"><input id="sgRename" class="sg-input" maxlength="30" value="'+escHtml(v.name)+'"><button class="sg-chip" onclick="sgRename()">Save</button></div></div>'+
+      '<div class="sg-field"><label>Icon</label><div class="sg-emos">'+SG_EMOJIS.map(function(e){return '<button type="button" class="'+(e===v.emoji?'on':'')+'" onclick="sgRename(\''+e+'\')" aria-label="Icon '+e+'">'+e+'</button>';}).join('')+'</div></div>'+
+      '<div class="sg-field"><label>Challenge (changes start next Monday)</label><div class="sg-row-btns">'+['points','hours','both'].map(function(k){var cur=(v.pendingMode||v.mode)===k;return '<button class="sg-chip'+(cur?' on':'')+'" onclick="sgSetMode(\''+k+'\')">'+SG_MODES[k].ic+' '+SG_MODES[k].name+'</button>';}).join('')+'</div></div>'+
+      '<div class="sg-field"><label>Invite code</label><div class="sg-invite" style="margin:0"><code>'+escHtml(v.code)+'</code><button class="sg-link" onclick="sgRegen()">New code</button></div><div class="sg-muted" style="margin-top:5px">A new code makes old invite links stop working.</div></div>'+
+      '<div class="sg-muted" style="margin-bottom:8px">Tap <b>Remove</b> next to someone below to take them out of the group.</div>'+
+      '<div class="sg-row-btns"><button class="sg-link danger" onclick="sgLeave()">Leave group</button><button class="sg-link danger" onclick="sgDelete()">Delete group</button></div>';
+  }else{
+    h+='<div style="font-weight:700;font-size:13px;margin-bottom:6px">Options</div><div class="sg-invite" style="margin:0 0 8px"><code>'+escHtml(v.code)+'</code><button class="sg-link" onclick="sgInvite()">Share link</button></div>'+
+      '<button class="sg-link danger" onclick="sgLeave()">Leave group</button>';
+  }
+  return h+'<div class="sg-err" id="sgErr"></div></div>';
+}
+function sgInvite(){
+  var v=SG.view;if(!v)return;var link=sgInviteLink(v);
+  var text='Join my StudLit study group "'+v.name+'" and let\'s see who studies the most this week:';
+  if(navigator.share){navigator.share({title:'StudLit study group',text:text,url:link}).catch(function(){});return;}
+  if(typeof slCopy==='function')slCopy(text+' '+link,'Invite link copied, send it to your friends');
+}
+async function sgManageCall(payload,ok){
+  var err=document.getElementById('sgErr');if(err)err.textContent='';
+  try{var r=await sgCall(Object.assign({id:SG.view.id},payload));if(ok)ok(r);return r;}
+  catch(e){if(err)err.textContent=e.message;else sgToast(e.message);if(e.status===404){SG.view=null;sgLoadList();}return null;}
+}
+function sgRename(emoji){
+  var p=emoji?{emoji:emoji}:{name:(document.getElementById('sgRename')||{}).value};
+  sgManageCall(Object.assign({action:'rename'},p),function(r){SG.view.name=r.name;SG.view.emoji=r.emoji;SG.list=null;sgRenderGroup();if(!emoji)sgToast('Saved');});
+}
+function sgSetMode(mode){sgManageCall({action:'mode',mode:mode},function(r){SG.view.pendingMode=r.pendingMode;sgRenderGroup();sgToast(r.pendingMode?SG_MODES[r.pendingMode].name+' starts next Monday':'Staying on '+SG_MODES[r.mode].name);});}
+function sgRegen(){if(!confirm('Make a new invite code? Old links will stop working.'))return;sgManageCall({action:'regen'},function(r){SG.view.code=r.code;sgRenderGroup();sgToast('New code: '+r.code);});}
+function sgRemove(key,name){if(!confirm('Remove '+name+' from the group?'))return;sgManageCall({action:'remove',member:key},function(){sgOpen(SG.view.id,true);sgToast(name+' was removed');});}
+function sgLeave(){
+  var v=SG.view;if(!v||!confirm('Leave '+v.name+'?'+(v.owner&&v.members>1?' Someone else will take over as the group\'s creator.':'')))return;
+  sgManageCall({action:'leave'},function(){SG.view=null;SG.list=null;sgToast('You left '+v.name);sgLoadList();});
+}
+function sgDelete(){
+  var v=SG.view;if(!v||!confirm('Delete '+v.name+' for everyone? This can\'t be undone.'))return;
+  sgManageCall({action:'delete'},function(){SG.view=null;SG.list=null;sgToast(v.name+' was deleted');sgLoadList();});
+}
+
+/* ── Study hours card (leaderboard sidebar) ─────────────────────────── */
+function sgRenderHours(){
+  var el=document.getElementById('sgHoursCard');if(!el)return;
+  var me=window._lbMe,s=me&&me.study;
+  if(!slSyncUid()||!s){el.innerHTML='';return;}
+  var max=Math.max(30,Math.max.apply(null,s.last7.map(function(d){return d.m;})));
+  var bars=s.last7.map(function(d,i){var pct=d.m?Math.max(6,Math.round(d.m/max*100)):4;return '<div class="'+(i===6?'today':'')+(d.m?'':' zero')+'" style="height:'+pct+'%" title="'+sgH(d.m)+'"></div>';}).join('');
+  var days=s.last7.map(function(d){try{return '<span>'+new Date(d.d+'T12:00:00Z').toLocaleDateString(undefined,{weekday:'narrow'})+'</span>';}catch(e){return '<span></span>';}}).join('');
+  var b=(SG.list&&SG.list.badges)||{champ:0,grinder:0};
+  el.innerHTML='<div class="sg-muted">⏱ Your study hours'+(s.studying?' · <span style="color:#22c55e;font-weight:700">studying now</span>':'')+'</div>'+
+    '<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="sg-big">'+sgH(s.week)+'</span><span class="sg-muted">this week · '+sgH(s.total)+' all time</span></div>'+
+    '<div class="sg-bars">'+bars+'</div><div class="sg-days">'+days+'</div>'+
+    (s.week||s.total?'':'<div class="sg-muted" style="margin-top:8px">Start the focus timer (top bar) to log hours.</div>')+
+    (b.champ||b.grinder?'<div class="sg-badges">'+(b.champ?'<div class="sg-badge"><em>👑</em>Group Champ ×'+b.champ+'</div>':'')+(b.grinder?'<div class="sg-badge"><em>💪</em>Grinder ×'+b.grinder+'</div>':'')+'</div>':'');
+}
+/* Called by the focus timer when the server credits minutes. */
+var _sgHoursT=null;
+function slHoursChanged(){
+  clearTimeout(_sgHoursT);
+  _sgHoursT=setTimeout(function(){
+    var v=document.getElementById('view-leaderboard');
+    if(!v||!v.classList.contains('active'))return;
+    lbCall({action:'me'}).then(function(){sgRenderHours();if(SG.screen==='group'&&SG.view)sgOpen(SG.view.id,true);}).catch(function(){});
+  },800);
+}
+
+/* Invite links: app.html?join=CODE */
+(function(){
+  var code='';
+  try{var q=new URLSearchParams(location.search);code=(q.get('join')||'').replace(/[^A-Za-z0-9]/g,'').slice(0,12);}catch(e){}
+  if(!code){try{code=sessionStorage.getItem('sl-join')||'';}catch(e){}}
+  if(!code)return;
+  try{sessionStorage.setItem('sl-join',code);}catch(e){}
+  try{var u=new URL(location.href);u.searchParams.delete('join');history.replaceState(null,'',u.pathname+(u.search||'')+u.hash);}catch(e){}
+  var tries=0,asked=false;
+  function go(){
+    tries++;
+    var ready=typeof slSyncUid==='function'&&slSyncUid();
+    if(ready){
+      try{sessionStorage.removeItem('sl-join');}catch(e){}
+      SG.joinCode=code;
+      try{if(typeof slGo==='function')slGo('leaderboard');else switchTab('leaderboard');}catch(e){}
+      var t=document.getElementById('lbTabGroups');if(t)switchLbTab('groups',t);
+      sgShow();return;
+    }
+    if(!asked&&tries>=4&&typeof slOpenAuth==='function'){asked=true;try{slOpenAuth('signup');sgToast('Sign up or sign in to join your friend\'s study group');}catch(e){}}
+    if(tries<900)setTimeout(go,1000);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(go,800);});else setTimeout(go,800);
+})();
+</script>
+
 </body>
 </html>

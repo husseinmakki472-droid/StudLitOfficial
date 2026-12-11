@@ -12,6 +12,8 @@
 //       avatar: a small JPEG data URL (checked for anything inappropriate
 //       before it is accepted), or null to go back to the default letter.
 //   { action:'avatars', ids:[...] }         picture data for avatar ids on a board
+//   Timer events (timer_start / timer_pause / timer_stop / timer_complete, with a
+//   block id) also move study hours; see lib/hours.js.
 //
 // Blobs reads here can be a little behind a write that just happened. So each
 // answer includes the student's own record, signed, and the browser sends it
@@ -24,6 +26,7 @@ const { guard } = require('./lib/guard');
 const { requirePlan, admin, configured } = require('./lib/auth');
 const { blobStore } = require('./lib/blobs');
 const P = require('./lib/points');
+const H = require('./lib/hours');
 
 const SECRET = process.env.SCORE_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || 'studlit-dev-only';
 const TOP = 50;
@@ -111,6 +114,7 @@ function me(uid, rec) {
     total: rec.total, week: rec.week, month: rec.month, sets: rec.sets || 0, streak: rec.streak || 0,
     nick: rec.nick || '', defaultNick: P.defaultNick(uid), hidden: !!rec.hidden, migrated: !!rec.migrated,
     school: rec.school || '', showSchool: !!rec.showSchool, avatar: rec.avatar || '',
+    study: H.summary(P, rec, Date.now()),
   };
 }
 
@@ -250,7 +254,7 @@ const handler = async (event) => {
       if (r.error) return json(400, { error: r.error });
       rec = await saveRecord(st, uid, r.rec);
       if (r.xp > 0 || body.type === 'set_generate') await saveBoards(st, uid, rec);
-      return json(200, { xp: r.xp, flags: r.flags, detail: r.detail || '', me: me(uid, rec), state: seal(uid, rec) });
+      return json(200, { xp: r.xp, minutes: r.minutes || 0, flags: r.flags, detail: r.detail || '', me: me(uid, rec), state: seal(uid, rec) });
     }
 
     if (action === 'me') {
