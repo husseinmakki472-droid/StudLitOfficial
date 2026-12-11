@@ -1,0 +1,62 @@
+// A long lecture is split into sections in page order and every part of the
+// episode is written from its own section, so the episode covers the whole
+// lecture instead of only its opening pages.
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const fn = (p) => path.join(__dirname, '..', 'netlify', 'functions', p);
+const mem = new Map();
+const store = { async get(k, o) { if (!mem.has(k)) return null; const v = mem.get(k); return o && o.type === 'json' ? JSON.parse(v) : v; },
+  async set(k, v) { mem.set(k, v); }, async setJSON(k, v) { mem.set(k, JSON.stringify(v)); }, async delete(k) { mem.delete(k); } };
+require.cache[require.resolve(fn('lib/blobs'))] = { exports: { connectBlobs() {}, blobStore() { return store; } } };
+require.cache[require.resolve(fn('lib/auth'))] = { exports: { requirePlan: async () => ({ ok: true, user: { id: 'u1' } }), refund: async () => true, podcastUsage: async () => ({ used: 0, limit: 20 }), recordPodcast: async () => true } };
+require.cache[require.resolve(fn('lib/guard'))] = { exports: { guard: (e) => ({ headers: {}, body: JSON.parse(e.body) }) } };
+process.env.OPENAI_API_KEY = 'test';
+
+// Lecture text: a real long one if present, else a made-up 120-page one.
+let lecture = '';
+const real = '/tmp/ch2/paged.txt';
+if (fs.existsSync(real)) lecture = fs.readFileSync(real, 'utf8');
+else for (let i = 1; i <= 120; i++) lecture += '[Page ' + i + ']\nTopic ' + i + ' explains idea number ' + i + ' in detail. '.repeat(20) + '\n';
+
+const calls = [];
+global.fetch = async (url, opts) => {
+  if (url.includes('audio/speech')) return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(10) };
+  const body = JSON.parse(opts.body);
+  const user = body.messages[1].content;
+  calls.push(user);
+  let content;
+  if (/Return EXACTLY|EPISODE PLAN/.test(user) === false || /Return EXACTLY/.test(user)) {
+    const n = Number((/Return EXACTLY (\d+) parts/.exec(user) || [])[1] || 3);
+    content = { title: 'Ep', parts: Array.from({ length: n }, (_, i) => ({ heading: 'H' + (i + 1), points: [] })) };
+  } else {
+    content = { lines: [{ speaker: 'Alex', text: 'Talking about this part of the lecture now.' }, { speaker: 'Jordan', text: 'Right, and it connects to the big ideas.' }] };
+  }
+  return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: JSON.stringify(content) } }], usage: { prompt_tokens: 100, completion_tokens: 50 } }) };
+};
+
+const { handler, splitSections } = require(fn('podcast-background'));
+(async () => {
+  // splitting: in order, at page breaks, nothing lost
+  const parts = splitSections(lecture, 6);
+  assert.strictEqual(parts.length, 6);
+  assert.ok(parts.slice(1).every((p) => /^\[(Page|Slide) \d+\]/.test(p)), 'sections start at a page break');
+  const joined = parts.join('').replace(/\s+/g, '');
+  assert.strictEqual(joined, lecture.replace(/\s+/g, ''), 'no text lost or repeated');
+
+  console.log = () => {};
+  await handler({ body: JSON.stringify({ requestId: 'p1', topic: 'Chapter 2', context: lecture }), headers: {} });
+  const result = JSON.parse(mem.get('p1') || '{}');
+  assert.strictEqual(result.status, 'done', 'episode finished: ' + (result.error || ''));
+  const writes = calls.filter((c) => /WRITE PART/.test(c));
+  const n = writes.length;
+  assert.ok(n >= 3 && n <= 6, 'one write per section, got ' + n);
+  // every write gets a different stretch, and the last one reaches the end of the lecture
+  const firstPages = writes.map((w) => Number((/\[Page (\d+)\]/.exec(w) || [])[1] || 0));
+  assert.strictEqual(new Set(firstPages).size, n, 'each part has its own section');
+  const lastPage = Number((lecture.match(/\[Page (\d+)\]/g) || []).pop().replace(/\D/g, ''));
+  assert.ok(writes[n - 1].includes('[Page ' + lastPage + ']'), 'last part reaches the last page');
+  assert.ok(writes.every((w) => w.length < lecture.length / 2), 'parts do not each get the whole lecture');
+  assert.ok(/recap/i.test(writes[n - 1]), 'last part ends with a recap');
+  process.stdout.write('podcast: all passed (' + n + ' sections, last page ' + lastPage + ')\n');
+})().catch((e) => { process.stderr.write(String(e.stack || e) + '\n'); process.exit(1); });

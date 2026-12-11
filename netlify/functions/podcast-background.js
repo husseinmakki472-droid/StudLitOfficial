@@ -19,7 +19,9 @@ const { connectBlobs, blobStore } = require('./lib/blobs');
 const { usageCost } = require('./lib/grounded');
 
 const HOSTS = { Alex: 'onyx', Jordan: 'nova' };
-const TARGET_WORDS = 1400;            // about 10 minutes of speech
+const TARGET_WORDS = 1400;            // about 7 minutes of speech
+const LONG_TARGET_WORDS = 1800;       // a long lecture: about 9 to 10 minutes
+const LONG_MATERIAL = 12000;          // characters: past this, each part gets its own stretch of the lecture
 const TTS_PRICE_PER_CHAR = 15 / 1e6;  // tts-1
 const CHUNK_BYTES = 3.5 * 1024 * 1024;
 
@@ -44,6 +46,23 @@ const SCRIPT_SYSTEM = [
   '- Never name or mention any app or brand.',
   'Return JSON: {"title":"short title","lines":[{"speaker":"Alex","text":"..."},{"speaker":"Jordan","text":"..."}]}',
 ].join('\n');
+
+// A long lecture is cut into equal stretches, in order, at page or
+// paragraph breaks, so the episode walks through all of it instead of
+// spending every part on the opening pages.
+function splitSections(text, n) {
+  const out = [];
+  let start = 0;
+  for (let i = 1; i < n; i++) {
+    const target = Math.round((text.length * i) / n);
+    const window = text.slice(target, target + 3000);
+    const m = /\n\[(?:Page|Slide) \d+\]/.exec(window) || /\n\s*\n/.exec(window) || /\n/.exec(window);
+    const cut = m ? target + m.index : target;
+    if (cut > start) { out.push(text.slice(start, cut).trim()); start = cut; }
+  }
+  out.push(text.slice(start).trim());
+  return out.filter(Boolean);
+}
 
 function podStore() { return blobStore('podcasts'); }
 function statusStore() { return blobStore('study-results'); }
@@ -93,7 +112,7 @@ const handler = async (event) => {
   let body;
   try { body = JSON.parse(event.body || '{}'); } catch (e) { return; }
   const { requestId, topic } = body;
-  const material = String(body.context || '').slice(0, 90000)   // a whole chapter of lecture text;
+  const material = String(body.context || '').slice(0, 150000)   // a whole multi-chapter lecture; long ones are split into sections;
   if (!requestId) return;
 
   let status;
@@ -123,32 +142,48 @@ const handler = async (event) => {
   try {
     if (!apiKey) throw new Error('OPENAI_API_KEY not set');
     await progress('Planning the episode…');
+    const long = material.length > LONG_MATERIAL;
+    const sections = long ? splitSections(material, Math.min(6, Math.max(3, Math.ceil(material.length / 15000)))) : null;
+    // Short material: the planner sees all of it. Long material: it sees the
+    // start of every stretch and must give exactly one part per stretch.
     const src = (material ? 'STUDY MATERIAL:\n' + material + '\n\n' : '') + 'TOPIC: ' + (topic || 'the material above');
+    const planInput = long
+      ? sections.map((x, i) => 'SECTION ' + (i + 1) + ' of ' + sections.length + ':\n' + x.slice(0, 5000)).join('\n\n') + '\n\nTOPIC: ' + (topic || 'the lecture') +
+        '\n\nThis is a long lecture split into ' + sections.length + ' sections in order. Return EXACTLY ' + sections.length + ' parts: part 1 covers SECTION 1, part 2 covers SECTION 2, and so on. Each part\'s heading names what its section is about. No separate recap part.'
+      : src;
     const planRes = await openai('chat/completions', {
       model: 'gpt-4o-mini', max_tokens: 1500, temperature: 0.4,
       response_format: { type: 'json_object' },
-      messages: [{ role: 'system', content: PLAN_SYSTEM }, { role: 'user', content: src }],
+      messages: [{ role: 'system', content: PLAN_SYSTEM }, { role: 'user', content: planInput }],
     }, apiKey);
     cost += usageCost('gpt-4o-mini', planRes.usage);
     let plan = {};
     try { plan = JSON.parse(planRes.choices[0].message.content || '{}'); } catch (e) {}
-    const parts = (Array.isArray(plan.parts) ? plan.parts : []).filter((x) => x && x.heading).slice(0, 6);
+    let parts = (Array.isArray(plan.parts) ? plan.parts : []).filter((x) => x && x.heading).slice(0, 6);
+    if (long) {
+      // One part per section, whatever the planner returned.
+      parts = sections.map((x, i) => parts[i] || { heading: 'Part ' + (i + 1), points: [] });
+    }
     if (!parts.length) parts.push({ heading: topic || 'Overview', points: [] });
     const title = String(plan.title || topic || 'Study podcast').slice(0, 120);
     // Short material makes a shorter episode rather than padding.
     const materialWords = material ? material.split(/\s+/).length : 4000;
-    const total = Math.max(500, Math.min(TARGET_WORDS, Math.round(materialWords * 1.6)));
+    const total = long ? LONG_TARGET_WORDS : Math.max(500, Math.min(TARGET_WORDS, Math.round(materialWords * 1.6)));
     const each = Math.round(total / parts.length);
 
     await progress('Writing the conversation…');
     const written = await mapLimit(parts, 6, async (part, i) => {
+      const last = i === parts.length - 1;
       const role = parts.length === 1 ? 'This is the whole episode: open with a one-line welcome naming the topic and close with a one-line sign-off.'
         : i === 0 ? 'This is the FIRST part: open with a one-line welcome that names the topic.'
-        : i === parts.length - 1 ? 'This is the LAST part (recap): end with a one-line sign-off.'
+        : last ? (long ? 'This is the LAST part: cover its section, then finish with a short recap of the whole episode (3 to 4 turns naming the big ideas from every part) and a one-line sign-off.'
+          : 'This is the LAST part (recap): end with a one-line sign-off.')
         : 'This is a middle part: carry on naturally from the previous part.';
-      const msg = src + '\n\nEPISODE PLAN: ' + parts.map((x, j) => (j + 1) + '. ' + x.heading).join(' | ') +
+      const material_i = long ? 'STUDY MATERIAL FOR THIS PART (section ' + (i + 1) + ' of ' + parts.length + '):\n' + sections[i] + '\n\nTOPIC: ' + (topic || 'the lecture') : src;
+      const msg = material_i + '\n\nEPISODE PLAN: ' + parts.map((x, j) => (j + 1) + '. ' + x.heading).join(' | ') +
         '\n\nWRITE PART ' + (i + 1) + ' of ' + parts.length + ': ' + part.heading +
         '\nCover: ' + ((part.points || []).join('; ') || part.heading) +
+        (long ? '\nCover the main ideas of this whole section, not just its first pages.' : '') +
         '\nLength: about ' + each + ' words, at least ' + Math.round(each / 22) + ' turns. ' + role;
       const r = await openai('chat/completions', {
         model: 'gpt-4o-mini', max_tokens: 2500, temperature: 0.7,
@@ -210,4 +245,4 @@ const handler = async (event) => {
   }
 };
 
-module.exports = { handler, cleanLines };
+module.exports = { splitSections, handler, cleanLines };
