@@ -21,12 +21,12 @@ const { usageCost } = require('./lib/grounded');
 const HOSTS = { Alex: 'onyx', Jordan: 'nova' };
 const TARGET_WORDS = 1400;            // about 7 minutes of speech
 // A long lecture gets an episode sized to it, within a cost limit: about one
-// word of script per 35 characters of lecture, from 1,600 words up to 2,100,
+// word of script per 35 characters of lecture, from 1,500 words up to 1,900,
 // plus a few short lines for any slide topic a part skipped (so a big
 // lecture lands around 12 to 14 minutes, ~$0.20 to $0.25). Voices are almost
 // all of the cost, so this limit is what keeps a podcast cheap.
-const LONG_MIN_WORDS = 1600;
-const LONG_MAX_WORDS = 2100;
+const LONG_MIN_WORDS = 1500;
+const LONG_MAX_WORDS = 1900;
 const CHARS_PER_WORD_OF_SCRIPT = 35;
 const SECTION_CHARS = 12000;          // one part of the episode per ~12,000 characters of lecture
 const MAX_SECTIONS = 8;
@@ -198,8 +198,9 @@ const handler = async (event) => {
     // start of every stretch and must give exactly one part per stretch.
     const src = (material ? 'STUDY MATERIAL:\n' + material + '\n\n' : '') + 'TOPIC: ' + (topic || 'the material above');
     const planInput = long
-      ? sections.map((x, i) => 'SECTION ' + (i + 1) + ' of ' + sections.length + ':\n' + x.slice(0, sections.length > 6 ? 3500 : 5000)).join('\n\n') + '\n\nTOPIC: ' + (topic || 'the lecture') +
-        '\n\nThis is a long lecture split into ' + sections.length + ' sections in order. Return EXACTLY ' + sections.length + ' parts: part 1 covers SECTION 1, part 2 covers SECTION 2, and so on. Each part\'s heading names what its section is about. No separate recap part.'
+      ? sections.map((x, i) => 'SECTION ' + (i + 1) + ' of ' + sections.length + ':\nSlide titles: ' + slideTitles(x).join(' | ') + '\nStart of the section:\n' + x.slice(0, 2000)).join('\n\n') + '\n\nTOPIC: ' + (topic || 'the lecture') +
+        '\n\nThis is a long lecture split into ' + sections.length + ' sections in order. Return EXACTLY ' + sections.length + ' parts: part 1 covers SECTION 1, part 2 covers SECTION 2, and so on. ' +
+        'Each part\'s heading and points come from the MAIN topics of its section (the ones with the most slides). A section often starts with the last few slides of the previous section\'s topic: do not name the part after those. No two parts share a heading. No separate recap part.'
       : src;
     const planRes = await openai('chat/completions', {
       model: 'gpt-4o-mini', max_tokens: 2500, temperature: 0.4,
@@ -241,7 +242,7 @@ const handler = async (event) => {
       const msg = material_i + '\n\nEPISODE PLAN: ' + parts.map((x, j) => (j + 1) + '. ' + x.heading).join(' | ') +
         '\n\nWRITE PART ' + (i + 1) + ' of ' + parts.length + ': ' + part.heading +
         '\nCover: ' + ((part.points || []).join('; ') || part.heading) +
-        (long ? '\nCover the main ideas of this whole section, not just its first pages. Talk ONLY about what is in this part\'s study material.' +
+        (long ? '\nCover the main ideas of this whole section, not just its first pages. Talk ONLY about what is in this part\'s study material. If it opens partway through a topic the previous part covered, give that one line at most and move on. Spend time on each topic in proportion to how many slides it has.' +
           '\nOther parts already cover these, so do not explain them again here: ' + others.join(' | ') : '') +
         (titles.length ? '\nREQUIRED CHECKLIST: slides in this section, in order: ' + titles.join(' | ') +
           '\nEvery slide topic must be named out loud at least once (skip only dates or admin notes). Group related slides; spend more time on the big ideas.' : '') +
@@ -257,7 +258,7 @@ const handler = async (event) => {
       let out = cleanLines(p.lines);
       // Check the checklist: if slide topics were skipped, write a few short
       // lines for just those and slot them in (before the recap in the last part).
-      const missed = missedTitles(titles, out).slice(0, 6);
+      const missed = missedTitles(titles, out).slice(0, 4);
       if (long && missed.length && out.length) {
         try {
           const fx = await openai('chat/completions', {
@@ -265,12 +266,14 @@ const handler = async (event) => {
             response_format: { type: 'json_object' },
             messages: [{ role: 'system', content: SCRIPT_SYSTEM }, { role: 'user', content:
               material_i + '\n\nThe hosts skipped these slides from this section: ' + missed.join(' | ') +
-              '\nWrite a short stretch that continues the conversation and covers ONLY these, one or two short lines each (about 25 words a line), using what the material says about them. Skip any that are just dates, names of people or admin notes. No welcome, no wrap-up, no sign-off.' }],
+              '\nWrite a short stretch that continues the conversation and covers ONLY these, about one short line each (25 words or fewer), using what the material says about them. Bring each up naturally ("Oh, and...", "That connects to..."). Never say anything was skipped, missed or forgotten. Skip any that are just dates, names of people or admin notes. No welcome, no wrap-up, no sign-off.' }],
           }, apiKey);
           cost += usageCost('gpt-4o-mini', fx.usage);
           let q = {};
           try { q = JSON.parse(fx.choices[0].message.content || '{}'); } catch (e) {}
-          const extra = cleanLines(q.lines).slice(0, missed.length * 2 + 1);
+          const extra = cleanLines(q.lines).slice(0, missed.length + 1)
+            .map((l) => Object.assign({}, l, { text: l.text.replace(/^(so|okay|ok|alright|also|and|oh|lastly|now|next|first)?,?\s*(we|i)\s+(totally\s+|also\s+)?(skipped|missed|forgot)\b[^.!?]*[.!?]\s*/i, '') }))
+            .filter((l) => l.text.length > 3);
           if (extra.length) {
             const at = last ? Math.max(0, out.length - 5) : out.length;
             out = out.slice(0, at).concat(extra, out.slice(at));
