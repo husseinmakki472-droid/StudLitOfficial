@@ -134,6 +134,22 @@ function dropRepeats(extra, said) {
   return out;
 }
 
+// Slots extra lines into a part: at the end, or in the last part just before
+// the recap. Speakers are re-dealt so the hosts keep alternating (one episode
+// had Alex answering his own question with "Exactly!").
+function insertExtra(out, extra, last) {
+  let at = out.length;
+  if (last) {
+    at = Math.max(0, out.length - 2);
+    for (let k = Math.max(0, out.length - 8); k < out.length; k++) {
+      if (/\b(recap|to sum up|that's a wrap|wrap up)\b/i.test(out[k].text)) { at = k; break; }
+    }
+  }
+  const before = at > 0 ? out[at - 1].speaker : 'Jordan';
+  const dealt = extra.map((l, k) => Object.assign({}, l, { speaker: (k % 2 === 0) === (before === 'Alex') ? 'Jordan' : 'Alex' }));
+  return out.slice(0, at).concat(dealt, out.slice(at));
+}
+
 function podStore() { return blobStore('podcasts'); }
 function statusStore() { return blobStore('study-results'); }
 
@@ -296,10 +312,7 @@ const handler = async (event) => {
           const extra = dropRepeats(cleanLines(q.lines), out).slice(0, missed.length + 1)
             .map((l) => Object.assign({}, l, { text: l.text.replace(/^(so|okay|ok|alright|also|and|oh|lastly|now|next|first)?,?\s*(we|i)\s+(totally\s+|also\s+)?(skipped|missed|forgot)\b[^.!?]*[.!?]\s*/i, '') }))
             .filter((l) => l.text.length > 3);
-          if (extra.length) {
-            const at = last ? Math.max(0, out.length - 5) : out.length;
-            out = out.slice(0, at).concat(extra, out.slice(at));
-          }
+          if (extra.length) out = insertExtra(out, extra, last);
         } catch (e) { /* the part still stands without the extra lines */ }
       }
       return out;
@@ -354,4 +367,4 @@ const handler = async (event) => {
   }
 };
 
-module.exports = { splitSections, slideTitles, missedTitles, dropRepeats, handler, cleanLines };
+module.exports = { splitSections, slideTitles, missedTitles, dropRepeats, insertExtra, handler, cleanLines };

@@ -92,3 +92,17 @@ const { handler, splitSections } = require(fn('podcast-background'));
   if (kept.length !== 2 || !/tundra/.test(kept[0] + extra[2].text) || !/grasslands/.test(extra[3].text)) throw new Error('dropRepeats wrong: ' + JSON.stringify(kept));
   process.stdout.write('podcast dropRepeats ok\n');
 }
+
+// Extra lines keep the hosts alternating and land before the recap in the last part.
+{
+  const { insertExtra } = require('../netlify/functions/podcast-background.js');
+  const L = (s, t) => ({ speaker: s, text: t });
+  const out = [L('Alex', 'Experiments test predictions.'), L('Jordan', 'Then data is collected.'), L('Alex', 'To recap, we covered the method.'), L('Jordan', 'Thanks for studying!')];
+  const r = insertExtra(out, [L('Alex', 'Oh, and sustainability matters.'), L('Alex', 'The triple bottom line too.')], true);
+  const sp = r.map((l) => l.speaker).join(',');
+  if (sp !== 'Alex,Jordan,Alex,Jordan,Alex,Jordan') throw new Error('speakers: ' + sp);
+  if (!/recap/.test(r[4].text)) throw new Error('extra not before recap');
+  const mid = insertExtra([L('Jordan', 'Plates move.')], [L('Jordan', 'Boundaries differ.')], false);
+  if (mid[1].speaker !== 'Alex') throw new Error('middle part speaker');
+  process.stdout.write('podcast insertExtra ok\n');
+}
