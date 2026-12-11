@@ -20,7 +20,15 @@ const { usageCost } = require('./lib/grounded');
 
 const HOSTS = { Alex: 'onyx', Jordan: 'nova' };
 const TARGET_WORDS = 1400;            // about 7 minutes of speech
-const LONG_TARGET_WORDS = 1800;       // a long lecture: about 9 to 10 minutes
+// A long lecture gets an episode sized to it, within a cost limit: about one
+// word of script per 35 characters of lecture, from 1,800 words (9 to 10
+// minutes, ~$0.17) up to 2,400 (about 13 minutes, ~$0.21). Voices are almost
+// all of the cost, so this limit is what keeps a podcast cheap.
+const LONG_MIN_WORDS = 1800;
+const LONG_MAX_WORDS = 2400;
+const CHARS_PER_WORD_OF_SCRIPT = 35;
+const SECTION_CHARS = 12000;          // one part of the episode per ~12,000 characters of lecture
+const MAX_SECTIONS = 8;
 const LONG_MATERIAL = 12000;          // characters: past this, each part gets its own stretch of the lecture
 const TTS_PRICE_PER_CHAR = 15 / 1e6;  // tts-1
 const CHUNK_BYTES = 3.5 * 1024 * 1024;
@@ -143,23 +151,23 @@ const handler = async (event) => {
     if (!apiKey) throw new Error('OPENAI_API_KEY not set');
     await progress('Planning the episode…');
     const long = material.length > LONG_MATERIAL;
-    const sections = long ? splitSections(material, Math.min(6, Math.max(3, Math.ceil(material.length / 15000)))) : null;
+    const sections = long ? splitSections(material, Math.min(MAX_SECTIONS, Math.max(3, Math.ceil(material.length / SECTION_CHARS)))) : null;
     // Short material: the planner sees all of it. Long material: it sees the
     // start of every stretch and must give exactly one part per stretch.
     const src = (material ? 'STUDY MATERIAL:\n' + material + '\n\n' : '') + 'TOPIC: ' + (topic || 'the material above');
     const planInput = long
-      ? sections.map((x, i) => 'SECTION ' + (i + 1) + ' of ' + sections.length + ':\n' + x.slice(0, 5000)).join('\n\n') + '\n\nTOPIC: ' + (topic || 'the lecture') +
+      ? sections.map((x, i) => 'SECTION ' + (i + 1) + ' of ' + sections.length + ':\n' + x.slice(0, sections.length > 6 ? 3500 : 5000)).join('\n\n') + '\n\nTOPIC: ' + (topic || 'the lecture') +
         '\n\nThis is a long lecture split into ' + sections.length + ' sections in order. Return EXACTLY ' + sections.length + ' parts: part 1 covers SECTION 1, part 2 covers SECTION 2, and so on. Each part\'s heading names what its section is about. No separate recap part.'
       : src;
     const planRes = await openai('chat/completions', {
-      model: 'gpt-4o-mini', max_tokens: 1500, temperature: 0.4,
+      model: 'gpt-4o-mini', max_tokens: 2500, temperature: 0.4,
       response_format: { type: 'json_object' },
       messages: [{ role: 'system', content: PLAN_SYSTEM }, { role: 'user', content: planInput }],
     }, apiKey);
     cost += usageCost('gpt-4o-mini', planRes.usage);
     let plan = {};
     try { plan = JSON.parse(planRes.choices[0].message.content || '{}'); } catch (e) {}
-    let parts = (Array.isArray(plan.parts) ? plan.parts : []).filter((x) => x && x.heading).slice(0, 6);
+    let parts = (Array.isArray(plan.parts) ? plan.parts : []).filter((x) => x && x.heading).slice(0, long ? MAX_SECTIONS : 6);
     if (long) {
       // One part per section, whatever the planner returned.
       parts = sections.map((x, i) => parts[i] || { heading: 'Part ' + (i + 1), points: [] });
@@ -168,7 +176,9 @@ const handler = async (event) => {
     const title = String(plan.title || topic || 'Study podcast').slice(0, 120);
     // Short material makes a shorter episode rather than padding.
     const materialWords = material ? material.split(/\s+/).length : 4000;
-    const total = long ? LONG_TARGET_WORDS : Math.max(500, Math.min(TARGET_WORDS, Math.round(materialWords * 1.6)));
+    const total = long
+      ? Math.max(LONG_MIN_WORDS, Math.min(LONG_MAX_WORDS, Math.round(material.length / CHARS_PER_WORD_OF_SCRIPT)))
+      : Math.max(500, Math.min(TARGET_WORDS, Math.round(materialWords * 1.6)));
     const each = Math.round(total / parts.length);
 
     await progress('Writing the conversation…');

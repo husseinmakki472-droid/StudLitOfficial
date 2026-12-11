@@ -50,7 +50,7 @@ const { handler, splitSections } = require(fn('podcast-background'));
   assert.strictEqual(result.status, 'done', 'episode finished: ' + (result.error || ''));
   const writes = calls.filter((c) => /WRITE PART/.test(c));
   const n = writes.length;
-  assert.ok(n >= 3 && n <= 6, 'one write per section, got ' + n);
+  assert.ok(n >= 3 && n <= 8, 'one write per section, got ' + n);
   // every write gets a different stretch, and the last one reaches the end of the lecture
   const firstPages = writes.map((w) => Number((/\[Page (\d+)\]/.exec(w) || [])[1] || 0));
   assert.strictEqual(new Set(firstPages).size, n, 'each part has its own section');
