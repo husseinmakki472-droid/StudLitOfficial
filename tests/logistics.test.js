@@ -98,7 +98,7 @@ test('the same point is kept once across sections', async () => {
 test('coverage counts content only for cards and quiz, everything for notes', async () => {
   const { r } = await run(CONTENT.concat(ADMIN));
   const m = r.coverage.modes;
-  assert.strictEqual(m.flashcards.target, CONTENT.filter(x => x[4] === 'core').length);
+  assert.strictEqual(m.flashcards.target, CONTENT.filter(x => x[4] === 'core' || x[4] === 'supporting').length);
   assert.strictEqual(m.notes.target, CONTENT.length + ADMIN.length);
   assert.strictEqual(m.notes.pct, 100, JSON.stringify(m.notes.missing));
 });

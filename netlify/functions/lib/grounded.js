@@ -624,9 +624,12 @@ async function runGrounded(o) {
   // covers 90%+ of the file (a 62-page lecture with 177 core points used to
   // stop at 50 cards, about 40%). Capped at 300 so a huge file stays finishable.
   const coreCount = studyConcepts.filter(c => c.importance === 'core').length;
+  // Cards and questions cover the main points AND their supporting details, so
+  // a student who only uses the deck or the quiz still meets the whole lecture.
+  const testable = studyConcepts.filter(c => c.importance === 'core' || c.importance === 'supporting');
   const capFor = mode => mode === 'flashcards'
-    ? Math.max(30, Math.min(300, Math.max(Math.round(pages.length * 0.8), Math.round(coreCount * 1.5))))
-    : Math.max(20, Math.min(250, Math.max(Math.round(pages.length * 0.6), Math.round(coreCount * 1.3))));
+    ? Math.max(30, Math.min(300, Math.max(Math.round(pages.length * 0.8), Math.round(testable.length * 1.2))))
+    : Math.max(20, Math.min(250, Math.max(Math.round(pages.length * 0.6), Math.round(testable.length * 1.1))));
 
   // Groups of consecutive concepts — what one generation call works from.
   // A group is never cut in the middle of a page while there is headroom
@@ -718,13 +721,13 @@ async function runGrounded(o) {
       // own. 266 slides used to give 1,051 cards.
       const core = g.filter(c => c.importance === 'core').length;
       const supporting = g.filter(c => c.importance === 'supporting').length;
-      const n = Math.max(2, Math.min(10, core + Math.ceil(supporting / 3)));
+      const n = Math.max(2, Math.min(16, core + supporting));
       try {
         const r = await call({ tag: 'flashcards', model: MODEL_FAST, maxTokens: 9000, timeoutMs: 170000, temperature: 0.3,
           system: 'You write flashcards that each test exactly one thing from the course material.\n' + GROUND_RULES + lang,
           user: 'SOURCE PAGES:\n' + pageText.contextFor(ids, 0, 12000) + '\n\nINVENTORY:\n' + conceptLines(g) +
             '\n\nWrite about ' + n + ' flashcards: one for each key idea in this material.\n' +
-            '- Every core item gets its own card. Supporting items go into the answer of the card they belong to (its traits, steps, numbers or examples). Minor details only when they are something a test would ask.\n' +
+            '- Every core and every supporting item gets its own card. Minor details only when they are something a test would ask.\n' +
             '- front: one clear question with one correct answer. Vary the form: definition, why, how, compare, which-example, what-number.\n' +
             '- back: explain the answer in plain words a student understands, in one to three short sentences. Keep every term, name and number exactly as the source has it, but do not just copy the slide sentence.\n' +
             '- No two cards may test the same thing.\n' +
@@ -749,13 +752,13 @@ async function runGrounded(o) {
       // the material, few enough to finish (it used to be 982 for 266 slides).
       const core = g.filter(c => c.importance === 'core').length;
       const supporting = g.filter(c => c.importance === 'supporting').length;
-      const n = Math.max(2, Math.min(8, Math.round(core * 0.8 + supporting * 0.25)));
+      const n = Math.max(2, Math.min(14, core + Math.round(supporting * 0.8)));
       try {
         const r = await call({ tag: 'quiz', model: MODEL_FAST, maxTokens: 9000, timeoutMs: 170000, temperature: 0.4,
           system: 'You write fair, unambiguous multiple-choice questions from course material.\n' + GROUND_RULES + lang,
           user: 'SOURCE PAGES:\n' + pageText.contextFor(ids, 0, 12000) + '\n\nINVENTORY:\n' + conceptLines(g) +
             '\n\nWrite ' + n + ' multiple-choice questions on this material. Overall difficulty: ' + diff + '.\n' +
-            '- Cover the core items first, then the most testable supporting items; spread the questions across the items rather than repeating one.\n' +
+            '- Give every core item a question and most supporting items one too; spread the questions across the items rather than repeating one.\n' +
             '- Mix levels: recall of definitions and facts, conceptual understanding, application to a scenario, comparison, cause and effect, analysis.\n' +
             '- Exactly one option is correct according to the source. The three distractors are plausible — drawn from related terms in the material — but clearly wrong by the source.\n' +
             '- Plain, direct wording. No trick phrasing, no "all of the above".\n' +
@@ -869,7 +872,7 @@ async function runGrounded(o) {
   // aside would bury the important ones.
   // Notes cover every item; cards and quiz must test every core idea (their
   // details live inside those cards and questions, and in the notes).
-  const targetFor = mode => (mode === 'quiz' || mode === 'flashcards') ? studyConcepts.filter(c => c.importance === 'core') : concepts;
+  const targetFor = mode => (mode === 'quiz' || mode === 'flashcards') ? testable : concepts;
   const translated = !!lang;
   const inBox = () => new Set([].concat(...(((results.notes || {}).sections) || []).filter(x => x.admin).map(x => x.conceptIds || [])));
   const missingFor = mode => { const items = itemsFor(mode); const box = mode === 'notes' ? inBox() : new Set(); return targetFor(mode).filter(c => !box.has(c.id) && !coveredBy(c, items, translated)); };
