@@ -6865,7 +6865,15 @@ async function slFilesSave(sessId,files){
     const recs=[];
     for(const f of keep){
       const r={name:f.name,type:f.type,icon:f.icon,mimeType:f.mimeType||'',imageData:f.imageData||null,htmlContent:f.htmlContent||null,textContent:f.textContent||null};
-      try{if(f.blobUrl)r.blob=await fetch(f.blobUrl).then(x=>x.blob());else if(f._file&&/\.pptx$/i.test(f.name||''))r.deck=f._file;}catch(e){}
+      const isDeck=/\.pptx$/i.test(f.name||'');
+      // Keep the real file, not just the page's temporary link to it: a link
+      // can be gone by the time this runs, which saved sets with no file.
+      try{
+        const own=f._file||f._blob||null;
+        if(isDeck){r.deck=own||(f.pptxUrl?await fetch(f.pptxUrl).then(x=>x.blob()):null);}
+        else{r.blob=own||(f.blobUrl?await fetch(f.blobUrl).then(x=>x.blob()):null);}
+        if(!r.deck)delete r.deck;if(!r.blob)delete r.blob;
+      }catch(e){}
       recs.push(r);
     }
     const db=await slFileDb();
@@ -6879,7 +6887,7 @@ async function slFilesLoad(sessId){
     if(!Array.isArray(recs))return [];
     return recs.map(r=>{const f={name:r.name,type:r.type,icon:r.icon,mimeType:r.mimeType};
       if(r.imageData)f.imageData=r.imageData;if(r.htmlContent)f.htmlContent=r.htmlContent;if(r.textContent)f.textContent=r.textContent;
-      if(r.blob)f.blobUrl=URL.createObjectURL(r.blob);if(r.deck)f.pptxUrl=URL.createObjectURL(r.deck);return f;});
+      if(r.blob){f._blob=r.blob;f.blobUrl=URL.createObjectURL(r.blob);}if(r.deck){f._file=r.deck;f.pptxUrl=URL.createObjectURL(r.deck);}return f;});
   }catch(e){return [];}
 }
 async function slFilesDelete(ids){
