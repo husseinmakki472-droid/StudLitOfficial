@@ -12745,7 +12745,8 @@ function wzChatKeydown2(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault(
     row.classList.remove('forced');
     sltPreset(total, total >= 60 ? 10 : 5);
     if (typeof showInfoToast === 'function') {
-      showInfoToast('Timer set to ' + (h ? h + ' hr ' : '') + (m ? m + ' min' : '').trim() + '.');
+      showInfoToast('Timer set to ' + (h ? h + ' hr ' : '') + (m ? m + ' min' : '').trim() + '.' +
+        (total > 180 ? ' Study hours count up to 3h per block, so take a break and start another.' : ''));
     }
   };
   window.sltPreset = function (work, brk) {
