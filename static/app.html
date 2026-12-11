@@ -4706,6 +4706,24 @@ async function slSendPasswordReset() {
 }
 
 async function slSignOut() {
+  // Put this account's work away before the session ends, so the next
+  // person on this browser doesn't see it. Signing back in brings it back
+  // (the sync step swaps it in, the same way switching accounts does).
+  const uid = (typeof slSyncUid === 'function') ? slSyncUid() : null;
+  if (uid) {
+    try { await slSyncRun(false); } catch (e) {}          // send anything not yet saved
+    try {
+      localStorage.setItem('sl-sets-' + uid, JSON.stringify(studySets));
+      localStorage.setItem('sl-srs-' + uid, localStorage.getItem('sl-srs') || '{}');
+      slExtrasSwap(uid, '__signedout');
+      studySets = []; localStorage.setItem('sl-sets', '[]'); localStorage.setItem('sl-srs', localStorage.getItem('sl-srs-__signedout') || '{}');
+      const st = slSyncState(); st.owner = '__signedout'; st.hashes = {}; st.times = {}; st.deleted = {}; slSyncSaveState(st);
+      SL_MEM_OWNER = '__signedout';
+      try { localStorage.removeItem('sl-pending-job'); } catch (e) {}
+      try { slCloseExamPlanner(); } catch (e) {}
+      try { renderSets(); } catch (e) {} try { renderSlSets(); } catch (e) {} try { renderSlSetsHome(); } catch (e) {}
+    } catch (e) { console.warn('[StudLit] sign-out tidy:', e && e.message); }
+  }
   if (slAuth.client) { try { await slAuth.client.auth.signOut(); } catch (e) {} }
   slAuth.session = null;
   slAuth.me = null;
