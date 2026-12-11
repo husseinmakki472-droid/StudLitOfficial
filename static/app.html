@@ -1948,8 +1948,10 @@ LEADERBOARD PAGE
 .sg-u{display:flex;align-items:center;gap:9px;min-width:0}
 .sg-av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:12px;color:#fff;position:relative;flex-shrink:0;background-size:cover;background-position:center}
 .sg-av.has-photo{color:transparent}
-.sg-dot{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;background:#22c55e;border:2px solid var(--bg-2)}
-@media (prefers-reduced-motion:no-preference){.sg-dot{animation:sgPulse 2s ease-in-out infinite}}
+.sg-dot{position:absolute;right:-4px;bottom:-4px;width:17px;height:17px;border-radius:50%;background:#f59e0b;border:2px solid var(--bg-2);font-size:9px;line-height:13px;text-align:center;color:#fff}
+@media (prefers-reduced-motion:no-preference){.sg-dot{animation:sgPulseA 2s ease-in-out infinite}}
+@keyframes sgPulseA{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,.5)}50%{box-shadow:0 0 0 5px rgba(245,158,11,0)}}
+.sg-online{display:inline-block;width:8px;height:8px;border-radius:50%;background:#22c55e;margin-left:6px;vertical-align:1px;box-shadow:0 0 0 2px rgba(34,197,94,.18)}
 @keyframes sgPulse{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.5)}50%{box-shadow:0 0 0 5px rgba(34,197,94,0)}}
 .sg-nm{font-size:13.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sg-sub{font-size:10.5px;color:var(--text-3)}
@@ -10606,8 +10608,20 @@ async function slSaveSchool(){
   try{await lbCall({action:'profile',school:want.school,showSchool:want.showSchool});if(msg)msg.textContent='';}
   catch(e){_slSchoolSent=null;if(msg)msg.textContent=(e.data&&e.data.error)||'Couldn\'t save your school. Try again.';}
 }
+/* "Show when I'm online": saved with the leaderboard profile, so the server
+   enforces it for everyone who looks at the group. On by default. */
+async function slSaveShowOnline(on){
+  var cb=document.getElementById('settingsShowOnline');
+  if(!slSyncUid()){if(cb)cb.checked=true;try{slOpenAuth('signin');}catch(e){}return;}
+  try{
+    await lbCall({action:'profile',hideOnline:!on});
+    if(typeof sgPing==='function')sgPing(!on);
+    showInfoToast(on?'Your group can see when you\'re online':'You\'ll look offline to your groups');
+  }catch(e){if(cb)cb.checked=!on;showInfoToast('Couldn\'t save that. Try again.');}
+}
 function slFillSchool(){
   var m=window._lbMe;if(!m)return;
+  var so=document.getElementById('settingsShowOnline');if(so)so.checked=!m.hideOnline;
   var sc=document.getElementById('settingsSchool'),sh=document.getElementById('settingsShowSchool');
   if(sc&&document.activeElement!==sc&&m.school!==undefined&&(m.school||!sc.value))sc.value=m.school||'';
   if(sh)sh.checked=!!m.showSchool;
@@ -12994,6 +13008,17 @@ document.addEventListener('fullscreenchange', function() {
           <div class="settings-toggle-thumb"></div>
         </label>
       </div>
+      <div class="settings-row">
+        <div class="settings-row-left">
+          <div class="settings-row-title">Show when I'm online</div>
+          <div class="settings-row-sub">A green dot next to your name in your study groups</div>
+        </div>
+        <label class="settings-toggle">
+          <input type="checkbox" id="settingsShowOnline" checked onchange="slSaveShowOnline(this.checked)">
+          <div class="settings-toggle-track"></div>
+          <div class="settings-toggle-thumb"></div>
+        </label>
+      </div>
       <div class="settings-photo-msg err" id="settingsSchoolMsg"></div>
     </div>
 
@@ -13653,6 +13678,7 @@ async function sgCreate(){
   try{
     var r=await sgCall({action:'create',name:SG.create.name,emoji:SG.create.emoji,mode:SG.create.mode});
     SG.create={name:'',emoji:'🧬',mode:'points'};SG.list=null;SG.justMade=r.id;
+    try{localStorage.setItem('sl-in-group','1');}catch(e){}
     sgOpen(r.id);
   }catch(e){if(err)err.textContent=e.message;if(b)b.disabled=false;}
 }
@@ -13725,10 +13751,10 @@ function sgRowHTML(v,r){
   var pc=r.rank<=3?['g','s','b'][r.rank-1]:'';
   var photo=r.avatar&&typeof slAvCached==='function'?slAvCached(r.avatar):'';
   var col=typeof lbColor==='function'?lbColor(r.name):'#7c5cfc';
-  var sub=[];if(r.streak)sub.push('🔥 '+r.streak);if(r.studying)sub.push('studying now');if(r.owner)sub.push('creator');
+  var sub=[];if(r.streak)sub.push('🔥 '+r.streak);if(r.studying)sub.push('⏱ studying now');else if(r.online)sub.push('online');if(r.owner)sub.push('creator');
   return '<div class="sg-row'+(r.me?' me':'')+(r.champ?' champ':'')+'"><div class="sg-pos '+pc+'">'+r.rank+'</div>'+
-    '<div class="sg-u"><div class="sg-av'+(photo?' has-photo':'')+'" data-av="'+escHtml(r.avatar||'')+'" style="background-color:'+col+(photo?';background-image:url(&quot;'+photo+'&quot;)':'')+'">'+escHtml(r.name==='Hidden student'?'?':r.name.charAt(0).toUpperCase())+(r.studying?'<span class="sg-dot" title="Studying now"></span>':'')+'</div>'+
-    '<div style="min-width:0"><div class="sg-nm">'+escHtml(r.name)+(r.champ?' 👑':'')+(r.me?'<span class="sg-you">YOU</span>':'')+'</div><div class="sg-sub">'+escHtml(sub.join(' · ')||' ')+'</div></div></div>'+
+    '<div class="sg-u"><div class="sg-av'+(photo?' has-photo':'')+'" data-av="'+escHtml(r.avatar||'')+'" style="background-color:'+col+(photo?';background-image:url(&quot;'+photo+'&quot;)':'')+'">'+escHtml(r.name==='Hidden student'?'?':r.name.charAt(0).toUpperCase())+(r.studying?'<span class="sg-dot" title="Studying now">⏱</span>':'')+'</div>'+
+    '<div style="min-width:0"><div class="sg-nm">'+escHtml(r.name)+(r.online?'<span class="sg-online" title="Online now" aria-label="Online now"></span>':'')+(r.champ?' 👑':'')+(r.me?'<span class="sg-you">YOU</span>':'')+'</div><div class="sg-sub">'+escHtml(sub.join(' · ')||' ')+'</div></div></div>'+
     '<div class="sg-score"><b>'+sgScoreText(v.mode,r)+'</b><div>'+sgScoreSub(v.mode,r)+'</div>'+
     (SG.manage&&v.owner&&!r.me?'<button class="sg-remove" onclick="sgRemove(\''+r.key+'\',\''+escHtml(r.name).replace(/'/g,'')+'\')">Remove</button>':'')+'</div></div>';
 }
@@ -13869,6 +13895,28 @@ function slHoursChanged(){
     lbCall({action:'me'}).then(function(){sgRenderHours();if(SG.screen==='group'&&SG.view)sgOpen(SG.view.id,true);}).catch(function(){});
   },800);
 }
+
+/* Online check-in: every 2 minutes while the page is open and visible, only for
+   students in a group who haven't turned it off. Hidden tab = "away".
+   'sl-in-group' is learned from the Groups tab or the first check-in, so
+   students in no group stop checking in after one try. */
+var _sgPingAt=0;
+function sgPing(away){
+  try{
+    if(!slSyncUid())return;
+    var inG=localStorage.getItem('sl-in-group');
+    if(inG==='0')return;
+    if(inG!=='1'&&away)return;
+    if(!away&&window._lbMe&&window._lbMe.hideOnline)return;
+    if(!away&&Date.now()-_sgPingAt<100000)return;
+    if(!away)_sgPingAt=Date.now(); else _sgPingAt=0;
+    fetch('/.netlify/functions/groups',{method:'POST',keepalive:!!away,headers:{'Content-Type':'application/json'},body:JSON.stringify(away?{action:'ping',away:true}:{action:'ping'})})
+      .then(function(r){return r.json();}).then(function(j){if(j&&j.groups===0){try{localStorage.setItem('sl-in-group','0');}catch(e){}}}).catch(function(){});
+  }catch(e){}
+}
+setInterval(function(){if(document.visibilityState==='visible')sgPing(false);},120000);
+document.addEventListener('visibilitychange',function(){sgPing(document.visibilityState!=='visible');});
+setTimeout(function(){if(document.visibilityState==='visible')sgPing(false);},4000);
 
 /* Invite links: app.html?join=CODE */
 (function(){

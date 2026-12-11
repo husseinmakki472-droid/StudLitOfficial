@@ -12,12 +12,15 @@
 //   { action:'rename', id, name?, emoji? }    owner only
 //   { action:'mode', id, mode }               owner only; takes effect next week
 //   { action:'delete', id }                   owner only
+//   { action:'ping', away? }                  "I'm online" (sent every 2 minutes while the page is open);
+//                                              away:true when the tab is hidden. Ignored if the student
+//                                              turned off "Show when I'm online" (hideOnline in score.js).
 //
 // Anyone who isn't a member gets 404 for a group, as if it didn't exist.
 // The user id always comes from the verified sign-in, never the request.
 //
 // Storage (Netlify Blobs, store 'groups'):
-//   g/<id>    the group     c/<CODE>  { id }     u/<uid>  { ids: [...] }
+//   g/<id>    the group     c/<CODE>  { id }     u/<uid>  { ids: [...] }     o/<uid>  { t } last seen
 // Members' scores are read from their own points records in 'leaderboard'.
 
 const { guard, rateLimit, HOUR } = require('./lib/guard');
@@ -47,7 +50,12 @@ async function loadRaws(groups) {
 
 function publicRow(r) {
   return { key: r.key, rank: r.rank, name: r.name, avatar: r.avatar, streak: r.streak, points: r.points,
-    minutes: r.minutes, score: r.score, studying: r.studying, owner: r.owner, me: r.me };
+    minutes: r.minutes, score: r.score, studying: r.studying, online: r.online, owner: r.owner, me: r.me };
+}
+async function loadPresence(st, group) {
+  const out = {};
+  await Promise.all((group.members || []).map(async m => { out[m.u] = await getJSON(st, 'o/' + m.u); }));
+  return out;
 }
 
 function summaryFor(group, raws, uid, now) {
@@ -108,6 +116,15 @@ const handler = async (event) => {
       });
     }
 
+    if (action === 'ping') {
+      const ids = await myIds(st, uid);
+      if (!ids.length) return json(200, { ok: true, groups: 0 });
+      const raw = await getJSON(lstore(), 'p/' + uid);
+      if (body.away || (raw && (raw.hideOnline || raw.hidden))) { await st.delete('o/' + uid).catch(() => {}); return json(200, { ok: true, shown: false }); }
+      await st.setJSON('o/' + uid, { t: now });
+      return json(200, { ok: true, shown: true });
+    }
+
     if (action === 'create') {
       const ids = await myIds(st, uid);
       if (ids.length >= G.MAX_GROUPS_PER_USER) return json(400, { error: 'You can be in up to ' + G.MAX_GROUPS_PER_USER + ' groups. Leave one to start another.', code: 'too_many_groups' });
@@ -156,7 +173,7 @@ const handler = async (event) => {
       if (G.settleLastWeek(grp, raws, now)) await saveGroup(grp);
       const wk = G.weekOf(now);
       const mode = G.modeFor(grp, wk);
-      const rows = G.board(grp, raws, wk, mode, uid, now);
+      const rows = G.board(grp, raws, wk, mode, uid, now, await loadPresence(st, grp));
       const last = (grp.winners || [])[(grp.winners || []).length - 1] || null;
       const champ = last && last.week === G.lastWeekOf(now) ? last : null;
       const champKey = champ ? G.memberKey(grp.id, champ.uid) : null;

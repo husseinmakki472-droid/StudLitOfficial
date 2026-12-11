@@ -114,7 +114,7 @@ function me(uid, rec) {
     total: rec.total, week: rec.week, month: rec.month, sets: rec.sets || 0, streak: rec.streak || 0,
     nick: rec.nick || '', defaultNick: P.defaultNick(uid), hidden: !!rec.hidden, migrated: !!rec.migrated,
     school: rec.school || '', showSchool: !!rec.showSchool, avatar: rec.avatar || '',
-    study: H.summary(P, rec, Date.now()),
+    study: H.summary(P, rec, Date.now()), hideOnline: !!rec.hideOnline,
   };
 }
 
@@ -290,6 +290,7 @@ const handler = async (event) => {
         rec.school = c.school;
       }
       if (body.showSchool !== undefined) rec.showSchool = !!body.showSchool;
+      if (body.hideOnline !== undefined) rec.hideOnline = !!body.hideOnline;
       if (body.avatar !== undefined) {
         if (body.avatar === null || body.avatar === '') rec.avatar = '';
         else {

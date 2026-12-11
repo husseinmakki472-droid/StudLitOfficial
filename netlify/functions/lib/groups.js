@@ -16,6 +16,7 @@ const EMOJIS = ['🧬', '📚', '🔥', '⚛️', '🧠', '☕', '🏆', '🧪',
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I
 const CODE_LEN = 8;
 const WEEK_MS = 7 * 86400000;
+const ONLINE_MS = 5 * 60000;  // seen in the last 5 minutes = online (the page checks in every 2 minutes)
 
 const BLOCKED = ['fuck', 'shit', 'bitch', 'cunt', 'nigg', 'fag', 'retard', 'whore', 'slut', 'dick', 'cock', 'pussy',
   'penis', 'vagina', 'porn', 'sex', 'rape', 'nazi', 'hitler', 'kys', 'asshole', 'bastard'];
@@ -97,7 +98,11 @@ function displayName(raw, uid) {
  * The board for week `wk`. `raws` maps uid -> raw points record (or null).
  * Rows carry no account ids; `me` marks the caller's own row.
  */
-function board(group, raws, wk, mode, viewerUid, now) {
+function isOnline(raw, seen, now) {
+  if (!seen || !seen.t || (raw && (raw.hidden || raw.hideOnline))) return false;
+  return now - seen.t < ONLINE_MS;
+}
+function board(group, raws, wk, mode, viewerUid, now, presence) {
   const rows = (group.members || []).map(m => {
     const raw = raws[m.u] || null;
     const s = statsFor(raw, wk);
@@ -109,6 +114,7 @@ function board(group, raws, wk, mode, viewerUid, now) {
       streak: (raw && raw.streak) || 0,
       points: s.p, minutes: s.m, score: scoreOf(mode, s), at: s.at,
       studying: !hidden && H.isStudying(raw, now),
+      online: isOnline(raw, presence && presence[m.u], now),
       owner: m.u === group.owner,
       me: m.u === viewerUid,
       _u: m.u,
@@ -162,5 +168,5 @@ module.exports = {
   MAX_MEMBERS, MAX_GROUPS_PER_USER, MODES, EMOJIS, BOTH_POINTS_PER_MINUTE, CODE_LEN,
   cleanName, cleanEmoji, cleanMode, cleanCode, newCode, newId, memberKey,
   weekOf, lastWeekOf, nextWeekOf, modeFor, pendingMode, statsFor, scoreOf, rank, board,
-  settleLastWeek, nextOwner, badgesFor, displayName,
+  settleLastWeek, nextOwner, badgesFor, displayName, isOnline, ONLINE_MS,
 };
