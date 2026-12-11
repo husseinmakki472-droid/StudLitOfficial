@@ -5819,7 +5819,9 @@ async function slSyncRun(full){
         // Only take the server's copy if nothing changed here meanwhile.
         if(slSyncHash(slExtrasLocal())===extrasHash){SL_SYNC.quiet=true;try{slExtrasApply(r.extras);}finally{SL_SYNC.quiet=false;}}
         st.extrasHash=slSyncHash(slExtrasLocal());
-      }else st.extrasHash=extrasHash;
+      }
+      // No copy back means the server didn't keep it: leave it marked as
+      // unsent so the next sync tries again.
     }
     slSyncSaveState(st);
   }catch(e){
