@@ -6887,7 +6887,7 @@ async function slFilesLoad(sessId){
     if(!Array.isArray(recs))return [];
     return recs.map(r=>{const f={name:r.name,type:r.type,icon:r.icon,mimeType:r.mimeType};
       if(r.imageData)f.imageData=r.imageData;if(r.htmlContent)f.htmlContent=r.htmlContent;if(r.textContent)f.textContent=r.textContent;
-      if(r.blob){f._blob=r.blob;f.blobUrl=URL.createObjectURL(r.blob);}if(r.deck){f._file=r.deck;f.pptxUrl=URL.createObjectURL(r.deck);}return f;});
+      if(r.blob){f._blob=r.blob;f._file=r.blob;f.blobUrl=URL.createObjectURL(r.blob);}if(r.deck){f._file=r.deck;f.pptxUrl=URL.createObjectURL(r.deck);}return f;});
   }catch(e){return [];}
 }
 async function slFilesDelete(ids){
