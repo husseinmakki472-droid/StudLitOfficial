@@ -1213,6 +1213,41 @@ body.compact-mode .tutor-bubble{padding:14px 18px}
 body.compact-mode .note-card{padding:12px 16px}
 body.compact-mode .concept-row{padding:10px 14px}
 body.compact-mode .settings-row{padding:6px 0}
+/* Chat replies: keep list numbers/bullets inside the bubble. */
+#chatMessages ol,#chatMessages ul{margin:6px 0;padding-left:1.4em;list-style-position:outside}
+#chatMessages li{margin:2px 0;padding-left:2px}
+#chatMessages p{margin:0 0 6px}
+#chatMessages p:last-child{margin-bottom:0}
+#chatMessages > div > div{min-width:0;overflow-wrap:anywhere}
+/* iPhone zooms in (and stays zoomed) when you tap a text box under 16px.
+   That made pages look wider than the screen. 16px on phones stops it. */
+@media (max-width:820px) and (pointer:coarse){
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select{font-size:16px!important}
+}
+/* Phones: menu becomes a row of tabs across the top so the settings get the
+   full width (it was a 200px column that left ~150px for the content). */
+@media (max-width:640px){
+  .settings-modal{flex-direction:column;max-height:92vh}
+  .settings-nav{width:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;gap:6px;padding:14px 10px 12px 14px;margin-right:52px;border-right:none;border-bottom:2px solid rgba(255,255,255,0.1);-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .settings-nav::-webkit-scrollbar{display:none}
+  .settings-nav-title{display:none}
+  .settings-nav-divider{display:none}
+  .settings-nav-item{width:auto;flex-shrink:0;white-space:nowrap;padding:8px 12px}
+  .settings-content{padding:18px 16px 24px;min-width:0}
+  .settings-section{padding:16px 14px}
+  .settings-row{flex-wrap:wrap;gap:10px}
+  .settings-row-left{min-width:0;flex:1 1 180px}
+  .settings-input-sm{width:100%;flex:1 1 100%}
+  .settings-avatar-row{flex-wrap:wrap}
+  .settings-avatar-info{min-width:0}
+  .settings-avatar-email{overflow-wrap:anywhere}
+  .settings-close{top:16px;right:12px}
+  .settings-modal{position:relative}
+  .settings-modal:before{content:'';position:absolute;top:0;right:0;width:52px;height:69px;box-sizing:border-box;background:#111128;border-bottom:2px solid rgba(255,255,255,0.1);pointer-events:none}
+  [data-theme="light"] .settings-modal:before,body.light-mode .settings-modal:before{background:#e2e1f7;border-bottom-color:rgba(0,0,0,0.1)}
+  [data-theme="light"] .settings-nav,body.light-mode .settings-nav{border-right:none!important;border-bottom-color:rgba(0,0,0,0.1)}
+  .settings-content button,.settings-content .btn{white-space:nowrap}
+}
 body.compact-mode .settings-section{padding:14px 18px}
 body.hide-diff-badges .quiz-difficulty{display:none!important}
 body.hide-diff-badges #fcDiffBadge{display:none!important}
@@ -3341,6 +3376,10 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
   [data-theme="light"] .sl-tabbar{background:rgba(255,255,255,.96);border-top-color:rgba(0,0,0,.08)}
   [data-theme="light"] .sl-tabbar button{color:rgba(22,21,31,.5)}
   [data-theme="light"] .sl-tabbar button.on{color:#16151F}
+}
+/* Phones: Solve chat box ends above the bottom tab bar (its text box was hidden behind it). */
+@media(max-width:700px){
+  .solve-chat-wrap{height:calc(100vh - 256px);height:calc(100dvh - 256px - env(safe-area-inset-bottom));min-height:320px}
 }
 /* Upload popup drop area */
 .wz-drop{width:100%;display:flex;flex-direction:column;align-items:center;gap:6px;margin:18px 0 6px;padding:34px 20px;border:2px dashed rgba(167,139,250,.4);border-radius:20px;background:rgba(124,92,252,.05);color:inherit;font-family:'Poppins',sans-serif;cursor:pointer;transition:background .15s,border-color .15s}
@@ -9747,6 +9786,7 @@ function switchSettingsPanel(panel, btn) {
   document.querySelectorAll('.settings-nav-item').forEach(b => b.classList.remove('active'));
   document.getElementById('sp-' + panel).classList.add('active');
   btn.classList.add('active');
+  try{btn.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});}catch(e){}
 }
 
 function applyDisplayName(name) {
