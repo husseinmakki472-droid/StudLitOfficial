@@ -2755,6 +2755,43 @@ body.sl-set-dragging .sl-folder-chip:not(.on){border-style:dashed}
 .sl-costs-none{font-size:13px;color:rgba(240,239,255,0.6);margin:4px 0}
 [data-theme="light"] .sl-costs-top div{background:#f7f5ff;border-color:#e4ddff}[data-theme="light"] .sl-costs-top b{color:#15122a}
 [data-theme="light"] .sl-costs-table td{color:#2c2846}[data-theme="light"] .sl-costs-table th,[data-theme="light"] .sl-costs-top span,[data-theme="light"] .sl-costs-none{color:#6b6688}
+/* Home pricing: Free vs Pro table (cards on phones) */
+.pt-section{max-width:920px}
+.pt-table{width:100%;border-collapse:separate;border-spacing:0;font-size:15px;text-align:left;margin:8px 0 18px}
+.pt-table th,.pt-table td{padding:14px 18px;border-top:1px solid rgba(255,255,255,0.08);color:rgba(240,239,255,0.75);vertical-align:middle}
+.pt-table thead th{border-top:none;vertical-align:top;padding-top:22px;padding-bottom:18px}
+.pt-table tbody th{font-weight:500;color:rgba(240,239,255,0.88);width:44%;padding-left:0}
+.pt-table .pt-pro{background:rgba(124,92,252,0.14);border-left:2px solid #7c5cfc;border-right:2px solid #7c5cfc;color:#f0efff;font-weight:600}
+.pt-table thead .pt-pro{border-top:2px solid #7c5cfc;border-radius:18px 18px 0 0}
+.pt-table .pt-cta td{border-top:1px solid rgba(255,255,255,0.08);padding-top:20px;padding-bottom:20px}
+.pt-table .pt-cta .pt-pro{border-bottom:2px solid #7c5cfc;border-radius:0 0 18px 18px}
+.pt-plan{font-family:'Poppins',sans-serif;font-size:18px;font-weight:700;color:#f0efff}
+.pt-price{font-family:'Poppins',sans-serif;font-size:34px;font-weight:800;color:#f0efff;margin-top:6px;line-height:1.1}
+.pt-price small{font-family:var(--font-body);font-size:14px;font-weight:500;color:rgba(240,239,255,0.7)}
+.pt-note{font-size:13px;font-weight:400;color:rgba(240,239,255,0.6);margin-top:4px}
+.pt-yes{width:20px;height:20px;color:#a98bff;vertical-align:middle}
+.pt-btn{width:100%;font:inherit;font-size:15px;font-weight:700;padding:13px 16px;border-radius:12px;border:none;background:#7c5cfc;color:#fff;cursor:pointer}
+.pt-btn:hover{background:#8d70ff}.pt-btn:focus-visible{outline:2px solid #a98bff;outline-offset:3px}
+.pt-btn.ghost{background:transparent;border:1px solid rgba(169,139,255,0.55);color:#e7e0ff}
+.pt-cards{display:none}
+@media (max-width:720px){
+  .pt-table{display:none}
+  .pt-cards{display:flex;flex-direction:column;gap:16px;margin:8px 0 18px;text-align:left}
+  .pt-card{border:1px solid rgba(255,255,255,0.12);border-radius:18px;padding:22px;background:rgba(255,255,255,0.04)}
+  .pt-card.pro{border:2px solid #7c5cfc;background:rgba(124,92,252,0.12)}
+  .pt-card ul{list-style:none;margin:16px 0;padding:0;display:flex;flex-direction:column;gap:10px}
+  .pt-card li{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:rgba(240,239,255,0.75)}
+  .pt-card li b{font-weight:600;color:#f0efff;text-align:right;flex-shrink:0;max-width:48%}
+}
+[data-theme="light"] .pt-table th,[data-theme="light"] .pt-table td{color:#4a4566;border-top-color:#e6e1f2}
+[data-theme="light"] .pt-table tbody th{color:#2c2846}
+[data-theme="light"] .pt-table .pt-pro{background:#f2eeff;color:#15122a}
+[data-theme="light"] .pt-plan,[data-theme="light"] .pt-price{color:#15122a}
+[data-theme="light"] .pt-price small,[data-theme="light"] .pt-note{color:#6b6688}
+[data-theme="light"] .pt-yes{color:#6a45e8}
+[data-theme="light"] .pt-btn.ghost{color:#4a2fc4;border-color:#c8bdf5}
+[data-theme="light"] .pt-card{background:#fff;border-color:#e2ddf0}[data-theme="light"] .pt-card.pro{background:#f6f3ff}
+[data-theme="light"] .pt-card li{color:#4a4566}[data-theme="light"] .pt-card li b{color:#15122a}
 .pod-upload{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:12px 0 4px}
 .pod-upload-btn{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:14px;font-weight:700;padding:10px 16px;border-radius:12px;border:1px solid rgba(124,92,252,0.5);background:rgba(124,92,252,0.14);color:#f0efff;cursor:pointer}
 .pod-upload-btn .ic{width:16px;height:16px}
@@ -4059,30 +4096,43 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
 
 <div class="page-view active" id="view-home-extra">
 
-<section class="pricing-section">
-  <div class="pricing-heading">Simple pricing.</div>
-  <div class="pricing-sub">Start free, no card needed. Pro starts with 3 days free.</div>
-  <div class="pricing-card">
-    <div class="pricing-badge">✦ 3-Day Free Trial Included</div>
-    <div class="pricing-name">StudLit Pro</div>
-    <div class="billing-toggle" role="group" aria-label="Billing period">
-      <button type="button" class="billing-opt" id="homeBillMonthly" onclick="slHomePlan('monthly')" aria-pressed="false">Monthly</button>
-      <button type="button" class="billing-opt active" id="homeBillAnnual" onclick="slHomePlan('annual')" aria-pressed="true">Yearly <span class="billing-save">Save 44%</span></button>
-    </div>
-    <div class="price-row"><span class="price-currency">$</span><span class="price-amount" id="homePriceAmount">8.33</span><span class="price-period" id="homePricePeriod">CAD/mo</span></div>
-    <div class="price-effective" id="homePriceNote">$99.99 CAD billed once a year</div>
-    <hr class="pricing-divider">
-    <ul class="pricing-features">
-      <li>Notes, flashcards, quizzes, practice tests and a tutor lesson from your lectures</li>
-      <li>Every question checked against your own slides</li>
-      <li>Podcasts made from your lectures</li>
-      <li>Exam planner that tells you what to study each day</li>
-      <li>Paper Grader and step-by-step Solve</li>
-      <li>30+ full study sets a month, on all your devices</li>
-    </ul>
-    <button class="btn-primary" id="homePricingCta" onclick="setPlan(slHomePlanChoice);showPricingModal()">Start Free Trial</button>
-    <div class="pricing-cancel-note">Cancel anytime. No hidden fees.</div>
+<section class="pricing-section pt-section" aria-labelledby="ptHead">
+  <div class="pricing-heading" id="ptHead">Try it free. Go Pro when it clicks.</div>
+  <div class="pricing-sub">Everything is checked against your own slides, on both plans.</div>
+  <div class="billing-toggle" role="group" aria-label="Billing period">
+    <button type="button" class="billing-opt" id="homeBillMonthly" onclick="slHomePlan('monthly')" aria-pressed="false">Monthly</button>
+    <button type="button" class="billing-opt active" id="homeBillAnnual" onclick="slHomePlan('annual')" aria-pressed="true">Yearly <span class="billing-save">Save 44%</span></button>
   </div>
+  <!-- Wide screens: one table, Free beside Pro -->
+  <table class="pt-table">
+    <thead><tr>
+      <th scope="col"><span class="sr-only">Feature</span></th>
+      <th scope="col"><div class="pt-plan">Free</div><div class="pt-price">$0</div><div class="pt-note">No card needed</div></th>
+      <th scope="col" class="pt-pro"><div class="pt-plan">Pro</div><div class="pt-price"><span class="homePriceAmount">$8.33</span><small> CAD/mo</small></div><div class="pt-note homePriceNote">$99.99 CAD billed once a year</div></th>
+    </tr></thead>
+    <tbody><tr><th scope="row">AI study sets</th><td>4 to try</td><td class="pt-pro">30+ full sets a month</td></tr><tr><th scope="row">Notes, flashcards, quizzes, practice tests and tutor</th><td><svg class="pt-yes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Included"><path d="M20 6 9 17l-5-5"/></svg></td><td class="pt-pro"><svg class="pt-yes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Included"><path d="M20 6 9 17l-5-5"/></svg></td></tr><tr><th scope="row">Every question checked against your slides</th><td><svg class="pt-yes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Included"><path d="M20 6 9 17l-5-5"/></svg></td><td class="pt-pro"><svg class="pt-yes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Included"><path d="M20 6 9 17l-5-5"/></svg></td></tr><tr><th scope="row">Podcasts from your lectures</th><td>Within your 4 tries</td><td class="pt-pro">Up to 20 a month</td></tr><tr><th scope="row">Exam planner</th><td><svg class="pt-yes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Included"><path d="M20 6 9 17l-5-5"/></svg></td><td class="pt-pro"><svg class="pt-yes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Included"><path d="M20 6 9 17l-5-5"/></svg></td></tr><tr><th scope="row">Paper Grader and Solve</th><td>Within your 4 tries</td><td class="pt-pro"><svg class="pt-yes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Included"><path d="M20 6 9 17l-5-5"/></svg></td></tr><tr><th scope="row">Sync across your devices</th><td><svg class="pt-yes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Included"><path d="M20 6 9 17l-5-5"/></svg></td><td class="pt-pro"><svg class="pt-yes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Included"><path d="M20 6 9 17l-5-5"/></svg></td></tr><tr class="pt-cta"><td></td>
+      <td><button type="button" class="pt-btn ghost" onclick="slGo('study')">Start free</button></td>
+      <td class="pt-pro"><button type="button" class="pt-btn" onclick="setPlan(slHomePlanChoice);showPricingModal()">Start 3-day free trial</button></td></tr>
+    </tbody>
+  </table>
+  <!-- Phones: two stacked cards, Pro first -->
+  <div class="pt-cards">
+    <div class="pt-card pro">
+      <div class="pt-plan">Pro</div>
+      <div class="pt-price"><span class="homePriceAmount">$8.33</span><small> CAD/mo</small></div>
+      <div class="pt-note homePriceNote">$99.99 CAD billed once a year</div>
+      <ul><li><span>AI study sets</span><b>30+ full sets a month</b></li><li><span>Notes, flashcards, quizzes, practice tests and tutor</span><b><svg class="pt-yes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Included"><path d="M20 6 9 17l-5-5"/></svg></b></li><li><span>Every question checked against your slides</span><b><svg class="pt-yes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Included"><path d="M20 6 9 17l-5-5"/></svg></b></li><li><span>Podcasts from your lectures</span><b>Up to 20 a month</b></li><li><span>Exam planner</span><b><svg class="pt-yes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Included"><path d="M20 6 9 17l-5-5"/></svg></b></li><li><span>Paper Grader and Solve</span><b><svg class="pt-yes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Included"><path d="M20 6 9 17l-5-5"/></svg></b></li><li><span>Sync across your devices</span><b><svg class="pt-yes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Included"><path d="M20 6 9 17l-5-5"/></svg></b></li></ul>
+      <button type="button" class="pt-btn" onclick="setPlan(slHomePlanChoice);showPricingModal()">Start 3-day free trial</button>
+    </div>
+    <div class="pt-card">
+      <div class="pt-plan">Free</div>
+      <div class="pt-price">$0</div>
+      <div class="pt-note">No card needed</div>
+      <ul><li><span>AI study sets</span><b>4 to try</b></li><li><span>Notes, flashcards, quizzes, practice tests and tutor</span><b><svg class="pt-yes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Included"><path d="M20 6 9 17l-5-5"/></svg></b></li><li><span>Every question checked against your slides</span><b><svg class="pt-yes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Included"><path d="M20 6 9 17l-5-5"/></svg></b></li><li><span>Podcasts from your lectures</span><b>Within your 4 tries</b></li><li><span>Exam planner</span><b><svg class="pt-yes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Included"><path d="M20 6 9 17l-5-5"/></svg></b></li><li><span>Paper Grader and Solve</span><b>Within your 4 tries</b></li><li><span>Sync across your devices</span><b><svg class="pt-yes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Included"><path d="M20 6 9 17l-5-5"/></svg></b></li></ul>
+      <button type="button" class="pt-btn ghost" onclick="slGo('study')">Start free</button>
+    </div>
+  </div>
+  <div class="pricing-cancel-note">Cancel anytime. No hidden fees.</div>
 </section>
 <section class="lp lp-sec lp-faq" aria-labelledby="lpFaqH">
   <h2 class="lp-hd lp-h2s" id="lpFaqH">Questions</h2>
@@ -6738,9 +6788,8 @@ var slHomePlanChoice='annual';
 function slHomePlan(plan){
   slHomePlanChoice=plan==='monthly'?'monthly':'annual';
   const yearly=slHomePlanChoice==='annual';
-  const a=document.getElementById('homePriceAmount'),n=document.getElementById('homePriceNote');
-  if(a)a.textContent=yearly?'8.33':'14.99';
-  if(n)n.textContent=yearly?'$99.99 CAD billed once a year':'Billed monthly. Switch to yearly to save 44%.';
+  document.querySelectorAll('.homePriceAmount').forEach(a=>{a.textContent=yearly?'$8.33':'$14.99';});
+  document.querySelectorAll('.homePriceNote').forEach(n=>{n.textContent=yearly?'$99.99 CAD billed once a year':'Billed every month';});
   [['monthly','homeBillMonthly'],['annual','homeBillAnnual']].forEach(([p,id])=>{const el=document.getElementById(id);if(el){el.classList.toggle('active',p===slHomePlanChoice);el.setAttribute('aria-pressed',p===slHomePlanChoice?'true':'false');}});
 }
 function setPlan(plan) {
