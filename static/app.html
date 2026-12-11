@@ -8847,11 +8847,15 @@ async function slReadVisualPages(file,fileObj){
   /* A short page that has some text but no picture (a title or section slide)
      has nothing more to read: skip it rather than pay for an image read.
      Pages with no text at all are still read (scans, vector diagrams). */
+  // How much of each page is pictures, worked out for many pages at once.
+  const share=new Map();
+  const shareOf=async n=>{if(share.has(n))return share.get(n);let v=0;try{const pg=await pdf.getPage(n);const {boxes,w,h}=await slPdfPicBoxes(pg,lib);let a=0;boxes.forEach(b=>{a+=(b.x2-b.x)*(b.y2-b.y);});v=Math.min(1,a/(w*h||1));}catch(e){}share.set(n,v);return v;};
+  const pool=async(list,fn,size)=>{let i=0;await Promise.all(Array.from({length:Math.min(size,list.length)},async()=>{while(i<list.length){const n=list[i++];await fn(n);}}));};
   if(fileObj.textContent){
-    for(let k=short.length-1;k>=0;k--){
-      const n=short[k];const t=(pageText.get(n)||'').replace(/\s+/g,'');if(!t)continue;
-      try{const pg=await pdf.getPage(n);const {boxes,w,h}=await slPdfPicBoxes(pg,lib);let a=0;boxes.forEach(b=>{a+=(b.x2-b.x)*(b.y2-b.y);});if(a/(w*h||1)<0.06){short.splice(k,1);fileObj.visualPages=(fileObj.visualPages||[]).concat(n);}}catch(e){}
-    }
+    fileObj.readingNote='checking pages for figures…';renderFileList();
+    const scan=[];for(let n=1;n<=Math.min(pdf.numPages,400);n++){const t=(pageText.get(n)||'').replace(/\s+/g,'');if(short.includes(n)?t.length>0:t.length<=900)scan.push(n);}
+    await pool(scan,shareOf,8);
+    for(let k=short.length-1;k>=0;k--){const n=short[k];const t=(pageText.get(n)||'').replace(/\s+/g,'');if(t&&(share.get(n)||0)<0.06){short.splice(k,1);fileObj.visualPages=(fileObj.visualPages||[]).concat(n);}}
   }
   /* A page can have a typed list AND a figure whose labels and definitions
      exist only in the picture (a textbook figure pasted on a slide). Those
@@ -8863,12 +8867,8 @@ async function slReadVisualPages(file,fileObj){
     for(let n=1;n<=Math.min(pdf.numPages,400);n++){
       if(short.includes(n))continue;
       const t=(pageText.get(n)||'').replace(/\s+/g,'');if(t.length>900)continue;
-      try{
-        const pg=await pdf.getPage(n);const {boxes,w,h}=await slPdfPicBoxes(pg,lib);
-        let a=0;boxes.forEach(b=>{a+=(b.x2-b.x)*(b.y2-b.y);});
-        const share=Math.min(1,a/(w*h||1));
-        if(share>=0.3)pic.push({n,share});
-      }catch(e){}
+      const sh=share.has(n)?share.get(n):await shareOf(n);
+      if(sh>=0.3)pic.push({n,share:sh});
     }
     pic.sort((x,y)=>y.share-x.share);
   }
@@ -8878,7 +8878,7 @@ async function slReadVisualPages(file,fileObj){
   fileObj.visualSkipped=want.slice(SL_VISUAL_MAX_PAGES);
   fileObj.pageCount=fileObj.pageCount||pdf.numPages;
   const found=new Map();let done=0;
-  fileObj.readingNote='reading diagrams (0/'+pick.length+')…';renderFileList();
+  fileObj.readingNote='reading figures (0 of '+pick.length+')…';renderFileList();
   const render=async n=>{
     const page=await pdf.getPage(n);const base=page.getViewport({scale:1});
     const scale=Math.min(2,1100/base.width);const vp=page.getViewport({scale});
@@ -8894,16 +8894,19 @@ async function slReadVisualPages(file,fileObj){
       const b=batches[next++];
       try{
         const pages=[];for(const n of b)pages.push({n,data:await render(n),known:(pageText.get(n)||'').slice(0,1500)});
-        const res=await fetch('/.netlify/functions/read-pages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,pages})});
+        let res=await fetch('/.netlify/functions/read-pages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,pages})});
         if(res.status===401)return;
+        // A busy moment (rate limit or a server hiccup) gets one retry, so a
+        // faster upload never means a skipped figure. A failed read is not billed.
+        if(!res.ok&&res.status!==400){await new Promise(r=>setTimeout(r,1500));res=await fetch('/.netlify/functions/read-pages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,pages})});}
         const j=await res.json().catch(()=>({}));
         (j.pages||[]).forEach(p=>{if(p&&p.text&&p.text.trim())found.set(p.n,p.text.trim());});if(typeof j.cost==='number')fileObj.readCost=(fileObj.readCost||0)+j.cost;
         (j.pages||[]).forEach(p=>{if(p)fileObj.visualPages=(fileObj.visualPages||[]).concat(p.n);});
       }catch(e){console.warn('read-pages batch failed',e);}
-      done+=b.length;fileObj.readingNote='reading diagrams ('+Math.min(done,pick.length)+'/'+pick.length+')…';renderFileList();
+      done+=b.length;fileObj.readingNote='reading figures ('+Math.min(done,pick.length)+' of '+pick.length+')…';renderFileList();
     }
   };
-  await Promise.all([worker(),worker()]);
+  await Promise.all([worker(),worker(),worker(),worker()]);
   fileObj.readingNote='';
   if(!found.size)return;
   // Rebuild the text with each page's visual reading under its own marker.
@@ -9117,6 +9120,7 @@ async function pasteGenerate(){
 }
 function removeFile(i){uploadedFiles.splice(i,1);renderFileList();renderPasteList();}
 function renderFileList(){
+  try{const m=document.getElementById('wzUploadModal');if(m&&m.classList.contains('open')&&typeof wzRenderModalFiles==='function')wzRenderModalFiles();}catch(e){}
   const list=document.getElementById('uploadFileList');
   if(!list)return;
   const fileItems=uploadedFiles.filter(f=>f.type!=='URL'&&f.type!=='Text');
@@ -11232,7 +11236,7 @@ function wzRenderModalFiles() {
   if (!uploadedFiles.length) { list.innerHTML = ''; wzUpdateModalNext(); return; }
   list.innerHTML = uploadedFiles.map((f,i) => {
     let statusText = '', barClass = '';
-    if (f.reading) { statusText = 'Processing…'; barClass = 'reading'; }
+    if (f.reading) { statusText = f.readingNote ? f.readingNote.charAt(0).toUpperCase() + f.readingNote.slice(1) : 'Processing…'; barClass = 'reading'; }
     else if (f.readError) { statusText = '⚠ ' + f.readError; barClass = 'error'; }
     else if (f.textContent) { statusText = 'Ready'; barClass = 'ready'; }
     else if (f.imageData) { statusText = 'Ready (image)'; barClass = 'image'; }
@@ -11241,7 +11245,7 @@ function wzRenderModalFiles() {
       <div class="wz-modal-file-icon">${slIco(f.icon)}</div>
       <div class="wz-modal-file-info">
         <div class="wz-modal-file-name">${escHtml(f.name)}</div>
-        <div class="wz-modal-file-status ${barClass === 'ready'||barClass==='image' ? 'ready' : barClass === 'error' ? 'error' : ''}">${f.reading ? 'Uploading… ' + pct : statusText}</div>
+        <div class="wz-modal-file-status ${barClass === 'ready'||barClass==='image' ? 'ready' : barClass === 'error' ? 'error' : ''}">${f.reading ? (f.readingNote ? statusText : 'Uploading… ' + pct) : statusText}</div>
         <div class="wz-modal-progress"><div class="wz-modal-progress-fill ${barClass}"></div></div>
       </div>
       <button class="wz-modal-file-remove" onclick="wzRemoveFile(${i})">✕</button>
