@@ -273,11 +273,12 @@ const SYS_INVENTORY = [
   '- statement: one or two complete sentences that make sense on their own and say what the source says, as close to its wording as possible. Slides are written in fragments ("Aphotic (no sunlight)", "High P and T"); turn each fragment into a full sentence using the words around it, never into a question. Use the source\'s own definitions.',
   '- Add NOTHING that is not on the pages: no outside examples, no background knowledge, no mechanisms the source does not give.',
   '- keywords: 1 to 4 terms copied exactly from the statement that a study item teaching it must mention: the key term itself plus every proper name, named example and key number in it (e.g. ["Tambora", "1815", "0.4"] or ["calcite", "CaCO3"]). Not generic words.',
-  '- importance: core (central idea or definition), supporting (detail a test could ask), or detail (minor example or aside).',
+  '- importance: core (central idea or definition), supporting (detail a test could ask), detail (minor example or aside), or admin (how the course is run, not the subject: dates, deadlines, rooms, schedules, grading, policies, contact details, office hours, the names of instructors, TAs or students).',
+  '- A list of people\'s names (TAs, group members, a class list) is ONE entry that lists them together.',
   '- page: the id of the page the item is on.',
   '- Group entries under the source\'s own headings or slide titles, in source order.',
   '- Text marked CONTEXT is only there to help you understand the first page. Do not extract from it.',
-  'Return JSON: {"sections":[{"heading":"...","items":[{"name":"short label","kind":"definition|fact|number|example|list|process|comparison|cause_effect|equation|table_row|classification","statement":"...","keywords":["..."],"importance":"core|supporting|detail","page":"p12"}]}]}',
+  'Return JSON: {"sections":[{"heading":"...","items":[{"name":"short label","kind":"definition|fact|number|example|list|process|comparison|cause_effect|equation|table_row|classification","statement":"...","keywords":["..."],"importance":"core|supporting|detail|admin","page":"p12"}]}]}',
 ].join('\n');
 
 function dedupeConcepts(concepts) {
@@ -562,7 +563,7 @@ async function runGrounded(o) {
         kind: it.kind || 'fact',
         statement: String(it.statement),
         keywords: Array.isArray(it.keywords) ? it.keywords.slice(0, 4).map(String) : [],
-        importance: ['core', 'supporting', 'detail'].includes(it.importance) ? it.importance : 'supporting',
+        importance: ['core', 'supporting', 'detail', 'admin'].includes(it.importance) ? it.importance : 'supporting',
         page, section: String(sec.heading || ''),
       });
     });
@@ -602,13 +603,22 @@ async function runGrounded(o) {
   }
   }
   const validIds = new Set(pages.map(p => p.id));
+  // Course logistics (dates, rooms, grading, policies, staff) are kept out of
+  // the flashcards and the quiz and go into one compact Course info box at the
+  // end of the notes. The model tags them; a strict pattern check also catches
+  // maps saved before the tag existed. A file that is nearly all logistics
+  // (a syllabus) is studied as it is.
+  concepts.forEach(c => { if (c.importance !== 'admin' && isAdminConcept(c)) c.importance = 'admin'; });
+  const contentConcepts = concepts.filter(c => c.importance !== 'admin');
+  const studyConcepts = contentConcepts.length >= 6 ? contentConcepts : concepts;
+  const adminConcepts = studyConcepts === concepts ? [] : concepts.filter(c => c.importance === 'admin');
   const conceptById = new Map(concepts.map(c => [c.id, c]));
   // A deck and a quiz a student can finish, whatever the file's size: about
   // 0.8 cards and 0.6 questions per page (266 pages → ~210 / ~160).
   // Flashcards also get one card per core point, so studying only the deck
   // covers 90%+ of the file (a 62-page lecture with 177 core points used to
   // stop at 50 cards, about 40%). Capped at 300 so a huge file stays finishable.
-  const coreCount = concepts.filter(c => c.importance === 'core').length;
+  const coreCount = studyConcepts.filter(c => c.importance === 'core').length;
   const capFor = mode => mode === 'flashcards'
     ? Math.max(30, Math.min(300, Math.max(Math.round(pages.length * 0.8), coreCount)))
     : Math.max(20, Math.min(180, Math.round(pages.length * 0.6)));
@@ -652,7 +662,7 @@ async function runGrounded(o) {
 
   // Notes
   if (want.has('notes')) {
-    const groups = groupConcepts(concepts, 30, 6500);
+    const groups = groupConcepts(studyConcepts, 30, 6500);
     const sectionsOut = new Array(groups.length);
     let done = 0;
     genJobs.push(Promise.all(groups.map((g, gi) => limit(async () => {
@@ -665,7 +675,7 @@ async function runGrounded(o) {
             '\n\nINVENTORY (every one of these must appear in the notes):\n' + conceptLines(g) +
             '\n\nWrite notes for this part of the material.\n' +
             'STRUCTURE\n' +
-            '- Follow the source\'s own headings and order: one section per heading or slide topic. A section normally holds several points; never split one idea into its own tiny section.\n' +
+            '- Follow the source\'s own headings and order: one section per heading or slide topic. A section normally holds several points; never split one idea into its own tiny section. Consecutive slides that each show one example of the same idea (one species, case or person per slide) are ONE section that explains the idea and lists the examples.\n' +
             '- overview: ONE plain-language sentence giving the big idea of the section (it is shown as "In short"). Never begin with "This section".\n' +
             '- bullets: the main body. Each bullet teaches one point in one or two short sentences and starts with the key term in **bold**, then a colon. Example: "**Carrying capacity (K)**: the largest population the environment can sustain." The bold part is the term itself (a name or concept from the source), never a label that the sentence then repeats: not "**Chemical energy storage**: Photosynthesis stores chemical energy" but "**Photosynthesis**: stores chemical energy and adds biomass". Put every fact, number and step from the inventory in a bullet.\n' +
             '- content: one to three sentences, written for a student who missed the lecture, that explain how this section\'s points fit together and what its heading means, using the source\'s own facts (e.g. "Because every energy conversion loses some heat (2nd law), the total amount of energy stays the same but less of it can do work: that loss of quality is entropy."). Never repeat the overview or a bullet. Use "" only for a section with a single point.\n' +
@@ -692,7 +702,7 @@ async function runGrounded(o) {
 
   // Flashcards — one per testable item, split where an item holds several facts.
   if (want.has('flashcards')) {
-    const groups = groupConcepts(concepts, 22, 5000);
+    const groups = groupConcepts(studyConcepts, 22, 5000);
     const out = new Array(groups.length);
     let done = 0;
     genJobs.push(Promise.all(groups.map((g, gi) => limit(async () => {
@@ -723,7 +733,7 @@ async function runGrounded(o) {
 
   // Quiz — questions follow the amount of material, across Bloom levels.
   if (want.has('quiz')) {
-    const groups = groupConcepts(concepts, 20, 4500);
+    const groups = groupConcepts(studyConcepts, 20, 4500);
     const out = new Array(groups.length);
     let done = 0;
     const diff = String(o.difficulty || 'medium').toLowerCase();
@@ -756,6 +766,7 @@ async function runGrounded(o) {
   }
 
   await Promise.all(genJobs);
+  if (results.notes && adminConcepts.length) results.notes.sections.push(courseInfoSection(adminConcepts));
 
   // ── 4. Verification ───────────────────────────────────────────────────────
   await progress('Checking every item against your material…');
@@ -785,6 +796,7 @@ async function runGrounded(o) {
     const secs = (results.notes && results.notes.sections) || [];
     const claims = [];
     secs.forEach((s, si) => {
+      if (s.admin) return;
       const pg = pagesOf(s);
       const add = (field, idx, text) => { if (text && String(text).trim().length > 10) claims.push({ si, field, idx, text: String(text), pages: pg }); };
       add('overview', -1, s.overview);
@@ -852,7 +864,7 @@ async function runGrounded(o) {
   // aside would bury the important ones.
   // Notes cover every item; cards and quiz must test every core idea (their
   // details live inside those cards and questions, and in the notes).
-  const targetFor = mode => (mode === 'quiz' || mode === 'flashcards') ? concepts.filter(c => c.importance === 'core') : concepts;
+  const targetFor = mode => (mode === 'quiz' || mode === 'flashcards') ? studyConcepts.filter(c => c.importance === 'core') : concepts;
   const translated = !!lang;
   const missingFor = mode => { const items = itemsFor(mode); return targetFor(mode).filter(c => !coveredBy(c, items, translated)); };
 
@@ -998,14 +1010,17 @@ async function runGrounded(o) {
     results.notes.sections = results.notes.sections
       .filter(s => s && (s.content || (s.bullets || []).length || (s.keyTerms || []).length))
       .map((s, i) => Object.assign(s, { _i: i }))
-      .sort((a, b) => (firstOrder(a) - firstOrder(b)) || (a._i - b._i))
+      .sort((a, b) => ((a.admin ? 1 : 0) - (b.admin ? 1 : 0)) || (firstOrder(a) - firstOrder(b)) || (a._i - b._i))
       .map(s => { delete s._i; delete s._g; s.pages = pagesOf(s); return s; });
+    results.notes.sections.forEach(s => { if (!s.admin) { s.content = stripFiller(s.content); tidyOverview(s); } });
     results.notes.sections = mergeNoteSections(results.notes.sections.map(tidyNoteFields)).map(withLabel);
     results.notes.sections.forEach(tidyOverview);
+    dedupeAcrossSections(results.notes.sections);
     if (Date.now() < hardStop - 45 * 1000) {
       try { await groupNoteTopics(call, results.notes.sections, lang); }
       catch (e) { warnings.push('Notes were not grouped into topics (' + e.message + ').'); }
     }
+    results.notes.sections.forEach(s => { if (s.admin) s.topic = 'Course info'; });
   }
   if (results.flashcards) {
     const seen = new Set();
@@ -1215,13 +1230,47 @@ function uniqueBy(list, text) {
 }
 
 
+
+// ── Course logistics ────────────────────────────────────────────────────────
+// Strict on purpose: a biology term must never be mistaken for logistics, so
+// only course-running headings and unmistakable details (emails, links, test
+// dates, grade weights, rooms) count.
+const ADMIN_SECTION = /\b(course (info|information|logistics|outline|overview|details|schedule|policies|costs?)|syllabus|lab(oratory)? (outline|schedule|sections?|details|policies)|lecture schedule|weekly (overview|schedule)|class schedule|grading|marking scheme|evaluation (scheme|breakdown)|classroom (etiquette|expectations|decorum|behaviou?r)|etiquette|attendance|office hours|contact (info|information|details)|textbook|land acknowledge?ments?|courses offered|missed (tests?|labs?|exams?)|(graduate|teaching) assistants?|\bGAs\b|\bTAs\b|course (staff|team|instructors?)|your (instructor|professor)|meet (the|your) (instructor|professor|team))\b/i;
+const ADMIN_TEXT = /(@[a-z0-9-]+\.[a-z]{2,}|https?:\/\/|\bzoom (link|lectures?|meeting)\b|\bbrightspace\b|\bmoodle\b|\boffice hours?\b|\bterm tests?\b|\bmidterms?\b|\bfinal exams?\b|\bdue (by|on|before)\b|\blate (penalty|submissions?|assignments?)\b|\bmake-?up (tests?|exams?)\b|\bpro-?rated\b|\bprerequisites?\b|\bcourse code\b|\b(room|rm\.?)\s?[a-z]?\d{2,4}\b|\bacademic (integrity|misconduct|dishonesty)\b|\bland acknowledg|\bdoctor'?s notes?\b|\bgrade of (0|zero)\b|% of (the |your )?(final )?grade\b|\bworth \d+(\.\d+)?%)/i;
+function isAdminConcept(c) {
+  return ADMIN_SECTION.test(String((c && c.section) || '')) || ADMIN_TEXT.test(String((c && c.name) || '') + ' ' + String((c && c.statement) || ''));
+}
+// One compact box built straight from the checked inventory: nothing is
+// rewritten, so nothing can drift from the source. Name lists are joined.
+function courseInfoSection(items) {
+  const bullets = [], said = [];
+  const names = [];
+  items.forEach(c => {
+    const t = String(c.statement || '').trim();
+    const m = t.match(/^the list includes ([^.;]{2,60})\.?$/i);
+    if (m) { names.push(m[1].trim()); return; }
+    const n = norm(t);
+    if (!n || said.some(x => x === n || nearDuplicate(x, n))) return;
+    said.push(n); bullets.push(t);
+  });
+  if (names.length) bullets.push('Names listed: ' + names.join(', ') + '.');
+  const pages = Array.from(new Set(items.map(c => c.page).filter(Boolean)));
+  return { heading: 'Course info', admin: true, pages, conceptIds: items.map(c => c.id), overview: '', content: '',
+    bullets, keyTerms: [], formulas: [], table: null, examples: [], applications: [], causeEffect: '', keyTakeaway: '', beyondSource: [] };
+}
+// Sentences that talk about the notes instead of teaching anything.
+const FILLER = /^(?:in short,?\s*)?(?:this|the) (?:section|slide|part|page|lecture section|segment|overview)s?\b|^(?:it is (?:important|essential|crucial) to (?:note|understand|remember))|^(?:this (?:highlights|emphasi[sz]es|underscores|shows the importance))|^(?:understanding (?:this|these) (?:concepts?|points?) is (?:essential|important|crucial))/i;
+function stripFiller(text) {
+  return String(text || '').split(/\n{2,}/).map(p => splitSentences(p).filter(x => x.trim() && !FILLER.test(x.trim())).join(' ')).filter(p => p.trim()).join('\n\n');
+}
+
 /* "In short, this section discusses natural hazards." says nothing: drop it.
    A real summary keeps its words, minus a leading "In short," (the label
    already says it). */
 function tidyOverview(s) {
   if (!s || !s.overview) return;
   let o = String(s.overview).replace(/^\s*in short[,:]?\s*/i, '').trim();
-  if (/^(this|the) (section|slide|part|page)s? (discuss|cover|describ|explain|introduc|present|outline|focus|look|talk)/i.test(o)) o = '';
+  if (FILLER.test(o) || /^(this|the) (section|slide|part|page)s? (discuss|cover|describ|explain|introduc|present|outline|focus|look|talk)/i.test(o)) o = '';
   s.overview = o ? o.charAt(0).toUpperCase() + o.slice(1) : '';
 }
 
@@ -1320,6 +1369,25 @@ function tidyNoteFields(s) {
   return s;
 }
 
+/* The same point written in two sections (lab goals under two slides, the
+   grade split twice) is kept once, where it first appears. */
+function dedupeAcrossSections(sections) {
+  const said = [];
+  (sections || []).forEach(s => {
+    const body = t => norm(String(t || '').replace(/^\s*\*\*[^*]+\*\*\s*:?\s*/, ''));
+    s.bullets = (s.bullets || []).filter(b => {
+      const n = body(b); if (!n) return false;
+      if (said.some(x => x === n || nearDuplicate(x, n))) return false;
+      said.push(n); return true;
+    });
+    if (s.content) s.content = String(s.content).split(/\n{2,}/).map(p => splitSentences(p).filter(x => {
+      const n = norm(x); if (!n) return false;
+      if (n.length > 30 && said.some(y => y === n || nearDuplicate(y, n))) return false;
+      said.push(n); return true;
+    }).join(' ')).filter(p => p.trim()).join('\n\n');
+  });
+}
+
 function mergeNoteSections(sections) {
   const out = [];
   const pageSet = s => new Set(Array.isArray(s.pages) ? s.pages : []);
@@ -1330,7 +1398,7 @@ function mergeNoteSections(sections) {
     // Same pages, or the same heading on the next slides ("Atoms and
     // Elements" over three slides is one section, not three).
     const sameHeading = prev && norm(prev.heading || '') && norm(prev.heading || '') === norm(s.heading || '');
-    if (!prev || !(subset(a, b) || subset(b, a) || sameHeading)) { out.push(s); continue; }
+    if (!prev || prev.admin || s.admin || !(subset(a, b) || subset(b, a) || sameHeading)) { out.push(s); continue; }
     // Keep the first section's heading unless the other's covers more pages.
     const wider = b.size > a.size ? s : prev;
     const merged = Object.assign({}, prev);
@@ -1346,7 +1414,7 @@ function mergeNoteSections(sections) {
     const extraParas = String(s.content || '').split(/\n{2,}/).map(p =>
       splitSentences(p).filter(x => x.trim() && !said.some(y => nearDuplicate(y, x))).join(' ')
     ).filter(p => p.trim());
-    if (s.overview && !said.some(y => nearDuplicate(y, s.overview))) extraParas.unshift(s.overview);
+    if (s.overview && !FILLER.test(String(s.overview).trim()) && !said.some(y => nearDuplicate(y, s.overview))) extraParas.unshift(s.overview);
     merged.content = [prev.content].concat(extraParas).filter(x => String(x || '').trim()).join('\n\n');
     const allSaid = said.concat(splitSentences(extraParas.join(' ')));
     merged.bullets = uniqueBy([].concat(prev.bullets || [], (s.bullets || []).filter(x => !allSaid.some(y => nearDuplicate(y, x)))), x => x);
@@ -1503,5 +1571,5 @@ module.exports = { capItems, tidyNoteFields, splitSentences, tidyOverview, group
   AI_ERRORS, noteAiError, isFatalAiError,
   runGrounded, toPages, chunkPages, coveredBy, norm, fragmentsOf, contentWords,
   balanceAnswers, mergeNoteSections, checkAgainstSource, pagesForClaims, remapLetters,
-  makeMeter, usageCost, mapKeyFor, MAP_VERSION, rescueMissedLines,
+  makeMeter, usageCost, mapKeyFor, MAP_VERSION, rescueMissedLines, isAdminConcept, stripFiller,
 };

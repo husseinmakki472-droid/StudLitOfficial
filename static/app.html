@@ -319,6 +319,17 @@ body{letter-spacing:-.006em;font-weight:500}
 .notes-toolbar-btn:hover{background:rgba(124,92,252,0.15);color:rgba(240,239,255,0.9)}
 .notes-toolbar-btn.active{background:rgba(124,92,252,0.25);color:#b06ef3}
 .notes-toolbar-sep{width:1px;height:18px;background:rgba(255,255,255,0.1);margin:0 4px;flex-shrink:0}
+.notes-admin-wrap{margin:8px 0 28px;border:1px solid rgba(255,255,255,.1);border-radius:16px;background:rgba(255,255,255,.02)}
+.notes-admin-wrap>summary{cursor:pointer;list-style:none;padding:14px 18px;font-weight:700;font-size:14px;color:var(--text,#f0efff);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.notes-admin-wrap>summary::-webkit-details-marker{display:none}
+.notes-admin-wrap>summary::before{content:'▸';color:var(--accent,#7c5cfc);transition:transform .15s}
+.notes-admin-wrap[open]>summary::before{transform:rotate(90deg)}
+.notes-admin-wrap>summary span{font-weight:500;font-size:12.5px;color:var(--text3,rgba(240,239,255,.5))}
+.notes-admin-wrap .notes-editor-section{margin:0;padding-top:0}
+.notes-admin-wrap .notes-editable-heading{display:none}
+.notes-admin-wrap .notes-editable-content{font-size:13.5px}
+[data-theme="light"] .notes-admin-wrap{border-color:rgba(0,0,0,.1);background:rgba(0,0,0,.02)}
+[data-theme="light"] .notes-admin-wrap>summary{color:#16151f}
 .notes-editor-section{position:relative;margin-bottom:28px;padding:14px 16px;border:1px solid transparent;border-radius:20px;transition:border-color .18s,background .18s}
 .notes-editor-section:hover{border-color:rgba(124,92,252,0.2);background:rgba(124,92,252,0.03)}
 .notes-editor-section:focus-within{border-color:rgba(124,92,252,0.35);background:rgba(124,92,252,0.05)}
@@ -2424,6 +2435,7 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 /* ── PDF pages ── every page drawn, scrolled as one document ── */
 .pdf-pages{display:flex;flex-direction:column;gap:14px;padding:4px}
 .pdf-meta{font-size:11.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:rgba(240,239,255,0.4);padding:2px 2px 6px}
+.sl-content-note{font-size:12.5px;color:var(--text3,rgba(240,239,255,.5));padding:10px 14px;margin:0 0 12px;border:1px dashed rgba(255,255,255,.14);border-radius:10px}
 .pdf-loading{padding:48px 20px;text-align:center;font-size:13.5px;font-weight:600;color:rgba(240,239,255,0.45)}
 .pdf-page{position:relative;border-radius:10px;overflow:hidden;background:rgba(255,255,255,0.05);box-shadow:0 2px 14px rgba(0,0,0,.28)}
 .pdf-page.drawn{background:#fff}
@@ -6796,7 +6808,7 @@ function slDeleteSetUndo(id){
     studySets.splice(Math.min(i,studySets.length),0,set);saveSets();try{renderSets();}catch(e){}try{renderSlSets();}catch(e){}
   },8000);
 }
-function deleteSet(id){if(!confirm('Delete this study set?'))return;studySets=studySets.filter(s=>s.id!==id);saveSets();renderSets();try{renderSlSets();}catch(e){}}
+function deleteSet(id){if(!confirm('Delete this study set?'))return;try{const d=studySets.find(s=>s.id===id);if(d)slFilesDelete((d.sessions||[]).map(x=>x.id));}catch(e){}studySets=studySets.filter(s=>s.id!==id);saveSets();renderSets();try{renderSlSets();}catch(e){}}
 function updateSaveSelect(){}  // no-op: replaced by modal
 
 function openSaveModal() {
@@ -6830,11 +6842,53 @@ function closeSaveModal() {
   document.getElementById('saveModal').classList.remove('open');
 }
 
+/* ── Original files, kept on this device ──────────────────────────────────
+   A saved set used to forget its files, so reopening it later showed only the
+   text that was read out of them. The originals (the PDF itself, photos, the
+   Word layout) are now kept in this browser's IndexedDB under the session id,
+   and put back when the set is opened, so Content always shows the real file.
+   They stay on this device: on another device Content falls back to the text. */
+let _slFileDb=null;
+function slFileDb(){
+  if(_slFileDb)return _slFileDb;
+  _slFileDb=new Promise((res,rej)=>{try{const r=indexedDB.open('studlit-files',1);r.onupgradeneeded=()=>r.result.createObjectStore('sess');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}catch(e){rej(e);}});
+  _slFileDb.catch(()=>{_slFileDb=null;});
+  return _slFileDb;
+}
+async function slFilesSave(sessId,files){
+  try{
+    const keep=(files||[]).filter(f=>f&&!f.reading&&(f.blobUrl||f.imageData||f.htmlContent||f.textContent||f._file));
+    if(!keep.length)return;
+    const recs=[];
+    for(const f of keep){
+      const r={name:f.name,type:f.type,icon:f.icon,mimeType:f.mimeType||'',imageData:f.imageData||null,htmlContent:f.htmlContent||null,textContent:f.textContent||null};
+      try{if(f.blobUrl)r.blob=await fetch(f.blobUrl).then(x=>x.blob());}catch(e){}
+      recs.push(r);
+    }
+    const db=await slFileDb();
+    await new Promise((res,rej)=>{const t=db.transaction('sess','readwrite');t.objectStore('sess').put(recs,String(sessId));t.oncomplete=res;t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error);});
+  }catch(e){console.warn('Could not keep the original files on this device:',e);}
+}
+async function slFilesLoad(sessId){
+  try{
+    const db=await slFileDb();
+    const recs=await new Promise(res=>{const t=db.transaction('sess','readonly');const q=t.objectStore('sess').get(String(sessId));q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null);});
+    if(!Array.isArray(recs))return [];
+    return recs.map(r=>{const f={name:r.name,type:r.type,icon:r.icon,mimeType:r.mimeType};
+      if(r.imageData)f.imageData=r.imageData;if(r.htmlContent)f.htmlContent=r.htmlContent;if(r.textContent)f.textContent=r.textContent;
+      if(r.blob)f.blobUrl=URL.createObjectURL(r.blob);return f;});
+  }catch(e){return [];}
+}
+async function slFilesDelete(ids){
+  try{const db=await slFileDb();const t=db.transaction('sess','readwrite');(ids||[]).forEach(id=>t.objectStore('sess').delete(String(id)));}catch(e){}
+}
 function buildSessionData() {
   const wzView = document.getElementById('wzResultView');
   const isWizard = wzView && wzView.style.display !== 'none';
+  const sid = Date.now().toString();
+  slFilesSave(sid, uploadedFiles);
   return {
-    id: Date.now().toString(),
+    id: sid,
     topic: lastResult.topic,
     modes: lastResult.modes,
     html: lastResult.html,
@@ -6877,6 +6931,16 @@ function loadSession(sid, ssid) {
   if (!sess) return;
   wzResultTabs = {};
   activeSetContext = { setId: sid, sessionId: ssid, setName: set.name };
+  // The previous set's files must not show under this one; this set's own
+  // originals come back from the device a moment later.
+  uploadedFiles = [];
+  slFilesLoad(ssid).then(fs => {
+    if (!fs.length || !activeSetContext || activeSetContext.sessionId !== ssid) return;
+    uploadedFiles = fs;
+    try { renderContentPanel(); } catch (e) {}
+    const on = document.querySelector('#wzResultSidebar .wz-sidebar-item.active');
+    if (on && on.dataset.mode === '__content__') wzShowTab('__content__');
+  });
   switchTab('workspace');
   switchWsTab('create');
   lastResult = { topic: sess.topic, modes: sess.modes, html: sess.html };
@@ -7748,14 +7812,19 @@ function renderNotesHTML(topic, d){
     table: s.table || null,
     figure: s.figure || null,
     topic: s.topic || '',
+    admin: !!s.admin,
   }));
 
   // Topic headings: a new one wherever the topic changes, so 200 slides read
   // as a handful of chapters with their sections underneath.
   const sHtml=sections.map((s,i)=>{
     const innerHtml=notesEditableHTML(s);
-    const topicHead=(s.topic&&(i===0||s.topic!==(sections[i-1]||{}).topic))?'<h2 class="notes-topic">'+escHtml(s.topic)+'</h2>':'';
-    return topicHead+`<div class="notes-editor-section" data-idx="${i}" style="animation-delay:${i*.05}s"><button class="notes-section-del" onclick="notesDeleteSection(this)" title="Delete section">✕</button><div class="notes-editable-heading" contenteditable="true" spellcheck="true" data-placeholder="Section heading…">${escHtml(s.heading||'')}</div>${notesOverviewHTML(s)}${notesFigureHTML(s)}<div class="notes-editable-content" contenteditable="true" spellcheck="true" data-placeholder="Write your notes here…">${innerHtml}</div>${notesFormulasHTML(s)}${notesTableHTML(s)}${notesExtrasHTML(s)}</div>`;
+    const topicHead=(!s.admin&&s.topic&&(i===0||s.topic!==(sections[i-1]||{}).topic))?'<h2 class="notes-topic">'+escHtml(s.topic)+'</h2>':'';
+    /* Course logistics (dates, grading, contacts) sit in one folded box at
+       the end, so the subject itself is what the notes are about. */
+    const adminOpen=s.admin?'<details class="notes-admin-wrap"><summary>Course info <span>dates, grading, policies and contacts</span></summary>':'';
+    const adminClose=s.admin?'</details>':'';
+    return topicHead+adminOpen+`<div class="notes-editor-section${s.admin?' notes-admin':''}" data-idx="${i}" style="animation-delay:${i*.05}s"><button class="notes-section-del" onclick="notesDeleteSection(this)" title="Delete section">✕</button><div class="notes-editable-heading" contenteditable="true" spellcheck="true" data-placeholder="Section heading…">${escHtml(s.heading||'')}</div>${notesOverviewHTML(s)}${notesFigureHTML(s)}<div class="notes-editable-content" contenteditable="true" spellcheck="true" data-placeholder="Write your notes here…">${innerHtml}</div>${notesFormulasHTML(s)}${notesTableHTML(s)}${notesExtrasHTML(s)}</div>`+adminClose;
   }).join('');
   const toolbar=`<div class="notes-toolbar"><button class="notes-toolbar-btn" onclick="notesFormat('bold')" title="Bold"><b>B</b></button><button class="notes-toolbar-btn" onclick="notesFormat('italic')" title="Italic"><i>I</i></button><button class="notes-toolbar-btn" onclick="notesFormat('underline')" title="Underline"><u>U</u></button><button class="notes-toolbar-btn" onclick="notesFormat('strikeThrough')" title="Strikethrough"><s>S</s></button><div class="notes-toolbar-sep"></div><button class="notes-toolbar-btn" onclick="notesFormat('insertUnorderedList')" title="Bullet list">• List</button><button class="notes-toolbar-btn" onclick="notesFormat('insertOrderedList')" title="Numbered list">1. List</button><div class="notes-toolbar-sep"></div><button class="notes-toolbar-btn" onclick="notesFormat('removeFormat')" title="Clear formatting">✕ Format</button><div class="notes-toolbar-sep" style="margin-left:auto"></div><button class="notes-toolbar-btn" onclick="notesCopyAll()" title="Copy all notes">⎘ Copy</button></div>`;
   return`${resultHeader('notes',t,[{text:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 2v20M12 7h4M12 11h4"/></svg> Study Notes',accent:true},{text:'Editable'}])}<div id="notesEditorBody" data-topic="${escHtml(t)}">${toolbar}${sHtml}<button class="notes-add-section-btn" onclick="notesAddSection()">＋ Add Section</button></div>`;
@@ -11939,7 +12008,11 @@ function wzShowTab(mode) {
     const tabsHtml = viewable.map((f, i) =>
       `<button class="content-file-tab${i===window._wzContentIdx?' active':''}" onclick="window._wzContentIdx=${i};wzShowTab('__content__')">${slIco(f.icon)||'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>'} ${escHtml(f.name.length>20?f.name.slice(0,18)+'…':f.name)}</button>`
     ).join('');
-    const previewHtml = viewable.length ? _renderFilePreview(viewable[window._wzContentIdx]) : '';
+    // No original file on this device (an older set, or opened on another
+    // device): show the text that was read from it rather than a blank page.
+    const previewHtml = viewable.length ? _renderFilePreview(viewable[window._wzContentIdx])
+      : '<div class="sl-content-note">The original file isn\'t saved on this device, so here is the text StudLit read from it.</div>'
+        + _renderFilePreview({ name: (lastResult && lastResult.topic) || 'Your file', textContent: wzFullContent });
     const html = `<div class="wz-content-viewer"><div class="wz-content-tabs">${tabsHtml}</div><div class="wz-content-viewer-body">${previewHtml}</div></div>`;
     main.innerHTML = html;
     _mountPendingPreviews();
