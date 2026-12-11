@@ -386,9 +386,10 @@ function coveredBy(concept, items, idOnly) {
 async function runGrounded(o) {
   const meter = o.meter || makeMeter();
   const call = makeCaller(o.apiKey, meter);
-  // 12 at once: a 295-page upload finished in 11.8 minutes at 8 with no rate
-  // limiting; more headroom matters more than the extra burst. 429s back off.
-  const limit = makeLimiter(12);
+  // 24 at once. The account allows 2M tokens and 5,000 requests a minute on
+  // gpt-4o-mini; a big upload at 24 uses well under half of that, so two
+  // big uploads at the same moment still fit. 429s back off and retry.
+  const limit = makeLimiter(24);
   const want = new Set(o.modes);
   const lang = o.langInstr || '';
   const progressOut = o.progress || (async () => {});
@@ -1740,7 +1741,7 @@ async function checkAgainstSource({ apiKey, files, claims, hardStop, langInstr, 
   const meter = sharedMeter || makeMeter();
   if (hardStop) meter.hardStop = hardStop;
   const call = makeCaller(apiKey, meter);
-  const limit = makeLimiter(8);
+  const limit = makeLimiter(16);
   const byId = new Map(pages.map((p, i) => [p.id, Object.assign(p, { order: i })]));
   const pageText = {
     contextFor(ids, spread, maxChars) {
