@@ -413,6 +413,20 @@ const MODE_UNITS = {
 // A single chat turn, as a fraction of one generation.
 const CHAT_UNITS = 0.2;
 
+// The free plan counts generations, not cost. The home page promises
+// "AI study sets — 4 to try", and charging free students the Pro cost weights
+// made the default set (notes 2 + quiz 4 + flashcards 1) cost 7 of their 4, so
+// a brand-new student's first set was refused. On the free plan every study
+// set, podcast or graded paper is one of the four, whatever modes it has.
+// Chat turns cost nothing there: a fractional balance such as 3.2 shows as
+// "1 left" and then refuses the next set. guard() still rate-limits chat.
+// Pro keeps the weights, against its monthly allowance.
+function chargeFor(o, isPro) {
+  const weighted = o.units || unitsFor(o.modes);
+  if (isPro) return weighted;
+  return weighted < 1 ? 0 : 1;
+}
+
 function unitsFor(modes) {
   if (!Array.isArray(modes) || !modes.length) return 1;
   return modes.reduce((sum, m) => sum + (MODE_UNITS[m] || 1), 0);
@@ -448,14 +462,20 @@ async function requirePlan(event, headers, opts) {
       }),
     };
   }
+  return requirePlanForUser(user, headers, o);
+}
 
+// The part of the gate that runs once the signed-in user is known. Split out
+// so the allowance rules can be tested without a live Supabase session.
+async function requirePlanForUser(user, headers, opts) {
+  const o = opts || {};
   const ent = entitlement(user);
 
   if (o.charge === false) {
     return { ok: true, user, ent, usage: null };
   }
 
-  const units = o.units || unitsFor(o.modes);
+  const units = chargeFor(o, ent.isPro);
   if (!ent.isPro) {
     // Free generations are per person: throwaway inboxes get none, and
     // accounts that share one Gmail inbox (dots, +tags) share one allowance.
@@ -468,6 +488,8 @@ async function requirePlan(event, headers, opts) {
       };
     }
     await identity.registerUser(user);
+    // Chat on the free plan is not one of the four (see chargeFor).
+    if (units === 0) return { ok: true, user, ent, usage: null, units: 0 };
   }
   const usage = await consume(user.id, ent.isPro, units, o.idemKey);
 
@@ -500,7 +522,7 @@ async function requirePlan(event, headers, opts) {
   return { ok: true, user, ent, usage, units };
 }
 
-module.exports = { isOwner,
+module.exports = { isOwner, requirePlanForUser, chargeFor,
   getUser, entitlement, requirePlan, consume, refund, peekUsage, podcastUsage, recordPodcast, PODCASTS_PER_MONTH, unitsFor,
   configured, admin, monthKey,
   FREE_GENERATIONS, PRO_MONTHLY_UNITS, TRIAL_DAYS, MODE_UNITS, CHAT_UNITS,

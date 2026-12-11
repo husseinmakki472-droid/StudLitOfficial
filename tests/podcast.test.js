@@ -56,7 +56,11 @@ const { handler, splitSections } = require(fn('podcast-background'));
   assert.strictEqual(new Set(firstPages).size, n, 'each part has its own section');
   const lastPage = Number((lecture.match(/\[Page (\d+)\]/g) || []).pop().replace(/\D/g, ''));
   assert.ok(writes[n - 1].includes('[Page ' + lastPage + ']'), 'last part reaches the last page');
-  assert.ok(writes.every((w) => w.length < lecture.length / 2), 'parts do not each get the whole lecture');
+  // Measured in pages, not characters: each part's prompt also carries the
+  // instructions and its section's slide titles, which on a short test lecture
+  // is a large share of the length without being any of the lecture.
+  const pageCount = (t) => (t.match(/\[Page \d+\]/g) || []).length;
+  assert.ok(writes.every((w) => pageCount(w) < lastPage / 2), 'parts do not each get the whole lecture');
   assert.ok(/recap/i.test(writes[n - 1]), 'last part ends with a recap');
   process.stdout.write('podcast: all passed (' + n + ' sections, last page ' + lastPage + ')\n');
 })().catch((e) => { process.stderr.write(String(e.stack || e) + '\n'); process.exit(1); });

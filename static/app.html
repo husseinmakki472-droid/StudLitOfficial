@@ -7159,7 +7159,7 @@ async function _runStudyJobRaw(payload, onProgress, onPartial){
     }
   }catch(e){ started = false; }
 
-  if(!started) return studySyncFetch(payload);
+  if(!started) return studySyncFetch(Object.assign({},payload,{requestId}));
   slPendingJobSave(requestId, payload);
 
   const deadline = Date.now() + STUDY_POLL_TIMEOUT;
@@ -7189,7 +7189,7 @@ async function _runStudyJobRaw(payload, onProgress, onPartial){
       pollErrors = 0;
     }catch(e){
       // Transient network blips shouldn't kill a 10-minute job.
-      if(++pollErrors >= 5) return lastPartial || studySyncFetch(payload);
+      if(++pollErrors >= 5) return lastPartial || studySyncFetch(Object.assign({},payload,{requestId}));
       continue;
     }
     if(!st) continue;
@@ -7205,7 +7205,7 @@ async function _runStudyJobRaw(payload, onProgress, onPartial){
 
     // Never claimed the job — the background function isn't running. Don't wait.
     if(!everStarted && Date.now() - startedAt > NEVER_STARTED_MS){
-      return studySyncFetch(payload);
+      return studySyncFetch(Object.assign({},payload,{requestId}));
     }
 
     // Alive but frozen: no new progress text and no new modes for minutes.
@@ -7213,7 +7213,7 @@ async function _runStudyJobRaw(payload, onProgress, onPartial){
       Object.keys((st.partial && st.partial.results) || {}).sort().join(',');
     if(signature !== lastSignature){ lastSignature = signature; lastChange = Date.now(); }
     else if(Date.now() - lastChange > STALL_MS){
-      return lastPartial || studySyncFetch(payload);
+      return lastPartial || studySyncFetch(Object.assign({},payload,{requestId}));
     }
     if(st.partial && st.partial.results){
       lastPartial = st.partial;
