@@ -605,8 +605,12 @@ async function runGrounded(o) {
   const conceptById = new Map(concepts.map(c => [c.id, c]));
   // A deck and a quiz a student can finish, whatever the file's size: about
   // 0.8 cards and 0.6 questions per page (266 pages → ~210 / ~160).
+  // Flashcards also get one card per core point, so studying only the deck
+  // covers 90%+ of the file (a 62-page lecture with 177 core points used to
+  // stop at 50 cards, about 40%). Capped at 300 so a huge file stays finishable.
+  const coreCount = concepts.filter(c => c.importance === 'core').length;
   const capFor = mode => mode === 'flashcards'
-    ? Math.max(30, Math.min(250, Math.round(pages.length * 0.8)))
+    ? Math.max(30, Math.min(300, Math.max(Math.round(pages.length * 0.8), coreCount)))
     : Math.max(20, Math.min(180, Math.round(pages.length * 0.6)));
 
   // Groups of consecutive concepts — what one generation call works from.
