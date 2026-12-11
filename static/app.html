@@ -7273,7 +7273,12 @@ async function regenerateMode(mode) {
     if (isWizard) {
       wzResultTabs[mode] = html;
       if (data.coverage) setTimeout(() => slAttachCoverage(data.coverage), 0);
-      wzBuildSidebar(Object.keys(wzResultTabs));
+      // Keep every mode in the menu, including ones still generating —
+      // rebuilding from finished tabs only made the pending ones vanish.
+      wzSelectedMethods.add(mode);
+      const _all = [...new Set([...Object.keys(wzResultTabs), ...wzSelectedMethods])];
+      wzBuildSidebar(_all);
+      _all.forEach(m => { if (wzResultTabs[m]) wzMarkTabLoaded(m); });
       wzShowTab(mode);
     } else {
       // Legacy view: replace resultArea content with regenerated mode
@@ -12174,7 +12179,7 @@ function wzPickMethod(mode) {
   if (mode === 'podcast') {
     wzSelectedMethods.add('podcast');
     wzResultTabs.podcast = undefined;
-    wzBuildSidebar(Object.keys(wzResultTabs));
+    { const _all = [...new Set([...Object.keys(wzResultTabs), ...wzSelectedMethods])]; wzBuildSidebar(_all); _all.forEach(m => { if (wzResultTabs[m]) wzMarkTabLoaded(m); }); }
     document.querySelectorAll('#wzResultSidebar .wz-sidebar-item').forEach(el => el.classList.toggle('active', el.dataset.mode === 'podcast'));
     slPodcastMake({ topic: (lastResult && lastResult.topic) || '', context: wzFullContent || '' });
     return;
