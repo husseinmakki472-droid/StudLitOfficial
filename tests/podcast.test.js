@@ -60,3 +60,15 @@ const { handler, splitSections } = require(fn('podcast-background'));
   assert.ok(/recap/i.test(writes[n - 1]), 'last part ends with a recap');
   process.stdout.write('podcast: all passed (' + n + ' sections, last page ' + lastPage + ')\n');
 })().catch((e) => { process.stderr.write(String(e.stack || e) + '\n'); process.exit(1); });
+
+// Skipped-slide check: biomes must be flagged when the script never says them,
+// generic words like "Earth" don't count, and dates are never flagged.
+{
+  const { missedTitles } = require('../netlify/functions/podcast-background.js');
+  const lines = [{ speaker: 'Alex', text: 'Primary succession starts on bare rock on Earth, with lichens.' }];
+  const m = missedTitles(["Earth's Biomes", '1) Tundra', 'Primary succession', 'September 25, 2023', 'Image 1'], lines);
+  if (m.join('|') !== "Earth's Biomes|1) Tundra") throw new Error('missedTitles wrong: ' + m.join('|'));
+  const ok = missedTitles(["Earth's Biomes"], [{ speaker: 'Jordan', text: 'There are ten major terrestrial biomes.' }]);
+  if (ok.length) throw new Error('biomes said but still flagged');
+  process.stdout.write('podcast missedTitles ok\n');
+}

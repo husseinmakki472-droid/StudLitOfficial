@@ -21,11 +21,12 @@ const { usageCost } = require('./lib/grounded');
 const HOSTS = { Alex: 'onyx', Jordan: 'nova' };
 const TARGET_WORDS = 1400;            // about 7 minutes of speech
 // A long lecture gets an episode sized to it, within a cost limit: about one
-// word of script per 35 characters of lecture, from 1,800 words (9 to 10
-// minutes, ~$0.17) up to 2,400 (about 13 minutes, ~$0.21). Voices are almost
+// word of script per 35 characters of lecture, from 1,600 words up to 2,100,
+// plus a few short lines for any slide topic a part skipped (so a big
+// lecture lands around 12 to 14 minutes, ~$0.20 to $0.25). Voices are almost
 // all of the cost, so this limit is what keeps a podcast cheap.
-const LONG_MIN_WORDS = 1800;
-const LONG_MAX_WORDS = 2400;
+const LONG_MIN_WORDS = 1600;
+const LONG_MAX_WORDS = 2100;
 const CHARS_PER_WORD_OF_SCRIPT = 35;
 const SECTION_CHARS = 12000;          // one part of the episode per ~12,000 characters of lecture
 const MAX_SECTIONS = 8;
@@ -89,6 +90,28 @@ function slideTitles(text, max) {
     out.push(t);
   }
   return out;
+}
+
+// Which slide titles a written part never touches. A title counts as covered
+// when one of its distinctive words (5+ letters, not a generic word like
+// "earth" or "example") shows up in the script. Titles with no distinctive
+// word, or that look like dates or admin notes, are never flagged.
+const GENERIC = new Set(('about above after again their there these those which where while with without would could should between through during under other another every each first second third ' +
+  'chapter slide slides figure image table page continued example examples review summary introduction overview part section lecture today ' +
+  'earth earths environment environmental human humans natural nature system systems process processes major types important science scientific personal perspective story behind certificate').split(' '));
+function titleKeys(title) {
+  return (String(title).toLowerCase().match(/[a-z][a-z\-]{4,}/g) || [])
+    .filter((w) => !GENERIC.has(w))
+    .map((w) => w.replace(/(ies|es|s|ing|ed)$/, '').slice(0, 7))
+    .filter((w) => w.length >= 4);
+}
+function missedTitles(titles, lines) {
+  const said = (lines || []).map((l) => l.text).join(' ').toLowerCase();
+  return (titles || []).filter((t) => {
+    if (/\b(19|20)\d\d\b/.test(t)) return false;
+    const k = titleKeys(t);
+    return k.length && !k.some((w) => said.includes(w));
+  });
 }
 
 function podStore() { return blobStore('podcasts'); }
@@ -209,12 +232,19 @@ const handler = async (event) => {
           : 'This is the LAST part (recap): end with a one-line sign-off.')
         : 'This is a middle part: carry on naturally from the previous part.';
       const material_i = long ? 'STUDY MATERIAL FOR THIS PART (section ' + (i + 1) + ' of ' + parts.length + '):\n' + sections[i] + '\n\nTOPIC: ' + (topic || 'the lecture') : src;
+      const titles = long ? slideTitles(sections[i]) : [];
+      // Long lectures: each part is told what its neighbours cover so it
+      // doesn't repeat them (one episode went over geology, disturbances and
+      // extinction twice each).
+      const others = long ? parts.map((x, j) => j === i ? null : (j + 1) + '. ' + x.heading +
+        (Math.abs(j - i) === 1 && slideTitles(sections[j], 8).length ? ' (' + slideTitles(sections[j], 8).join(', ') + ')' : '')).filter(Boolean) : [];
       const msg = material_i + '\n\nEPISODE PLAN: ' + parts.map((x, j) => (j + 1) + '. ' + x.heading).join(' | ') +
         '\n\nWRITE PART ' + (i + 1) + ' of ' + parts.length + ': ' + part.heading +
         '\nCover: ' + ((part.points || []).join('; ') || part.heading) +
-        (long ? '\nCover the main ideas of this whole section, not just its first pages.' : '') +
-        (long && slideTitles(sections[i]).length ? '\nSlides in this section, in order: ' + slideTitles(sections[i]).join(' | ') +
-          '\nMention every one of these topics at least briefly (group related slides together); spend more time on the big ideas.' : '') +
+        (long ? '\nCover the main ideas of this whole section, not just its first pages. Talk ONLY about what is in this part\'s study material.' +
+          '\nOther parts already cover these, so do not explain them again here: ' + others.join(' | ') : '') +
+        (titles.length ? '\nREQUIRED CHECKLIST: slides in this section, in order: ' + titles.join(' | ') +
+          '\nEvery slide topic must be named out loud at least once (skip only dates or admin notes). Group related slides; spend more time on the big ideas.' : '') +
         '\nLength: about ' + each + ' words, at least ' + Math.round(each / 22) + ' turns. ' + role;
       const r = await openai('chat/completions', {
         model: 'gpt-4o-mini', max_tokens: 2500, temperature: 0.7,
@@ -224,7 +254,30 @@ const handler = async (event) => {
       cost += usageCost('gpt-4o-mini', r.usage);
       let p = {};
       try { p = JSON.parse(r.choices[0].message.content || '{}'); } catch (e) {}
-      return cleanLines(p.lines);
+      let out = cleanLines(p.lines);
+      // Check the checklist: if slide topics were skipped, write a few short
+      // lines for just those and slot them in (before the recap in the last part).
+      const missed = missedTitles(titles, out).slice(0, 6);
+      if (long && missed.length && out.length) {
+        try {
+          const fx = await openai('chat/completions', {
+            model: 'gpt-4o-mini', max_tokens: 900, temperature: 0.6,
+            response_format: { type: 'json_object' },
+            messages: [{ role: 'system', content: SCRIPT_SYSTEM }, { role: 'user', content:
+              material_i + '\n\nThe hosts skipped these slides from this section: ' + missed.join(' | ') +
+              '\nWrite a short stretch that continues the conversation and covers ONLY these, one or two short lines each (about 25 words a line), using what the material says about them. Skip any that are just dates, names of people or admin notes. No welcome, no wrap-up, no sign-off.' }],
+          }, apiKey);
+          cost += usageCost('gpt-4o-mini', fx.usage);
+          let q = {};
+          try { q = JSON.parse(fx.choices[0].message.content || '{}'); } catch (e) {}
+          const extra = cleanLines(q.lines).slice(0, missed.length * 2 + 1);
+          if (extra.length) {
+            const at = last ? Math.max(0, out.length - 5) : out.length;
+            out = out.slice(0, at).concat(extra, out.slice(at));
+          }
+        } catch (e) { /* the part still stands without the extra lines */ }
+      }
+      return out;
     });
     const lines = [].concat.apply([], written);
     if (lines.length < 4) throw new Error('Script came back empty');
@@ -276,4 +329,4 @@ const handler = async (event) => {
   }
 };
 
-module.exports = { splitSections, slideTitles, handler, cleanLines };
+module.exports = { splitSections, slideTitles, missedTitles, handler, cleanLines };
