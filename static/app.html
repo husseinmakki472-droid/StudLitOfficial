@@ -3774,7 +3774,7 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
     <div class="sl-input-panel" id="panelPodcast">
       <div class="sl-panel-card">
         <div class="pod-heading"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10a7 7 0 0 1-14 0M12 17v5"/></svg> AI Podcast</div>
-        <div class="pod-sub">Type a topic and two hosts will talk you through it in a 10-minute episode. To make one from your lecture, upload it and add Podcast to the study set.</div>
+        <div class="pod-sub">Type a topic and two hosts will talk you through it in a 5 to 10 minute episode. To make one from your lecture, upload it and add Podcast to the study set.</div>
         <textarea class="pod-topic-input" id="podcastTopicInput" placeholder="e.g. The French Revolution, how photosynthesis works, machine learning basics…" maxlength="1000"></textarea>
         <div class="pod-style-label" hidden>Style</div>
         <div class="pod-styles" hidden>
@@ -6386,7 +6386,7 @@ function slExamDialog(editId,presetFolder){
     '<label class="sl-ex-field"><span>When is it?</span><input type="date" id="slExDate" min="'+tomorrow+'"></label>'+
     '<label class="sl-ex-field"><span>What’s on it?</span><textarea id="slExAbout" rows="5" maxlength="12000" placeholder="e.g. Ecology final, Lectures 17–22: community ecology, succession, biodiversity. Lecture 20 is worth 30%. Multiple choice and short answer."></textarea></label>'+
     '<div class="sl-ex-tip">Tip: list the lectures, chapters or topics, and anything worth more. The more detail, the better your plan.</div>'+
-    '<div class="sl-ex-ol-row"><button type="button" class="sl-ex-ol-up">Upload exam outline</button><input type="file" id="slExOutlineFile" accept=".pdf,.docx,.txt,.md,image/*" hidden><span class="sl-ex-ol-status" role="status"></span></div>'+
+    '<div class="sl-ex-ol-row"><button type="button" class="sl-ex-ol-up">Upload exam outline</button><input type="file" id="slExOutlineFile" accept=".pdf,.docx,.txt,.md" hidden><span class="sl-ex-ol-status" role="status"></span></div>'+
     '<div class="sl-ex-row2"><label class="sl-ex-field"><span>Study time a day</span><select id="slExMinutes"><option value="30">30 min</option><option value="60">1 hour</option><option value="90">1.5 hours</option><option value="120">2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option></select></label>'+
     '<label class="sl-ex-field"><span>Folder <i>(optional)</i></span><select id="slExFolder"><option value="">No folder</option></select></label></div>'+
     '<label class="sl-ex-field"><span>Name <i>(optional)</i></span><input type="text" id="slExName" maxlength="60" placeholder="e.g. Ecology final"></label>'+
@@ -6815,6 +6815,7 @@ async function _runStudyJobRaw(payload, onProgress, onPartial){
   }catch(e){ started = false; }
 
   if(!started) return studySyncFetch(payload);
+  slPendingJobSave(requestId, payload);
 
   const deadline = Date.now() + STUDY_POLL_TIMEOUT;
   let pollErrors = 0;
@@ -7180,10 +7181,57 @@ let notesExtras = [];
    fetched: if the cited pages hold no real picture (logos and icons are too
    small to count), the section simply has none. Pictures are kept in this
    browser's storage; the saved notes hold only a marker for each one. */
+/* ── A study set keeps going if the page is refreshed or closed ──
+   The server finishes the job either way; the page only has to remember
+   which job to collect. On the next visit it checks for up to an hour,
+   then saves the set and says so. */
+const SL_PENDING_KEY='sl-pending-job';
+const SL_MY_JOBS=new Set();   // jobs this page started: it collects those itself
+function slPendingJobSave(requestId,payload){
+  SL_MY_JOBS.add(requestId);
+  try{const modes=(payload&&payload.modes)||[];if(!modes.length||(modes.length===1&&modes[0]==='solve'))return;
+    localStorage.setItem(SL_PENDING_KEY,JSON.stringify({requestId,at:Date.now(),modes,topic:String(payload.topic||'').slice(0,200),name:String(slGenTitle(payload.topic)||'').slice(0,120),owner:slSyncUid()||null}));}catch(e){}
+}
+function slPendingJobClear(){try{localStorage.removeItem(SL_PENDING_KEY);}catch(e){}}
+async function slResumePendingJob(){
+  let job=null;try{job=JSON.parse(localStorage.getItem(SL_PENDING_KEY)||'null');}catch(e){}
+  if(!job||!job.requestId||SL_MY_JOBS.has(job.requestId))return;
+  if(Date.now()-job.at>60*60*1000||(job.owner&&slSyncUid()&&job.owner!==slSyncUid())){slPendingJobClear();return;}
+  showInfoToast('Still making \u201c'+(job.name||'your study set')+'\u201d. It will be saved here when it\u2019s ready.');
+  const until=job.at+60*60*1000;
+  while(Date.now()<until){
+    let cur=null;try{cur=JSON.parse(localStorage.getItem(SL_PENDING_KEY)||'null');}catch(e){}
+    if(!cur||cur.requestId!==job.requestId)return;   // collected or replaced elsewhere
+    let st=null;try{st=await (await fetch('/.netlify/functions/study-status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId:job.requestId})})).json();}catch(e){}
+    if(st&&st.status==='done'&&st.data&&st.data.results){
+      slPendingJobClear();
+      const data=st.data,topic=data.topic||job.topic||'Study Set',tabs={};
+      Object.keys(data.results).forEach(m=>{try{tabs[m]=wzRenderMode(m,topic,data.results[m]);}catch(e){}});
+      if(!Object.keys(tabs).length)return;
+      const now=Date.now(),set={id:String(now),name:job.name||topic,desc:'',sessions:[{id:'s'+now,topic,modes:Object.keys(tabs).join('+'),html:'',tabs,date:now}]};
+      studySets.unshift(set);saveSets();try{renderSlSets();}catch(e){}try{renderSlSetsHome&&renderSlSetsHome();}catch(e){}
+      slActionToast('\u201c'+set.name+'\u201d is ready','Open',()=>slOpenSet(set.id),12000);
+      return;
+    }
+    if(st&&st.status==='error'){
+      slPendingJobClear();
+      showInfoToast('\u201c'+(job.name||'Your study set')+'\u201d didn\u2019t finish: '+(st.error||'something went wrong')+(st.refunded?' It didn\u2019t use a generation.':''));
+      return;
+    }
+    if(!st||st.status==='pending'){
+      // Nothing on the server after a while: the job never got going.
+      if(Date.now()-job.at>5*60*1000&&!st){slPendingJobClear();return;}
+    }
+    await new Promise(r=>setTimeout(r,5000));
+  }
+  slPendingJobClear();
+}
+document.addEventListener('DOMContentLoaded',()=>{setTimeout(()=>{try{slResumePendingJob();}catch(e){}},2500);});
 async function runStudyJob(...args){
   const files=uploadedFiles.slice();
   const tStart=Date.now();
-  const data=await _runStudyJobRaw(...args);
+  let data;
+  try{data=await _runStudyJobRaw(...args);}finally{slPendingJobClear();}
   const tServer=Date.now();
   // Kept for speed checks: how long each step took and the wait the student saw.
   try{window.slLastTiming={steps:(data&&data.coverage&&data.coverage.timing)||null,serverSeconds:data&&data.costs&&data.costs.seconds,waitSeconds:Math.round((tServer-tStart)/100)/10,figureSeconds:null,pages:files.reduce((n,f)=>n+(f&&f.pageCount||0),0),at:new Date().toISOString()};}catch(_){}
@@ -10818,11 +10866,29 @@ function slCheckDupe(){
   el.innerHTML='<div><b>You already made a study set from this file</b><span>“'+escHtml(hit.set.name)+'”. Opening it is instant and doesn\'t use a generation.</span></div>'+
     '<button onclick="loadSession(\''+hit.set.id+'\',\''+hit.ss.id+'\')">Open it</button>';
 }
+/* The picker shows what will really be made: a mode left selected that
+   has no card here (e.g. "podcast" after making one from the Podcast card)
+   is dropped, falling back to the default modes if nothing is left. */
+function slSyncMethodCards(root){
+  if(!root)return;
+  const cards=[...root.querySelectorAll('.wz-method-card')];
+  const modeOf=c=>c.dataset.mode||((c.getAttribute('onclick')||'').match(/'([a-z]+)'\)/)||[])[1];
+  const shown=new Set(cards.map(modeOf).filter(Boolean));
+  if(!shown.size)return;
+  [...wzSelectedMethods].forEach(m=>{if(!shown.has(m))wzSelectedMethods.delete(m);});
+  if(!wzSelectedMethods.size){
+    let dm=[];try{dm=JSON.parse(localStorage.getItem('sl-default-modes')||'[]');}catch(e){}
+    dm=dm.filter(m=>shown.has(m));
+    (dm.length?dm:['notes','quiz','flashcards'].filter(m=>shown.has(m))).forEach(m=>wzSelectedMethods.add(m));
+  }
+  cards.forEach(c=>c.classList.toggle('selected',wzSelectedMethods.has(modeOf(c))));
+}
 function wzGoStep2() {
   wzCloseModal();
   slCheckDupe();setTimeout(slCheckDupe,1500);setTimeout(slCheckDupe,5000);
   document.getElementById('slHomeView').style.display = 'none';
   const s2 = document.getElementById('slStep2View');
+  slSyncMethodCards(s2);
   s2.style.display = 'block';
   const inner = s2.querySelector('.sl-hero');
   if (inner) { inner.classList.remove('wz-view'); void inner.offsetWidth; inner.classList.add('wz-view'); }
@@ -10845,9 +10911,7 @@ function wzToggleMethod(el, mode) {
 }
 
 function wzOpenMethodModal() {
-  document.querySelectorAll('#wzModalGrid .wz-method-card').forEach(card => {
-    card.classList.toggle('selected', wzSelectedMethods.has(card.dataset.mode));
-  });
+  slSyncMethodCards(document.getElementById('wzModalGrid'));
   document.getElementById('wzMethodModal').classList.add('open');
   document.body.style.overflow = 'hidden';
 }
@@ -13049,7 +13113,7 @@ document.addEventListener('fullscreenchange', function() {
     <div class="wz-modal-title">Upload your lecture</div>
     <div class="wz-modal-sub">PDFs, PowerPoint slides, Word docs, notes or photos.</div>
     <button class="wz-drop" id="wzDrop" onclick="document.getElementById('wzFileInputModal').click()" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="event.preventDefault();this.classList.remove('over');wzHandleModalFiles({files:event.dataTransfer.files,value:''})"><span class="wz-drop-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg></span><b>Click to upload, or drag and drop</b><span>PDF, PowerPoint, Word, text or photos</span></button>
-    <button type="button" class="sl-paste-link" onclick="wzCloseModal();slOpenPanel('paste');setTimeout(()=>{const t=document.getElementById('pasteTextInput')||document.querySelector('#panelPaste textarea');if(t){t.scrollIntoView({block:'center'});t.focus();}},80)">or paste text instead</button>
+    <button type="button" class="sl-paste-link" onclick="wzCloseModal();if(!document.getElementById('panelPaste').classList.contains('open'))slOpenPanel('paste');setTimeout(()=>{const t=document.getElementById('pasteTextInput')||document.querySelector('#panelPaste textarea');if(t){t.scrollIntoView({block:'center'});t.focus();}},80)">or paste text instead</button>
     <div id="wzModalFileList"></div>
     <button class="wz-add-another-btn" id="wzAddAnother" onclick="document.getElementById('wzFileInputModal').click()">+ Add another file</button>
     <input type="file" id="wzFileInputModal" style="display:none" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.rtf,.odt,.txt,.md,.html,.htm,.xml,.json,.yaml,.yml,.py,.js,.ts,.jsx,.tsx,.java,.c,.cpp,.cs,.go,.rb,.php,.swift,.kt,.rs,.sh,.sql,image/*" multiple onchange="wzHandleModalFiles(this)">
