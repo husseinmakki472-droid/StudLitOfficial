@@ -503,6 +503,20 @@ body{letter-spacing:-.006em;font-weight:500}
 [data-theme="light"] .price-effective{color:rgba(15,14,26,0.5)}
 .pricing-divider{border:none;border-top:1px solid rgba(255,255,255,0.1);margin:24px 0}
 .pricing-features{list-style:none;text-align:left;display:flex;flex-direction:column;gap:12px;margin-bottom:28px}
+/* Phones: tighter pricing pop-up so the trial button shows without scrolling, even on small iPhones. */
+@media (max-width:640px){
+  #pricingModal .modal-box{padding:24px 20px 18px;max-height:calc(100dvh - 24px);overflow-y:auto}
+  #pricingModal .pricing-badge{margin-bottom:10px!important}
+  #pricingModal .pricing-name{margin-bottom:10px}
+  #pricingModal .billing-toggle{margin-bottom:12px}
+  #pricingModal .price-amount{font-size:50px;letter-spacing:-2px}
+  #pricingModal .price-effective{margin:-4px 0 8px}
+  #pricingModal .pricing-trial-note{margin-bottom:4px}
+  #pricingModal .pricing-divider{margin:12px 0!important}
+  #pricingModal .pricing-features{gap:8px;margin-bottom:16px!important}
+  #pricingModal .pricing-features li{font-size:13.5px}
+  #pricingModal > .modal-box > div:first-of-type{margin-bottom:8px!important}
+}
 .pricing-features li{display:flex;align-items:center;gap:10px;font-size:14px;color:rgba(240,239,255,0.6)}
 .pricing-features li::before{content:'✓';display:flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:10px;background:rgba(124,92,252,0.15);color:#7c5cfc;font-size:11px;font-weight:800;flex-shrink:0}
 .pricing-cancel-note{font-size:12px;color:rgba(240,239,255,0.35);margin-top:14px}
