@@ -1989,6 +1989,13 @@ LEADERBOARD PAGE
 .sg-hist{display:flex;justify-content:space-between;font-size:12px;padding:6px 0;border-bottom:1px solid var(--border);color:var(--text-2)}
 .sg-hist:last-child{border-bottom:none}
 .sg-empty{text-align:center;padding:22px 10px;color:var(--text-2);font-size:13px}
+.sg-tip{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);border-radius:12px;padding:9px 12px;font-size:12.5px;color:var(--text-2);margin-bottom:10px;line-height:1.5}
+.sg-tip b{color:var(--text)}
+.sg-tip.on{background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.3);justify-content:flex-start}
+.sg-tip.compact{margin:12px 0 0;font-size:11.5px}
+.sg-tip-btn{font-family:inherit;font-size:12px;font-weight:700;border:none;border-radius:9px;padding:7px 12px;cursor:pointer;background:linear-gradient(135deg,#f59e0b,#fbbf24);color:#1a1300;white-space:nowrap}
+.sg-live{width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;flex-shrink:0}
+@media (prefers-reduced-motion:no-preference){.sg-live{animation:sgPulse 2s ease-in-out infinite}}
 .sg-hours-card{background:var(--card-bg);border:1.5px solid var(--border);border-radius:20px;padding:16px;margin-bottom:14px}
 .sg-hours-card:empty{display:none}
 .sg-big{font-size:26px;font-weight:800;font-family:'Poppins',sans-serif}
@@ -12703,6 +12710,16 @@ function wzChatKeydown2(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault(
       startBlock();
     }
     save(); render();
+    try { if (typeof sgRefreshTimerHints === 'function') sgRefreshTimerHints(); } catch (e) {}
+  };
+  // For other parts of the page (study groups, hours card).
+  window.sltState = function () { return { running: !!S.running, phase: S.phase, workMins: S.workMins }; };
+  window.sltStartFocus = function () {
+    if (S.running && S.phase === 'work') { if (typeof showInfoToast === 'function') showInfoToast('Your focus timer is already running ⏱'); return; }
+    if (S.phase !== 'work') { S.running = false; S.endsAt = 0; _lastCredit = 0; S.phase = 'work'; S.remaining = phaseLen(); }
+    if (!S.running) window.sltToggle();
+    if (typeof showInfoToast === 'function') showInfoToast('Focus timer started: ' + S.workMins + ' min. Your study hours are counting ⏱');
+    try { if (typeof sgRefreshTimerHints === 'function') sgRefreshTimerHints(); } catch (e) {}
   };
   window.sltReset = function () {
     stopBlock();
@@ -13626,6 +13643,7 @@ function sgCreateScreen(){
     '<div class="sg-card"><div class="sg-field"><label for="sgName">Group name</label><input id="sgName" class="sg-input" maxlength="30" placeholder="e.g. BIOL 2111 Squad" value="'+escHtml(c.name)+'" oninput="SG.create.name=this.value"></div>'+
     '<div class="sg-field"><label>Icon</label><div class="sg-emos">'+SG_EMOJIS.map(function(e){return '<button type="button" class="'+(e===c.emoji?'on':'')+'" onclick="SG.create.emoji=\''+e+'\';sgCreateScreen()" aria-label="Icon '+e+'">'+e+'</button>';}).join('')+'</div></div>'+
     '<div class="sg-field"><label>How is the weekly winner decided?</label>'+['points','hours','both'].map(function(k){var m=SG_MODES[k];return '<button type="button" class="sg-opt'+(c.mode===k?' on':'')+'" onclick="SG.create.mode=\''+k+'\';sgCreateScreen()"><div class="ic2">'+m.ic+'</div><div><b>'+m.name+'</b><span>'+m.line+'</span></div></button>';}).join('')+'</div>'+
+    (c.mode!=='points'?'<div class="sg-tip">⏱ Study hours only count while the <b>focus timer</b> is running (timer button in the top bar). Everyone in the group needs to start it when they study.</div>':'')+
     '<button class="sg-btn" id="sgCreateBtn" onclick="sgCreate()">Create group</button><div class="sg-err" id="sgErr"></div>'+
     '<p class="sg-muted" style="text-align:center">You\'ll get a link to invite friends.</p></div>';
 }
@@ -13661,6 +13679,7 @@ async function sgJoinPrompt(code){
       '<div class="sg-card" style="text-align:center"><div class="sg-emo" style="margin:4px auto 10px;width:56px;height:56px;font-size:30px">'+escHtml(g.emoji)+'</div>'+
       '<div class="sg-gname" style="font-size:18px;white-space:normal">'+escHtml(g.name)+'</div><div class="sg-muted" style="margin:3px 0 12px">'+g.members+(g.members===1?' member':' members')+'</div>'+
       '<div class="sg-mode" style="text-align:left">'+m.ic+' <span><b>'+m.name+' challenge</b> — '+m.line.toLowerCase()+'</span></div>'+
+      (g.mode!=='points'?'<div class="sg-tip" style="text-align:left">⏱ Hours only count while your <b>focus timer</b> is on. Start it from the timer button in the top bar whenever you study.</div>':'')+
       '<button class="sg-btn" id="sgJoinBtn" onclick="sgJoin(\''+escHtml(String(code).replace(/[^A-Za-z0-9]/g,''))+'\')">Join group</button><div class="sg-err" id="sgErr"></div></div>';
   }catch(e){
     SG.joinCode=null;
@@ -13727,6 +13746,7 @@ function sgRenderGroup(){
   if(v.champ){h+=sgRecapHTML(v);}
   if(SG.manage)h+=sgManageHTML(v);
   h+='<div class="sg-mode">'+m.ic+' <span><b>'+m.name+'</b> — '+m.line+(v.pendingMode?'<br><span style="color:var(--text-3)">Switching to <b>'+SG_MODES[v.pendingMode].name+'</b> next Monday.</span>':'')+'</span></div>';
+  if(v.mode!=='points'||v.pendingMode==='hours'||v.pendingMode==='both')h+=sgTimerHint();
   h+='<div class="sg-count" id="sgCountdown">'+sgCountdownText(v.weekEnds)+'</div>';
   var race=sgRaceText(v);if(race)h+='<div class="sg-race">'+race+'</div>';
   h+='<div class="sg-table">'+v.rows.map(function(r){return sgRowHTML(v,r);}).join('')+'</div>';
@@ -13741,6 +13761,17 @@ function sgRenderGroup(){
     var ids=v.rows.map(function(r){return r.avatar;}).filter(Boolean);
     if(ids.length)slAvFetch(ids).then(function(){el.querySelectorAll('.sg-av[data-av]').forEach(function(a){var d=slAvCached(a.getAttribute('data-av'));if(d&&typeof slAvPaint==='function'){slAvPaint(a,d);a.classList.add('has-photo');}});});
   }
+}
+/* Reminder that hours only count with the focus timer on, with a one-tap start. */
+function sgTimerHint(compact){
+  var st=typeof sltState==='function'?sltState():{running:false,phase:'work'};
+  if(st.running&&st.phase==='work')return '<div class="sg-tip on'+(compact?' compact':'')+'"><span class="sg-live"></span> Focus timer is on, your hours are counting.</div>';
+  return '<div class="sg-tip'+(compact?' compact':'')+'"><div>⏱ <b>Hours only count while your focus timer is on.</b>'+(compact?'':' Start it whenever you study, or use the timer button in the top bar.')+'</div>'+
+    '<button class="sg-tip-btn" onclick="sltStartFocus()">Start focus timer</button></div>';
+}
+function sgRefreshTimerHints(){
+  try{sgRenderHours();}catch(e){}
+  try{if(SG.screen==='group'&&SG.view)sgRenderGroup();}catch(e){}
 }
 function sgWeekLabel(wk){try{return new Date(wk+'T12:00:00Z').toLocaleDateString(undefined,{month:'short',day:'numeric'});}catch(e){return wk;}}
 
@@ -13825,7 +13856,7 @@ function sgRenderHours(){
   el.innerHTML='<div class="sg-muted">⏱ Your study hours'+(s.studying?' · <span style="color:#22c55e;font-weight:700">studying now</span>':'')+'</div>'+
     '<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="sg-big">'+sgH(s.week)+'</span><span class="sg-muted">this week · '+sgH(s.total)+' all time</span></div>'+
     '<div class="sg-bars">'+bars+'</div><div class="sg-days">'+days+'</div>'+
-    (s.week||s.total?'':'<div class="sg-muted" style="margin-top:8px">Start the focus timer (top bar) to log hours.</div>')+
+    sgTimerHint(true)+
     (b.champ||b.grinder?'<div class="sg-badges">'+(b.champ?'<div class="sg-badge"><em>👑</em>Group Champ ×'+b.champ+'</div>':'')+(b.grinder?'<div class="sg-badge"><em>💪</em>Grinder ×'+b.grinder+'</div>':'')+'</div>':'');
 }
 /* Called by the focus timer when the server credits minutes. */
