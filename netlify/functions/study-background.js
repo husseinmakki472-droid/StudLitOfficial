@@ -291,11 +291,11 @@ const SYS_REVIEW = STUDLIT_CORE + '\nOnly generate flashcards for concepts that 
 const MODE_QTY = {
   summary:      'Write an overview of 6-8 full sentences covering every main idea, then AT LEAST 12 keyPoints — one per major concept in the material, each a complete explanatory sentence rather than a fragment. Then the single mustRemember insight.',
   tutor:        'Produce AT LEAST 8 sections, one per major concept. Every section needs: 3 substantial paragraphs (not one-liners), 2+ defined key terms, 2+ worked examples, a keyTakeaway, and a thinkAboutIt question. Teach a complete beginner — never skip steps.',
-  practicetest: 'Produce three sections — shortAnswer, multipleChoice and essayPrompt — with AT LEAST 6 questions in each. Every question needs a full sampleAnswer that models what a strong student response looks like, not a one-line hint.',
+  practicetest: 'Produce three sections — shortAnswer, multipleChoice and essayPrompt — with AT LEAST 6 questions in each. Multiple-choice options must each stand on their own — never "All of the above" or "Both B and C". Every question needs a full sampleAnswer that models what a strong student response looks like, not a one-line hint.',
   fitb:         'Produce AT LEAST 20 fill-in-the-blank sentences. Each sentence needs 2-3 blanks and must be substantial enough to test real understanding, not a trivial one-word gap.',
   keyconcepts:  'Produce AT LEAST 20 concepts. Each needs a complete 2-3 sentence definition and an importance field explaining why it matters and how it connects to the other concepts. Also set priority to exactly one of core, supporting or contextual — core for what the topic cannot be understood without, contextual for background detail.',
   studyplan:    'Produce all 7 days. Each day needs 4-5 specific, actionable tasks naming the actual topics being studied — never generic filler like "review notes" — plus a duration and a focus area.',
-  solve:        'Give the quickAnswer, then AT LEAST 5 stepByStep entries walking through the full reasoning, the keyInsight, 3 worked examples, and 2+ commonMistakes students make on this type of problem.'
+  solve:        'Work through AT LEAST 5 stepByStep entries walking through the full reasoning, then give the quickAnswer they arrive at, the keyInsight, 3 worked examples, and 2+ commonMistakes students make on this type of problem.'
 };
 
 const MODE_MAP = {
@@ -314,11 +314,13 @@ const MODE_MAP = {
     + '"thinkAboutIt":"A question connecting this section to the bigger picture."}],'
     + '"realWorldApplication":"A concrete named scenario showing where this topic is used in practice, never a vague claim about many fields.",'
     + '"summary":"A thorough recap of every major point, why each matters, and how they connect.",'
-    + '"quiz":[{"question":"Question testing application, not recall","answer":"Complete answer a student can learn from"}]}',
+    + '"quiz":[{"question":"Question testing application, not recall","answer":"Complete answer a student can learn from"},{"question":"Second question applying the material to a scenario","answer":"Complete answer"},{"question":"Third question requiring analysis or comparison","answer":"Complete answer"}]}',
   practicetest: '"practicetest":{"sections":[{"type":"shortAnswer","questions":[{"question":"q","sampleAnswer":"answer"}]},{"type":"multipleChoice","questions":[{"question":"q","options":["A) opt","B) opt","C) opt","D) opt"],"correct":0,"explanation":"why","sampleAnswer":"the correct option restated in full, followed by why it is right and why the others are wrong"}]},{"type":"essayPrompt","questions":[{"question":"prompt","sampleAnswer":"outline"}]}]}',
   keyconcepts: '"keyconcepts":{"concepts":[{"term":"term","definition":"2-3 sentence definition","importance":"why it matters and how it connects to the other concepts","priority":"core|supporting|contextual"}]}',
   studyplan: '"studyplan":{"totalDays":7,"steps":[{"day":1,"title":"Title","tasks":["task 1","task 2","task 3","task 4","task 5"],"duration":"45 min","focus":"focus area"}]}',
-  solve: '"solve":{"quickAnswer":"answer","stepByStep":[{"step":1,"title":"step","content":"explanation"}],"keyInsight":"insight","examples":["ex 1","ex 2","ex 3"],"commonMistakes":["mistake 1","mistake 2"]}'
+  // Steps before the answer: written answer-first, the model committed to a
+  // number and then worked out a different one (192 vs 12 CO2).
+  solve: '"solve":{"stepByStep":[{"step":1,"title":"step","content":"explanation"}],"quickAnswer":"the final answer the steps above arrive at","keyInsight":"insight","examples":["ex 1","ex 2","ex 3"],"commonMistakes":["mistake 1","mistake 2"]}'
 };
 
 // A budget of context has to come from somewhere; taking it from the front of
@@ -362,13 +364,35 @@ function quizKey(text) {
 // the same question sooner or later. Compared on the question text with case,
 // punctuation and spacing removed, keeping the first so the easy-to-hard batch
 // ordering survives.
+// Reworded repeats ("What mnemonic is used for the stages?" / "What is the
+// mnemonic for the stages provided by Dr. X?") are also caught: same correct
+// answer, and most of the shorter question's words are in the other.
+const Q_STOP = new Set('what which when where does that this with from into they their there these those used about have will would could should between following true correct best'.split(' '));
+function qWords(text) {
+  return new Set(quizKey(text).split(' ').filter(w => w.length > 3 && !Q_STOP.has(w)));
+}
+function answerKey(q) {
+  if (!q || !Array.isArray(q.options) || !Number.isInteger(q.correct)) return '';
+  return quizKey(String(q.options[q.correct] || '').replace(/^\s*[A-Ha-h]\s*[).:\]]\s+/, ''));
+}
+function sameQuestion(a, b) {
+  if (!a.answer || a.answer !== b.answer) return false;
+  const small = a.words.size <= b.words.size ? a.words : b.words, big = small === a.words ? b.words : a.words;
+  if (small.size < 2) return false;
+  let hit = 0; small.forEach(w => { if (big.has(w)) hit++; });
+  return hit / small.size >= 0.6;
+}
 function dedupeQuestions(list, exclude) {
   const seen = new Set((exclude || []).map(quizKey).filter(Boolean));
+  const kept = [];
   const out = [];
   for (const q of list || []) {
     const key = quizKey(q && q.question);
     if (!key || seen.has(key)) continue;
+    const me = { answer: answerKey(q), words: qWords(q.question) };
+    if (kept.some(k => sameQuestion(me, k))) continue;
     seen.add(key);
+    kept.push(me);
     out.push(q);
   }
   return out;
@@ -413,7 +437,9 @@ async function checkLooseModes(results, modes, opts) {
       (sec.paragraphs || []).forEach((p, pi) => sentencesOf(p).forEach((s, k) => add('tutor', 't|' + si + '|p|' + pi + '|' + k, s, 'beyond')));
       (sec.definitions || []).forEach((d, di) => add('tutor', 't|' + si + '|d|' + di, (d.term || '') + ' — ' + (d.definition || '')));
       (sec.examples || []).forEach((e, ei) => add('tutor', 't|' + si + '|e|' + ei, e));
-      add('tutor', 't|' + si + '|m', sec.misconception);
+      // Labelled, or the checker reads the wrong belief itself as a false claim
+      // and deletes the one misconception the lecture spells out.
+      if (sec.misconception) add('tutor', 't|' + si + '|m', 'MISCONCEPTION (a belief students wrongly hold): ' + sec.misconception);
       add('tutor', 't|' + si + '|k', sec.keyTakeaway);
       (sec.beyondSource || []).forEach((b, bi) => add('tutor', 't|' + si + '|b|' + bi, b, 'beyond'));
     });
@@ -428,7 +454,10 @@ async function checkLooseModes(results, modes, opts) {
       if (Array.isArray(q.options) && Number.isInteger(q.correct)) {
         add('practicetest', 'p|' + si + '|' + qi + '|mc', 'Q: ' + (q.question || '') + ' | Correct answer: ' + (q.options[q.correct] || '') + ' | Explanation: ' + (q.explanation || ''));
       } else {
-        add('practicetest', 'p|' + si + '|' + qi + '|q', q.question);
+        // The question itself is judged through its answer: one about something
+        // the file lacks loses every answer sentence and goes with them. Checked
+        // on its own, gpt-4o-mini marked plainly answerable questions as missing.
+        if (!String(q.sampleAnswer || '').trim()) add('practicetest', 'p|' + si + '|' + qi + '|q', q.question);
         sentencesOf(q.sampleAnswer).forEach((s, k) => add('practicetest', 'p|' + si + '|' + qi + '|a|' + k, s));
       }
     }));
@@ -982,7 +1011,10 @@ const handler = async (event) => {
         // Without this the model routinely returns six and stops, which is how
         // a fifty-question quiz arrives as thirty.
         '\nWrite all 10. Do not stop early, do not summarise, and do not explain ' +
-        'what you are about to do — return the 10 questions.'
+        'what you are about to do — return the 10 questions.' +
+        // Options get reordered afterwards, so one that names other options
+        // ("Both B and C") would point at the wrong ones.
+        '\nEvery option must stand on its own: never "All of the above", "None of the above", "Both B and C" or anything else that refers to another option.'
       );
       // Indexed results so concurrency doesn't scramble easy→hard ordering.
       const slots = new Array(batches.length);
@@ -1216,4 +1248,4 @@ const handler = async (event) => {
   }
 };
 
-module.exports = { handler, checkLooseModes, hasContent };
+module.exports = { handler, checkLooseModes, hasContent, dedupeQuestions };

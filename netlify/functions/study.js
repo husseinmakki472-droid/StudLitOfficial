@@ -55,6 +55,7 @@ const STUDLIT_CORE = [
   '- Default to depth over brevity. When asked to explain a concept, generate study material, or answer a question, produce comprehensive, structured output — not a short summary. Students are here to actually learn the material, not get a one-liner they have to ask about again.',
   '- Every explanation should include: a plain-language definition, why it matters / how it connects to the broader topic, at least one concrete example, and a common mistake or misconception students have about it.',
   '- When generating flashcards, quizzes, or practice tests from source material, extract MORE distinct concepts than the minimum asked for — aim to cover the material exhaustively, not just hit a round number.',
+  '- Every multiple-choice option must stand on its own: never "All of the above", "None of the above", "Both B and C" or anything else that refers to another option (options are reordered after generation).',
   '- Use active recall, spaced repetition principles, and Bloom\'s Taxonomy levels (remember → understand → apply → analyze → evaluate → create) when structuring quiz difficulty, so questions escalate in cognitive demand rather than staying flat.',
   '- Always tag generated questions/flashcards with a difficulty level and a topic/subtopic label, so the app can track progress per-concept (not just per-set).',
   '- For homework/photo-solve requests: show full step-by-step reasoning, not just the final answer, and flag the general principle being tested so it transfers to similar problems.',
@@ -192,7 +193,7 @@ const handler = async (event) => {
     practicetest: '"practicetest":{"sections":[{"type":"shortAnswer","questions":[{"question":"Higher-order question — e.g. \'Explain why X happens and what would change if Y were different\', \'Compare X and Y and describe a situation where each would apply\', \'A student claims X is true — do you agree? Use evidence from the material to support your answer.\' Require students to demonstrate real understanding, not just memorized facts.","sampleAnswer":"comprehensive sample answer that explains the reasoning, not just the facts — model what a strong student response looks like"}]}]}',
     keyconcepts: '"keyconcepts":{"concepts":[{"term":"term","definition":"complete, detailed definition","importance":"why this concept matters and how it connects to other ideas"}]}',
     studyplan: '"studyplan":{"totalDays":7,"steps":[{"day":1,"title":"Topic Introduction","tasks":["specific task 1","specific task 2","specific task 3"],"duration":"45 min"}]}',
-    solve: '"solve":{"quickAnswer":"direct, complete answer","stepByStep":[{"step":1,"title":"step title","content":"thorough explanation of this step with all necessary detail"}],"keyInsight":"the most important insight","examples":["concrete example 1","concrete example 2","concrete example 3"]}'
+    solve: '"solve":{"stepByStep":[{"step":1,"title":"step title","content":"thorough explanation of this step with all necessary detail"}],"quickAnswer":"direct, complete final answer — the one the steps above arrive at","keyInsight":"the most important insight","examples":["concrete example 1","concrete example 2","concrete example 3"]}'
   };
 
   const difficultyModes = ['quiz', 'practicetest', 'fitb'];

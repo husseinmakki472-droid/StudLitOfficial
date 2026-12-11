@@ -308,7 +308,11 @@ const SYS_VERIFY = [
   'C = it contradicts the SOURCE, or changes one of its definitions, numbers or units.',
   'G = it has no factual content (generic framing such as "this matters for understanding ecosystems").',
   'Items may be written in a different language from the source; judge the meaning. For quiz items, judge the stated correct answer and explanation.',
-  'Return JSON {"v":[{"i":1,"v":"S"},...]} with one entry for every item number.',
+  'An item starting "MISCONCEPTION" states a belief that is wrong. S if the SOURCE shows that belief is wrong or names it as a misconception (and any correction given agrees with the SOURCE); C if the SOURCE says the belief is actually true, or the correction contradicts it; N if the SOURCE does not address it.',
+  // The short reason comes first: asked for the letter alone, gpt-4o-mini
+  // marked correct arithmetic ("1 ATP per turn, two turns: 2 ATP") as C.
+  'Before each verdict write a short "why" (under 15 words): the source fact it rests on, and for numbers the arithmetic.',
+  'Return JSON {"v":[{"i":1,"why":"...","v":"S"},...]} with one entry for every item number.',
 ].join('\n');
 
 async function verifyClaims(call, limit, claims, pageText, langNote, hardStop, tag) {
@@ -1650,6 +1654,12 @@ function hashStr(s) {
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
   return h >>> 0;
 }
+function refersToOtherOptions(opt) {
+  const t = stripLetter(opt);
+  return /\b(all|none|both|neither) of (the )?(above|these|the following|the options)\b/i.test(t) ||
+    /\b(options?|choices?|answers?)\s+[A-H]\b/.test(t) ||
+    /(^|\b([Bb]oth|[Oo]nly|[Ee]ither|[Nn]either)\s+)[A-H]\s*(,\s*[A-H]\s*)*(and|or|nor|&)\s*[A-H]\b/.test(t);
+}
 function stripLetter(opt) { return String(opt == null ? '' : opt).replace(/^\s*[A-Ha-h]\s*[).:\]]\s+/, '').trim(); }
 function remapLetters(text, map) {
   if (!text) return text;
@@ -1678,7 +1688,13 @@ function balanceAnswers(questions) {
   // exactly once (marked `balanced`) and later batches fill whichever letters
   // are behind. Re-running on a grown list leaves earlier questions alone.
   const counts = [0, 0, 0, 0];
-  list.forEach(q => { if (q && q.balanced && Number.isInteger(q.correct) && q.correct < 4) counts[q.correct]++; });
+  // An option that points at other options ("Both B and C", "All of the
+  // above") is only true in its original order — moving it made a wrong pair
+  // the marked answer. Those questions stay where the model put them.
+  list.forEach(q => {
+    if (q && !q.balanced && Array.isArray(q.options) && q.options.some(refersToOtherOptions)) q.balanced = true;
+    if (q && q.balanced && Number.isInteger(q.correct) && q.correct < 4) counts[q.correct]++;
+  });
   const eligible = list.filter(q => q && !q.balanced && Array.isArray(q.options) && q.options.length >= 2 && q.options.length <= LETTERS.length &&
     Number.isInteger(q.correct) && q.correct >= 0 && q.correct < q.options.length);
   if (!eligible.length) return list;
