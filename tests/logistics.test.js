@@ -141,6 +141,20 @@ test('thin one-slide sections under one source heading become one section', () =
   assert.strictEqual(out[0].bullets.length, 3);
 });
 
+test('species slides with different titles merge; nearby short topic sections do not', () => {
+  const cb = new Map([['C1', { section: 'Named Examples' }], ['C2', { section: 'Beltian body' }], ['C3', { section: 'White-tailed Deer' }], ['C4', { section: 'Mutualism' }], ['C5', { section: 'Vine Snake' }], ['C6', { section: 'Ecosystems' }], ['C7', { section: 'Ecosystem Function' }], ['C8', { section: 'Levels' }]]);
+  const S = (h, id, b, a, z) => ({ heading: h, conceptIds: [id], pages: ['s' + a], bullets: [b], content: '', _o: { a, b: z || a } });
+  const out = g.mergeThinRuns([S('Named Examples', 'C1', 'The Rufous-and-white Wren is scientifically named Thryophilus rufalbus.', 4, 12), S('Beltian body', 'C2', 'Beltian bodies are food for ants.', 15),
+    S('White-tailed Deer', 'C3', 'The White-tailed Deer is scientifically named Odocoileus virginianus.', 16), S('Mutualism', 'C4', 'Mutualism: both species benefit.', 19),
+    S('Vine Snake', 'C5', 'The Vine Snake is scientifically named Oxybelis aeneus.', 22), S('Ecosystems', 'C6', 'Ecosystems include biotic and abiotic parts.', 50),
+    S('Ecosystem Function', 'C7', 'Function: productivity, nutrients, energy and water.', 51), S('Levels', 'C8', 'Levels: cells to biosphere.', 52)], cb, s => s._o);
+  assert.deepStrictEqual(out.map(s => s.heading), ['Named Examples', 'Ecosystems', 'Ecosystem Function', 'Levels']);
+});
+test('a fluffy clause is trimmed but the fact in the sentence stays', () => {
+  const out = g.stripVague('One species provides food and lodging while another offers protection, showcasing the interconnectedness of species in ecosystems.');
+  assert.strictEqual(out, 'One species provides food and lodging while another offers protection.');
+});
+
 (async () => {
   for (const [name, fn] of queue) {
     try { await fn(); console.log('  ✓ ' + name); pass++; } catch (e) { console.log('  ✗ ' + name + '\n      ' + e.message); fail++; }

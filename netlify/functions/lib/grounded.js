@@ -871,7 +871,8 @@ async function runGrounded(o) {
   // details live inside those cards and questions, and in the notes).
   const targetFor = mode => (mode === 'quiz' || mode === 'flashcards') ? studyConcepts.filter(c => c.importance === 'core') : concepts;
   const translated = !!lang;
-  const missingFor = mode => { const items = itemsFor(mode); return targetFor(mode).filter(c => !coveredBy(c, items, translated)); };
+  const inBox = () => new Set([].concat(...(((results.notes || {}).sections) || []).filter(x => x.admin).map(x => x.conceptIds || [])));
+  const missingFor = mode => { const items = itemsFor(mode); const box = mode === 'notes' ? inBox() : new Set(); return targetFor(mode).filter(c => !box.has(c.id) && !coveredBy(c, items, translated)); };
 
   // ── 6. Gap fill ───────────────────────────────────────────────────────────
   if (Date.now() < deadline) {
@@ -1021,8 +1022,8 @@ async function runGrounded(o) {
     results.notes.sections = mergeNoteSections(results.notes.sections.map(tidyNoteFields)).map(withLabel);
     results.notes.sections.forEach(tidyOverview);
     results.notes.sections = foldAdminSections(results.notes.sections);
-    results.notes.sections.forEach(s => { if (!s.admin) { s.content = stripVague(s.content); if (VAGUE.test(String(s.overview || ''))) s.overview = ''; } });
-    results.notes.sections = mergeThinRuns(results.notes.sections, conceptById).map(withLabel);
+    results.notes.sections.forEach(s => { if (!s.admin) { s.content = stripVague(s.content); s.overview = stripVague(s.overview); if (VAGUE.test(String(s.overview || ''))) s.overview = ''; } });
+    results.notes.sections = mergeThinRuns(results.notes.sections, conceptById, s => { const o = pagesOf(s).map(id => (byId.get(id) || {}).order).filter(x => x != null); return o.length ? { a: Math.min(...o), b: Math.max(...o) } : null; }).map(withLabel);
     dedupeAcrossSections(results.notes.sections);
     if (Date.now() < hardStop - 45 * 1000) {
       try { await groupNoteTopics(call, results.notes.sections, lang); }
@@ -1243,7 +1244,7 @@ function uniqueBy(list, text) {
 // Strict on purpose: a biology term must never be mistaken for logistics, so
 // only course-running headings and unmistakable details (emails, links, test
 // dates, grade weights, rooms) count.
-const ADMIN_SECTION = /\b(course (info|information|logistics|outline|overview|details|schedule|policies|costs?)|syllabus|lab(oratory)? (outline|schedule|sections?|details|policies)|lecture schedule|weekly (overview|schedule)|class schedule|grading|marking scheme|evaluation (scheme|breakdown)|classroom (etiquette|expectations|decorum|behaviou?r)|etiquette|attendance|office hours|contact (info|information|details)|textbook|land acknowledge?ments?|courses offered|class list|student list|course logistics|missed (tests?|labs?|exams?)|(graduate|teaching) assistants?|\bGAs\b|\bTAs\b|course (staff|team|instructors?)|your (instructor|professor)|meet (the|your) (instructor|professor|team))\b/i;
+const ADMIN_SECTION = /\b(course (info|information|logistics|outline|overview|details|schedule|policies|costs?)|syllabus|lab(oratory)? (outline|schedule|sections?|details|policies)|lecture schedule|weekly (overview|schedule)|class schedule|grading|marking scheme|evaluation (scheme|breakdown)|classroom (etiquette|expectations|decorum|behaviou?r)|etiquette|attendance|office hours|contact (info|information|details)|textbook|land acknowledge?ments?|courses offered|class list|student list|course logistics|(?:course|classroom|class|student|lab|lecture) (?:expectations|conduct|rules|decorum|behaviou?r|etiquette|policies)|missed (tests?|labs?|exams?)|(graduate|teaching) assistants?|\bGAs\b|\bTAs\b|course (staff|team|instructors?)|your (instructor|professor)|meet (the|your) (instructor|professor|team))\b/i;
 const ADMIN_TEXT = /(@[a-z0-9-]+\.[a-z]{2,}|https?:\/\/|\bzoom (link|lectures?|meeting)\b|\bbrightspace\b|\bmoodle\b|\boffice hours?\b|\bterm tests?\b|\bmidterms?\b|\bfinal exams?\b|\bdue (by|on|before)\b|\blate (penalty|submissions?|assignments?)\b|\bmake-?up (tests?|exams?)\b|\bpro-?rated\b|\bprerequisites?\b|\bcourse code\b|\b(room|rm\.?)\s?[a-z]?\d{2,4}\b|\bacademic (integrity|misconduct|dishonesty)\b|\bland acknowledg|\bdoctor'?s notes?\b|\bgrade of (0|zero)\b|% of (the |your )?(final )?grade\b|\bworth \d+(\.\d+)?%)/i;
 // "The list includes Madison Bygrove." — a person's name read off a class list.
 const PERSON_LIST = /^[Tt]he list includes (?:[Dd]r\.? |prof\.? )?[A-Z][a-z'’-]+(?: [A-Z][a-z'’-]+){1,2}\.?$/;
@@ -1280,9 +1281,12 @@ function stripFiller(text) {
 // Praise that teaches nothing: "X is a notable species in this course",
 // "plays a vital role", "showcasing the diversity of life". The verifier
 // passes these because they are not false, so they are removed by rule.
-const VAGUE = /\b(?:is|are|was|were) (?:a |an |another )?(?:notable|important|significant|key|crucial|vital|essential|fascinating|interesting|major|prominent|remarkable)\b[^.]*\b(?:species|organisms?|plants?|animals?|examples?|concepts?|topics?|parts?|components?|figures?|members?|subjects?|in (?:this|the) (?:course|lecture|class))\b|\bplays? (?:a |an )?(?:vital|key|crucial|significant|important|essential|major|central) role\b|\bshowcas(?:e|es|ing) the (?:diversity|importance|complexity|richness)\b|\bhighlighting (?:the|its) (?:importance|role|significance)\b|\bis (?:studied|discussed|mentioned|featured|covered|included) in (?:this|the) (?:course|lecture|class)\b/i;
+const VAGUE = /\b(?:is|are|was|were) (?:a |an |another )?(?:notable|important|significant|key|crucial|vital|essential|fascinating|interesting|major|prominent|remarkable)\b[^.]*\b(?:species|organisms?|plants?|animals?|examples?|concepts?|topics?|parts?|components?|figures?|members?|subjects?|in (?:this|the) (?:course|lecture|class))\b|\bplays? (?:a |an )?(?:vital|key|crucial|significant|important|essential|major|central) role\b|\bshowcas(?:e|es|ing) the (?:diversity|importance|complexity|richness|interconnectedness)\b|\bplays? a role in [^.]*\b(?:relationships?|ecosystems?|interactions?)\b[^.]*\.?$|\bis part of the [^.]*\bstudied in (?:this|the) (?:course|lecture|class)\b|\bhighlighting (?:the|its) (?:importance|role|significance)\b|\bis (?:studied|discussed|mentioned|featured|covered|included) in (?:this|the) (?:course|lecture|class)\b/i;
+// ", showcasing the interconnectedness of species." adds nothing to a real
+// sentence: the clause goes, the fact stays.
+const FLUFF_CLAUSE = /,\s*(?:showcasing|highlighting|illustrating|underscoring|emphasi[sz]ing|demonstrating|reflecting|showing) (?:the |its |their |how |a )?(?:interconnectedness|importance|significance|complexity|diversity|richness|role|value|beauty|intricac\w*|balance|interdependence|delicate)\b[^.!?]*([.!?])/gi;
 function stripVague(text) {
-  return String(text || '').split(/\n{2,}/).map(p => splitSentences(p).filter(x => x.trim() && !VAGUE.test(x)).join(' ')).filter(p => p.trim()).join('\n\n');
+  return String(text || '').replace(FLUFF_CLAUSE, '$1').split(/\n{2,}/).map(p => splitSentences(p).filter(x => x.trim() && !VAGUE.test(x)).join(' ')).filter(p => p.trim()).join('\n\n');
 }
 // A section the notes writer gave a logistics heading ("Class List",
 // "Course Logistics", "Classroom Expectations") goes into the Course info box.
@@ -1317,18 +1321,41 @@ function foldAdminSections(sections) {
 // One slide per species (or case, or person) made one thin section each.
 // Neighbouring thin sections from the same heading in the source become one
 // section under that heading; nothing is reworded.
-function mergeThinRuns(sections, conceptById) {
+function mergeThinRuns(sections, conceptById, orderOf) {
   const srcHead = s => { const c = {}; (s.conceptIds || []).forEach(id => { const h = (conceptById.get(id) || {}).section; if (h) c[h] = (c[h] || 0) + 1; });
     let best = '', n = 0; Object.keys(c).forEach(h => { if (c[h] > n) { best = h; n = c[h]; } }); return best; };
-  const thin = s => !s.admin && !(s.table) && !((s.formulas || []).length) && (s.bullets || []).length <= 2 && splitSentences(String(s.content || '')).length <= 1;
+  const BINOMIAL = /\b(?:scientific(?:ally)? name[ds]?|classified as)\b|\(\s*[A-Z][a-z]+ [a-z]{3,}\s*\)|\b[A-Z][a-z]+ [a-z]{4,}\b(?= *[.,)])/;
+  const isExample = s => { const ks = (s.conceptIds || []).map(id => (conceptById.get(id) || {}).kind).filter(Boolean);
+    return (ks.length && ks.every(k => k === 'example')) || (s.bullets || []).concat([s.content || '']).some(b => BINOMIAL.test(String(b))); };
+  const thin = s => !s.admin && !(s.table) && !((s.formulas || []).length) && (s.bullets || []).length <= (isExample(s) ? 4 : 2) && splitSentences(String(s.content || '')).length <= (isExample(s) ? 3 : 1);
   const out = [];
   for (let i = 0; i < sections.length;) {
     const s = sections[i];
-    if (!thin(s) || !srcHead(s)) { out.push(s); i++; continue; }
-    const h = srcHead(s); let j = i + 1;
-    while (j < sections.length && thin(sections[j]) && srcHead(sections[j]) === h) j++;
-    if (j - i < 3) { for (let k = i; k < j; k++) out.push(sections[k]); i = j; continue; }
-    const run = sections.slice(i, j);
+    if (!thin(s)) { out.push(s); i++; continue; }
+    // Same source heading: always one run. Different headings: only a run of
+    // examples (a species, a case, a person per slide) on nearby slides, so
+    // distinct ideas that happen to be short are never lumped together.
+    const span = x => { const o = orderOf ? orderOf(x) : null; return o && typeof o === 'object' ? o : { a: o, b: o }; };
+    const near = (a, b) => !orderOf || (span(b).a - span(a).b) <= 4;
+    const together = (a, b) => (srcHead(a) && srcHead(a) === srcHead(b)) || near(a, b);
+    let j = i + 1;
+    while (j < sections.length && thin(sections[j]) && together(sections[j - 1], sections[j])) j++;
+    let run = sections.slice(i, j);
+    // Only a run of examples merges across headings (at least half of it a
+    // species, case or person); short sections on distinct ideas stay apart.
+    const sameHead = run.every(x => srcHead(x) && srcHead(x) === srcHead(run[0]));
+    if (!sameHead) {
+      // Across headings a run starts and ends on an example.
+      if (!isExample(s)) { out.push(s); i++; continue; }
+      let last = run.length - 1; while (last > 0 && !isExample(run[last])) last--;
+      run = run.slice(0, last + 1); j = i + run.length;
+    }
+    if (run.length < 3 || (!sameHead && run.filter(isExample).length * 2 < run.length)) { out.push(s); i++; continue; }
+    const votes = {}; run.forEach(x => { const t = srcHead(x); if (t) votes[t] = (votes[t] || 0) + 1; });
+    const top = Object.keys(votes).sort((a, b) => votes[b] - votes[a])[0];
+    // A heading only names the run when most of it sits under that heading;
+    // otherwise the first one (often the slide that introduces the examples).
+    const h = (top && votes[top] * 2 > run.length ? top : (srcHead(run[0]) || run[0].heading)) || run[0].heading;
     const m = Object.assign({}, run[0], { heading: h, overview: '', content: run.map(x => x.content).filter(x => String(x || '').trim()).join(' ') });
     m.pages = Array.from(new Set([].concat(...run.map(x => x.pages || []))));
     m.conceptIds = Array.from(new Set([].concat(...run.map(x => x.conceptIds || []))));
