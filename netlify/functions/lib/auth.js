@@ -112,17 +112,27 @@ async function getUser(event) {
 // usage does.
 const ENTITLED_STATUSES = ['trialing', 'active', 'past_due'];
 
+// The owner's own accounts: any confirmed email listed in ADMIN_EMAILS
+// (comma-separated, set in Netlify). They get Pro without paying, with the
+// normal Pro monthly limit, so the owner can always use the site for free.
+function isOwner(user) {
+  const list = String(process.env.ADMIN_EMAILS || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
+  const email = String((user && user.email) || '').toLowerCase();
+  return !!email && list.includes(email) && !!(user.email_confirmed_at || user.confirmed_at);
+}
+
 function entitlement(user) {
   const meta = (user && user.app_metadata) || {};
-  const plan = meta.plan === 'pro' ? 'pro' : 'free';
-  const status = meta.plan_status || null;
+  const owner = isOwner(user);
+  const plan = owner || meta.plan === 'pro' ? 'pro' : 'free';
+  const status = owner ? 'owner' : (meta.plan_status || null);
 
-  let isPro = plan === 'pro' && ENTITLED_STATUSES.indexOf(status) !== -1;
+  let isPro = owner || (plan === 'pro' && ENTITLED_STATUSES.indexOf(status) !== -1);
 
   // A period end in the past means the webhook that should have downgraded
   // this account never arrived. Trust the clock over the flag.
   const endsAt = meta.current_period_end ? Date.parse(meta.current_period_end) : NaN;
-  if (isPro && Number.isFinite(endsAt)) {
+  if (isPro && !owner && Number.isFinite(endsAt)) {
     const grace = 24 * 60 * 60 * 1000;
     if (Date.now() > endsAt + grace) isPro = false;
   }
@@ -490,7 +500,7 @@ async function requirePlan(event, headers, opts) {
   return { ok: true, user, ent, usage, units };
 }
 
-module.exports = {
+module.exports = { isOwner,
   getUser, entitlement, requirePlan, consume, refund, peekUsage, podcastUsage, recordPodcast, PODCASTS_PER_MONTH, unitsFor,
   configured, admin, monthKey,
   FREE_GENERATIONS, PRO_MONTHLY_UNITS, TRIAL_DAYS, MODE_UNITS, CHAT_UNITS,

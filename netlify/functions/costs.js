@@ -3,14 +3,11 @@
 // separated, set in Netlify) can read it; everyone else gets 404.
 
 const { guard } = require('./lib/guard');
-const { getUser, configured } = require('./lib/auth');
+const { getUser, configured, isOwner } = require('./lib/auth');
 const { costSummary } = require('./lib/costlog');
 
-function isAdmin(user) {
-  const list = String(process.env.ADMIN_EMAILS || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
-  const email = String(user && user.email || '').toLowerCase();
-  return !!email && list.includes(email) && !!(user.email_confirmed_at || user.confirmed_at);
-}
+// Same check as the owner's free Pro: a confirmed email in ADMIN_EMAILS.
+const isAdmin = isOwner;
 
 const handler = async (event) => {
   const g = guard(event, { name: 'costs', limit: 30, maxBytes: 4 * 1024 });

@@ -4439,6 +4439,7 @@ function slPlanLabel() {
   const me = slAuth.me;
   if (!me || !me.signedIn) return 'Not signed in';
   if (!me.isPro) return 'Free Plan';
+  if (me.status === 'owner') return 'Pro — owner';
   if (me.status === 'trialing') return 'Pro — free trial';
   if (me.status === 'past_due') return 'Pro — payment issue';
   if (me.cancelAtPeriodEnd) return 'Pro — ending soon';
@@ -4454,6 +4455,7 @@ function slPlanDetail() {
     return Math.max(0, Math.round(left)) + ' of ' + me.freeLimit +
            ' free generations left · Upgrade for unlimited access';
   }
+  if (me.status === 'owner') return 'Free for you as the owner. Same monthly limit as Pro.';
   if (me.status === 'past_due') return 'Your last payment failed. Update your card to keep Pro.';
   if (me.cancelAtPeriodEnd && me.currentPeriodEnd) {
     return 'Access continues until ' + new Date(me.currentPeriodEnd).toLocaleDateString();
@@ -4491,6 +4493,9 @@ function slRenderAuth() {
     if (!signedIn) {
       cardBtn.textContent = 'Sign in';
       cardBtn.onclick = function () { slOpenAuth('signin'); };
+    } else if (me.status === 'owner' && !me.hasBilling) {
+      cardBtn.textContent = 'Owner';
+      cardBtn.onclick = null;
     } else if (me.isPro || me.hasBilling) {
       cardBtn.textContent = 'Manage billing';
       cardBtn.onclick = slOpenPortal;
