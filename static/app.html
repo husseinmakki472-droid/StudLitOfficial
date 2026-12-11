@@ -423,7 +423,7 @@ body{letter-spacing:-.006em;font-weight:500}
 .solve-mistakes li::marker{color:#fbbf24}
 .step-tag-focus{background:rgba(124,92,252,0.14)!important;border-color:rgba(124,92,252,0.28)!important;color:#b494ff!important}
 /* Source check — coverage card above notes, flashcards and quiz */
-.sl-coverage{margin:0 0 18px;border:1px solid rgba(74,222,128,0.22);background:rgba(74,222,128,0.05);border-radius:14px;font-size:13px;color:rgba(240,239,255,0.75)}
+.sl-coverage{display:none!important;margin:0 0 18px;border:1px solid rgba(74,222,128,0.22);background:rgba(74,222,128,0.05);border-radius:14px;font-size:13px;color:rgba(240,239,255,0.75)}
 .sl-coverage.warn{border-color:rgba(251,191,36,0.3);background:rgba(251,191,36,0.06)}
 .sl-coverage summary{list-style:none;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 14px;cursor:pointer}
 .sl-coverage summary::-webkit-details-marker{display:none}
@@ -2267,7 +2267,8 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 .wz-result-topbar-title{font-family:'Poppins',sans-serif;font-size:16px;font-weight:700;color:#f0efff;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wz-result-topbar-save{display:flex;align-items:center;gap:8px;flex-shrink:0}
 .wz-result-3panel{display:flex;flex:1;height:0;overflow:hidden;user-select:none}
-.wz-resize-handle{width:6px;flex-shrink:0;cursor:col-resize;display:flex;align-items:center;justify-content:center;background:transparent;transition:background .15s;z-index:10;position:relative}
+.wz-resize-handle::before{content:'';position:absolute;top:0;bottom:0;left:-8px;right:-8px}
+.wz-resize-handle{touch-action:none;width:6px;flex-shrink:0;cursor:col-resize;display:flex;align-items:center;justify-content:center;background:transparent;transition:background .15s;z-index:10;position:relative}
 .wz-resize-handle:hover,.wz-resize-handle.dragging{background:rgba(124,92,252,0.12)}
 .wz-resize-handle-line{width:2px;height:40px;border-radius:999px;background:rgba(255,255,255,0.1);transition:background .15s,height .15s}
 .wz-resize-handle:hover .wz-resize-handle-line,.wz-resize-handle.dragging .wz-resize-handle-line{background:#7c5cfc;height:60px}
@@ -4153,7 +4154,7 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
   <div class="wz-result-3panel">
     <!-- Left sidebar -->
     <div class="wz-panel-sidebar" id="wzResultSidebar"></div>
-    <div class="wz-resize-handle" id="resizeLeft" onmousedown="wzStartResize(event,'left')"><div class="wz-resize-handle-line"></div></div>
+    <div class="wz-resize-handle" id="resizeLeft" onpointerdown="wzStartResize(event,'left')"><div class="wz-resize-handle-line"></div></div>
     <!-- Main content -->
     <div class="wz-panel-main" id="wzResultMain">
       <div class="wz-processing">
@@ -4161,7 +4162,7 @@ textarea.grader-prompt-input{resize:vertical;min-height:64px;line-height:1.6;dis
         <div class="wz-processing-text">Processing content…</div>
       </div>
     </div>
-    <div class="wz-resize-handle" id="resizeRight" onmousedown="wzStartResize(event,'right')"><div class="wz-resize-handle-line"></div></div>
+    <div class="wz-resize-handle" id="resizeRight" onpointerdown="wzStartResize(event,'right')"><div class="wz-resize-handle-line"></div></div>
     <!-- Right panel: Chat + Quick Notes tabs -->
     <div class="wz-panel-right" id="wzPanelRight">
       <div class="wz-right-tabs">
@@ -7391,17 +7392,17 @@ function renderFlashcardsHTML(topic, d){
     ${dc.medium?`<button class="fc-filter-btn" data-diff="medium" onclick="fcSetFilter('medium')">Medium (${dc.medium})</button>`:''}
     ${dc.hard?`<button class="fc-filter-btn" data-diff="hard" onclick="fcSetFilter('hard')">Hard (${dc.hard})</button>`:''}
   </div>`;
-  const addForm=`<div class="fc-add-card-row"><button class="fc-add-card-btn" onclick="fcToggleAddForm()">＋ Add Card</button></div>
+  const addForm=`<div class="fc-add-card-row"><button class="fc-add-card-btn" onclick="fcToggleAddForm()">＋ Add Card</button><button class="fc-add-card-btn" onclick="fcEditCurrent()">✎ Edit this card</button><button class="fc-add-card-btn" onclick="fcDeleteCurrent()">🗑 Delete this card</button></div>
   <div id="fcAddForm" class="fc-add-form" style="display:none">
     <textarea id="fcNewFront" class="fc-add-textarea" placeholder="Front — question or term…" rows="2"></textarea>
     <textarea id="fcNewBack" class="fc-add-textarea" placeholder="Back — answer or definition…" rows="2"></textarea>
     <div class="fc-add-form-footer">
       <select id="fcNewDiff" class="fc-add-diff-select"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select>
-      <button class="fc-add-save-btn" onclick="fcSaveNewCard()">Save Card</button>
+      <button class="fc-add-save-btn" id="fcAddSaveBtn" onclick="fcSaveNewCard()">Save Card</button>
       <button class="fc-add-cancel-btn" onclick="fcToggleAddForm()">Cancel</button>
     </div>
   </div>`;
-  return`${resultHeader('flashcards',t,[{text:''+fcAllCards.length+' Cards',accent:true},{text:'Active Recall'}])}<div id="fcContainer">${masteryBar}${filterBar}<div class="fc-progress-bar-wrap"><div class="fc-progress-bar" id="fcBar" style="width:${100/fcCards.length}%"></div></div><div class="fc-topic" id="fcTopic"${fcCards[0].topic?'':' hidden'}>${escHtml(fcCards[0].topic||'')}</div><div class="flashcard" id="flashcard" onclick="fcFlip()"><div class="fc-face fc-front"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><div class="fc-indicator" style="margin-bottom:0">Question</div>${fd0?`<span id="fcDiffBadge" style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;padding:2px 8px;border-radius:999px;border:1px solid;${fcDiffStyle(fd0)}">${fd0}</span>`:'<span id="fcDiffBadge"></span>'}</div><div class="fc-text" id="fcFrontText">${escHtml(fcCards[0].q)}</div><div class="fc-hint">Click to flip <kbd class="fc-kbd">space</kbd></div></div><div class="fc-face fc-back"><div class="fc-indicator">Answer</div><div class="fc-text" id="fcBackText" style="font-size:15px;font-weight:600;font-family:var(--font-body)">${escHtml(fcCards[0].a)}</div><div class="fc-conf" onclick="event.stopPropagation()"><button class="fc-conf-btn fc-hard" onclick="fcConfidence('hard')">Still learning <kbd class="fc-kbd">1</kbd></button><button class="fc-conf-btn fc-review" onclick="fcConfidence('review')">Getting there <kbd class="fc-kbd">2</kbd></button><button class="fc-conf-btn fc-easy" onclick="fcConfidence('easy')">Knew it <kbd class="fc-kbd">3</kbd></button></div><div class="fc-source" id="fcSource">${fcCards[0].src?''+escHtml(fcCards[0].src):''}</div></div></div><div class="fc-next-due" id="fcNextDue"></div><div class="fc-keyhints"><kbd class="fc-kbd">space</kbd> flip <kbd class="fc-kbd">1</kbd> <kbd class="fc-kbd">2</kbd> <kbd class="fc-kbd">3</kbd> rate <kbd class="fc-kbd">←</kbd> <kbd class="fc-kbd">→</kbd> move</div><div class="fc-nav"><div class="fc-count" id="fcCount">Card 1 of ${fcCards.length}</div><div class="fc-arrows"><div class="fc-arrow" onclick="fcPrev()">←</div><button onclick="fcSkip()" style="background:none;border:none;cursor:pointer;font-size:11px;color:rgba(240,239,255,0.3);padding:4px 8px;border-radius:10px;transition:color .15s" onmouseover="this.style.color='rgba(248,113,113,0.7)'" onmouseout="this.style.color='rgba(240,239,255,0.3)'" title="Remove this card">✕ skip</button><div class="fc-arrow" onclick="fcNext()">→</div></div></div>${addForm}</div>`;
+  return`${resultHeader('flashcards',t,[{text:''+fcAllCards.length+' Cards',accent:true},{text:'Active Recall'}])}<div id="fcContainer">${masteryBar}${filterBar}<div class="fc-progress-bar-wrap"><div class="fc-progress-bar" id="fcBar" style="width:${100/fcCards.length}%"></div></div><div class="fc-topic" id="fcTopic"${fcCards[0].topic?'':' hidden'}>${escHtml(fcCards[0].topic||'')}</div><div class="flashcard" id="flashcard" onclick="fcFlip()"><div class="fc-face fc-front"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><div class="fc-indicator" style="margin-bottom:0">Question</div>${fd0?`<span id="fcDiffBadge" style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;padding:2px 8px;border-radius:999px;border:1px solid;${fcDiffStyle(fd0)}">${fd0}</span>`:'<span id="fcDiffBadge"></span>'}</div><div class="fc-text" id="fcFrontText">${escHtml(fcCards[0].q)}</div><div class="fc-hint">Click to flip <kbd class="fc-kbd">space</kbd></div></div><div class="fc-face fc-back"><div class="fc-indicator">Answer</div><div class="fc-text" id="fcBackText" style="font-size:15px;font-weight:600;font-family:var(--font-body)">${escHtml(fcCards[0].a)}</div><div class="fc-conf" onclick="event.stopPropagation()"><button class="fc-conf-btn fc-hard" onclick="fcConfidence('hard')">Still learning <kbd class="fc-kbd">1</kbd></button><button class="fc-conf-btn fc-review" onclick="fcConfidence('review')">Getting there <kbd class="fc-kbd">2</kbd></button><button class="fc-conf-btn fc-easy" onclick="fcConfidence('easy')">Knew it <kbd class="fc-kbd">3</kbd></button></div><div class="fc-source" id="fcSource">${fcCards[0].src?''+escHtml(fcCards[0].src):''}</div></div></div><div class="fc-next-due" id="fcNextDue"></div><div class="fc-keyhints"><kbd class="fc-kbd">space</kbd> flip <kbd class="fc-kbd">1</kbd> <kbd class="fc-kbd">2</kbd> <kbd class="fc-kbd">3</kbd> rate <kbd class="fc-kbd">←</kbd> <kbd class="fc-kbd">→</kbd> move</div><div class="fc-nav"><div class="fc-count" id="fcCount">Card 1 of ${fcCards.length}</div><div class="fc-arrows"><div class="fc-arrow" onclick="fcPrev()">←</div><button onclick="fcSkip()" style="background:none;border:none;cursor:pointer;font-size:11px;color:rgba(240,239,255,0.3);padding:4px 8px;border-radius:10px;transition:color .15s" onmouseover="this.style.color='rgba(248,113,113,0.7)'" onmouseout="this.style.color='rgba(240,239,255,0.3)'" title="Remove this card">✕ skip</button><div class="fc-arrow" onclick="fcNext()">→</div></div></div>${addForm}</div>`+slFcDataTag();
 }
 
 function renderQuizHTML(topic, d){
@@ -7414,7 +7415,7 @@ function renderQuizHTML(topic, d){
   lastResult=lastResult||{};if(!lastResult.topic)lastResult.topic=t;
   quizLoadStars();
   quizCurrent=0;quizScore=0;quizAnswers=[];quizQStart=Date.now();
-  return`${resultHeader('quiz',t,[{text:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></svg> '+quizData.length+' Questions',accent:true},{text:'Multiple Choice'}])}${quizToolsBar()}<div id="quizBody">${renderQuizQuestion()}</div>`;
+  return`${resultHeader('quiz',t,[{text:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></svg> '+quizData.length+' Questions',accent:true},{text:'Multiple Choice'}])}${quizToolsBar()}<div id="quizBody">${renderQuizQuestion()}</div>`+'<script type="application/json" class="sl-quiz-data">'+JSON.stringify(quizData).replace(/</g,'\\u003c')+'<\/script>';
 }
 
 function renderSummaryHTML(topic, d){
@@ -7590,7 +7591,7 @@ async function runStudyJob(...args){
   })();
   return data;
 }
-const SL_FIG_MAX=40, SL_FIG_W=720;
+const SL_FIG_MAX=60, SL_FIG_W=720;
 let _slFigDb=null;
 function slFigDb(){
   if(_slFigDb)return _slFigDb;
@@ -7692,8 +7693,11 @@ async function slNotesFigures(sections,files){
       const id='fg_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
       try{await slFigPut(id,blob);}catch(e){console.warn('Figure not saved',e);break;}
       const multi=files.length>1;
-      s.figure={id,from:pg.kind==='s'?'slides':'file',label:(multi?(f.name+' · '):'')+(pg.kind==='s'?'Slide ':'p. ')+pg.n};
-      count++;break;
+      // A topic section spans many slides: keep a picture from each slide that
+      // has one (up to 6), not just the first.
+      const fig={id,from:pg.kind==='s'?'slides':'file',label:(multi?(f.name+' · '):'')+(pg.kind==='s'?'Slide ':'p. ')+pg.n};
+      if(!s.figure)s.figure=fig;else(s.figures=s.figures||[]).push(fig);
+      count++;if(count>=SL_FIG_MAX||1+(s.figures||[]).length>=6)break;
     }
   }
 }
@@ -7727,6 +7731,8 @@ function notesEditableHTML(s){
 /* Figures come only from the student's own upload: a picture cropped from the
    page this section cites, labelled with that page. Never generated. */
 function notesFigureHTML(s){
+  const more=(s&&Array.isArray(s.figures))?s.figures.filter(x=>x&&x.id):[];
+  if(more.length)return [s.figure].concat(more).filter(x=>x&&x.id).map(x=>notesFigureHTML({figure:x})).join('');
   const f=s&&s.figure;if(!f||!f.id)return '';
   return '<figure class="notes-figure"><img data-fig="'+escHtml(f.id)+'" alt="Figure from your '+(f.from==='file'?'file':'slides')+(f.label?', '+escHtml(f.label):'')+'" loading="lazy"><figcaption>From your '+(f.from==='file'?'file':'slides')+(f.label?' · '+escHtml(f.label):'')+'</figcaption></figure>';
 }
@@ -7813,6 +7819,7 @@ function renderNotesHTML(topic, d){
     formulas: Array.isArray(s.formulas) ? s.formulas : [],
     table: s.table || null,
     figure: s.figure || null,
+    figures: Array.isArray(s.figures) ? s.figures : [],
     topic: s.topic || '',
     admin: !!s.admin,
   }));
@@ -8289,10 +8296,54 @@ function fcRefreshFilterBar(){
     }
   });
 }
+
+/* The card list travels inside the saved flashcards HTML, so a set reopened
+   later (or after a reload) can still flip, move and edit its cards. Before,
+   the list lived only in memory and a reopened deck was stuck on card one. */
+function slFcDataTag(){
+  const json=JSON.stringify(fcAllCards).replace(/</g,'\\u003c');
+  return '<script type="application/json" class="sl-fc-data">'+json+'<\/script>';
+}
+function slFcHydrate(root){
+  try{
+    const tag=(root||document).querySelector('.sl-fc-data');if(!tag)return;
+    const cards=JSON.parse(tag.textContent||'[]');if(!Array.isArray(cards)||!cards.length)return;
+    fcAllCards=cards;fcCards=[...fcAllCards];fcIndex=0;fcFlipped=false;fcDiffFilter='all';
+    try{fcUpdateCard();}catch(e){}try{fcRefreshFilterBar();}catch(e){}
+  }catch(e){}
+}
+function slFcPersist(){
+  try{
+    const re=/<script type="application\/json" class="sl-fc-data">[\s\S]*?<\/script>/;
+    if(typeof wzResultTabs!=='undefined'&&wzResultTabs.flashcards){
+      const tag=slFcDataTag();
+      wzResultTabs.flashcards=re.test(wzResultTabs.flashcards)?wzResultTabs.flashcards.replace(re,()=>tag):wzResultTabs.flashcards+tag;
+    }
+    if(typeof activeSetContext!=='undefined'&&activeSetContext)autoSaveSetContext();
+  }catch(e){}
+}
+function fcEditCurrent(){
+  const c=fcCards[fcIndex];if(!c)return;
+  const form=document.getElementById('fcAddForm');if(!form)return;
+  form.style.display='block';form.dataset.edit='1';
+  document.getElementById('fcNewFront').value=c.q||'';document.getElementById('fcNewBack').value=c.a||'';
+  const d=document.getElementById('fcNewDiff');if(d)d.value=['easy','medium','hard'].includes(c.diff)?c.diff:'medium';
+  const b=document.getElementById('fcAddSaveBtn');if(b)b.textContent='Save changes';
+  document.getElementById('fcNewFront').focus();
+}
+function fcDeleteCurrent(){
+  if(fcCards.length<=1){showInfoToast('A deck needs at least one card');return;}
+  if(!confirm('Delete this card?'))return;
+  const card=fcCards[fcIndex];fcCards.splice(fcIndex,1);
+  const ai=fcAllCards.indexOf(card);if(ai!==-1)fcAllCards.splice(ai,1);
+  if(fcIndex>=fcCards.length)fcIndex=0;
+  fcUpdateCard();fcRefreshFilterBar();slFcPersist();showInfoToast('Card deleted');
+}
 function fcToggleAddForm(){
   const form=document.getElementById('fcAddForm');if(!form)return;
   const showing=form.style.display!=='none';
   form.style.display=showing?'none':'block';
+  if(showing){delete form.dataset.edit;const b=document.getElementById('fcAddSaveBtn');if(b)b.textContent='Save Card';}
   if(!showing){const tf=document.getElementById('fcNewFront');if(tf)tf.focus();}
 }
 function fcSaveNewCard(){
@@ -8300,6 +8351,14 @@ function fcSaveNewCard(){
   const back=(document.getElementById('fcNewBack')?.value||'').trim();
   const diff=document.getElementById('fcNewDiff')?.value||'medium';
   if(!front||!back){showInfoToast('Fill in both sides of the card');return;}
+  const form=document.getElementById('fcAddForm');
+  if(form&&form.dataset.edit==='1'){
+    const c=fcCards[fcIndex];if(c){c.q=front;c.a=back;c.diff=diff;}
+    fcFlipped=false;const fc=document.getElementById('flashcard');if(fc)fc.classList.remove('flipped');
+    fcUpdateCard();fcRefreshFilterBar();
+    document.getElementById('fcNewFront').value='';document.getElementById('fcNewBack').value='';
+    fcToggleAddForm();showInfoToast('Card updated');slFcPersist();return;
+  }
   const newCard={q:front,a:back,diff};
   fcAllCards.push(newCard);
   if(fcDiffFilter==='all'||fcDiffFilter===diff){fcCards.push(newCard);fcIndex=fcCards.length-1;fcUpdateCard();}
@@ -8307,7 +8366,7 @@ function fcSaveNewCard(){
   document.getElementById('fcNewFront').value='';document.getElementById('fcNewBack').value='';
   fcToggleAddForm();
   showInfoToast('Card added');
-  if(activeSetContext)autoSaveSetContext();
+  slFcPersist();
 }
 
 function renderQuizQuestion(){
@@ -8438,7 +8497,7 @@ function slNotesAddFigures(sections){
   let added=0;
   try{const live=document.getElementById('notesEditorBody');if(live)added+=place(live);}catch(e){}
   try{if(typeof wzResultTabs!=='undefined'&&wzResultTabs.notes){const d=document.createElement('div');d.innerHTML=wzResultTabs.notes;if(place(d)){d.querySelectorAll('img[data-fig]').forEach(im=>{im.removeAttribute('src');im.removeAttribute('data-fig-done');});wzResultTabs.notes=d.innerHTML;added++;}}}catch(e){}
-  try{if(Array.isArray(notesExtras))figs.forEach(([i,s])=>{if(notesExtras[i])notesExtras[i].figure=s.figure;});}catch(e){}
+  try{if(Array.isArray(notesExtras))figs.forEach(([i,s])=>{if(notesExtras[i]){notesExtras[i].figure=s.figure;if(s.figures)notesExtras[i].figures=s.figures;}});}catch(e){}
   try{if(typeof lastResult!=='undefined'&&lastResult&&wzResultTabs&&wzResultTabs.notes&&/notes-editor-section/.test(lastResult.html||''))lastResult.html=wzResultTabs.notes;}catch(e){}
   return added>0;
 }
@@ -11492,6 +11551,8 @@ function slReportCost(data, payload){
    and still have had items removed for not matching the file. The figure is
    never rounded up, and pages that could not be read are listed, not hidden. */
 function slCoverageCardHTML(mode, cov){
+  // Kept in the data for debugging, but not shown to students.
+  return '';
   if(!cov||!cov.modes||!cov.modes[mode])return'';
   const m=cov.modes[mode];
   const pg=cov.pages||{};
@@ -12072,6 +12133,9 @@ function wzShowTab(mode) {
   }
   document.getElementById('wzResultMain').innerHTML = html;
   if (mode === 'podcast') slPodcastMount();
+  if (mode === 'flashcards') slFcHydrate(document.getElementById('wzResultMain'));
+  if (mode === 'quiz') { try { const tg = document.querySelector('#wzResultMain .sl-quiz-data'); const qd = tg && JSON.parse(tg.textContent || '[]');
+    if (Array.isArray(qd) && qd.length) { quizData = qd; quizAllData = qd.slice(); quizMode = 'all'; quizLoadStars(); quizCurrent = 0; quizScore = 0; quizAnswers = []; quizQStart = Date.now(); } } catch (e) {} }
   if (mode === 'notes') {
     const body = document.getElementById('notesEditorBody');
     if (body) {
@@ -12639,6 +12703,7 @@ function wzChatKeydown2(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault(
 
   window.wzStartResize = function(e, which) {
     e.preventDefault();
+    try { e.target.setPointerCapture && e.pointerId != null && e.target.setPointerCapture(e.pointerId); } catch (_) {}
     _dragging = true;
     _which = which;
     _startX = e.clientX;
@@ -12652,7 +12717,8 @@ function wzChatKeydown2(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault(
     document.body.style.userSelect = 'none';
   };
 
-  document.addEventListener('mousemove', function(e) {
+  // Pointer events, so the bar also drags with a finger or pencil on an iPad.
+  document.addEventListener('pointermove', function(e) {
     if (!_dragging) return;
     const container = document.querySelector('.wz-result-3panel');
     if (!container) return;
@@ -12660,7 +12726,10 @@ function wzChatKeydown2(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault(
     const sidebar = document.getElementById('wzResultSidebar');
     const rightPanel = document.getElementById('wzPanelRight');
     if (!sidebar || !rightPanel) return;
-    const sideW = sidebar.offsetWidth;
+    // The mode tabs now sit in a row above the notes, not in a column beside
+    // them; counting their width left no room and snapped the panel shut.
+    const sideBeside = sidebar.getBoundingClientRect().bottom > rightPanel.getBoundingClientRect().top + 5;
+    const sideW = sideBeside ? sidebar.offsetWidth : 0;
     const rightW = rightPanel.offsetWidth;
     const mainMinW = MIN_MAIN;
 
@@ -12677,13 +12746,28 @@ function wzChatKeydown2(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault(
     }
   });
 
-  document.addEventListener('mouseup', function() {
+  const _endDrag = function() {
     if (!_dragging) return;
     _dragging = false;
+    try {
+      const sb = document.getElementById('wzResultSidebar'), rp = document.getElementById('wzPanelRight');
+      localStorage.setItem('sl-panel-widths', JSON.stringify({ left: sb && sb.style.width || '', right: rp && rp.style.width || '' }));
+    } catch (e) {}
     document.querySelectorAll('.wz-resize-handle').forEach(h => h.classList.remove('dragging'));
     document.body.style.cursor = '';
     document.body.style.userSelect = '';
-  });
+  };
+  document.addEventListener('pointerup', _endDrag);
+  document.addEventListener('pointercancel', _endDrag);
+  // The widths a student set come back next time.
+  try {
+    const w = JSON.parse(localStorage.getItem('sl-panel-widths') || 'null');
+    if (w) document.addEventListener('DOMContentLoaded', function() {
+      const sb = document.getElementById('wzResultSidebar'), rp = document.getElementById('wzPanelRight');
+      if (w.left && sb && innerWidth > 900) sb.style.width = w.left;
+      if (w.right && rp && innerWidth > 900) rp.style.width = w.right;
+    });
+  } catch (e) {}
 })();
 
 /* ══ FOCUS TIMER ═══════════════════════════════════════════════════════════
