@@ -103,6 +103,15 @@ function splitIntoChunks(text, size) {
 // another, which is what made a full generation take many minutes — the wall
 // time was the sum of every request rather than the longest few. Concurrency is
 // deliberately small so a burst doesn't trip OpenAI's per-minute rate limits.
+// Like Promise.all, but waits for every job to finish before passing on the
+// first failure, so nothing is still running (and saving progress over the
+// error) once the run is reported as failed.
+async function settleAll(jobs) {
+  const out = await Promise.allSettled(jobs);
+  const bad = out.find(r => r.status === 'rejected');
+  if (bad) throw bad.reason;
+}
+
 async function runPool(total, concurrency, task) {
   let next = 0;
   async function worker() {
@@ -798,6 +807,10 @@ const handler = async (event) => {
         // Every quiz answer is answered again, blind, before the quiz is
         // stored: the page keeps the first version it shows, so a wrong key
         // can't be fixed after it has been published.
+        // Notes and flashcards don't wait for the quiz check.
+        for (const m of groundedWanted) {
+          if (m !== 'quiz' && g.results[m]) { combinedResults[m] = g.results[m]; groundedDone.add(m); }
+        }
         if (g.results.quiz && Array.isArray(g.results.quiz.questions) && g.results.quiz.questions.length) {
           await saveProgress('Double-checking every quiz answer…');
           const mcq = await keepVerifiedMcq(g.results.quiz.questions, {
@@ -827,7 +840,11 @@ const handler = async (event) => {
     })();
     const otherTask = (async () => {
     // ── OTHER MODES — independent of each other, so run them concurrently ──
+    // Tutor, the chunked lists and the single-call modes used to run one
+    // after another; they share nothing, so they now start together. Same
+    // prompts, same models, same per-step limits.
     // ── TUTOR — chunked, so a long upload becomes a full lesson ───────────
+    const tutorJob = (async () => {
     if (modesArr.indexOf('tutor') !== -1) {
       // About ten slides a part: with ~25 the model taught the first half and
       // stopped (seen with both gpt-4o and mini on a real lecture).
@@ -907,15 +924,15 @@ const handler = async (event) => {
         await saveProgress('Tutor lesson done');
       }
     }
+    })();
 
     // ── ENUMERATING MODES — chunked, because a list of every key term in a
     //    document cannot be built from a sample of it ──────────────────────
     const ENUMERATED = ['keyconcepts', 'fitb'];
-    for (const mode of ENUMERATED) {
-      if (modesArr.indexOf(mode) === -1) continue;
-      const eChunks = fullText.trim().length > 8000
-        ? capChunks(splitIntoChunks(fullText, 8000), 16) : null;
-      if (!eChunks) continue;          // short docs are handled by the loop below
+    // Short docs are handled by the single-call modes below.
+    const enumerated = fullText.trim().length > 8000 ? ENUMERATED.filter(m => modesArr.indexOf(m) !== -1) : [];
+    const enumJobs = enumerated.map(mode => (async () => {
+      const eChunks = capChunks(splitIntoChunks(fullText, 8000), 16);
 
       const key = mode === 'keyconcepts' ? 'concepts' : 'sentences';
       const perChunk = mode === 'keyconcepts'
@@ -951,15 +968,14 @@ const handler = async (event) => {
         combinedResults[mode] = {};
         combinedResults[mode][key] = Array.from(seen.values());
       }
-      await saveProgress(mode + ' done — ' + ((combinedResults[mode] && combinedResults[mode][key]) || []).length + ' items');
-    }
+      if (combinedResults[mode]) await saveProgress(mode + ' done — ' + combinedResults[mode][key].length + ' items');
+      // Nothing came back from the parts: one call over the whole material.
+      else await writeSingle(mode);
+    })());
 
     const remaining = modesArr.filter(m =>
-      m !== 'quiz' && m !== 'flashcards' && m !== 'notes' && m !== 'tutor' &&
-      !(ENUMERATED.indexOf(m) !== -1 && combinedResults[m]));
-    let rDone = 0;
-    await runPool(remaining.length, 3, async function (i) {
-      const mode = remaining[i];
+      m !== 'quiz' && m !== 'flashcards' && m !== 'notes' && m !== 'tutor' && enumerated.indexOf(m) === -1);
+    async function writeSingle(mode) {
       const structure = MODE_MAP[mode] || ('"' + mode + '":{"content":"study content"}');
       const dInstr = ['practicetest', 'fitb'].indexOf(mode) !== -1 ? diffInstr : '';
       const qty = MODE_QTY[mode] ? '\n\n' + (shortUpload ? 'OUTPUT GUIDE (one per point the material has — no padding): ' + qtyFromSource(MODE_QTY[mode]) : 'REQUIRED OUTPUT: ' + MODE_QTY[mode]) : '';
@@ -975,16 +991,85 @@ const handler = async (event) => {
         if (r && r.results && r.results[mode]) combinedResults[mode] = r.results[mode];
         if (r && r.topic && r.topic !== 'the uploaded content') resolvedTopic = r.topic;
       } catch (e) { /* skip */ }
-      rDone++;
       // Each completed mode is published immediately so the page can render it
       // while the rest are still generating.
-      await saveProgress(mode + ' done (' + rDone + ' of ' + remaining.length + ')');
-    });
-
+      await saveProgress(mode + ' done');
+    }
+    const restJob = runPool(remaining.length, 3, i => writeSingle(remaining[i]));
+    await settleAll([tutorJob, restJob, ...enumJobs]);
     })();
-    await groundedTask;
+    // These checks only need the modes above, so they start as soon as those
+    // are written, while the notes, flashcards and quiz are still going.
+    let looseResult = null;
+    const checkTask = (async () => {
+    await otherTask;
+
+    // ── SOURCE CHECK for the modes the grounded pipeline does not write ────
+    // Tutor lessons, practice tests, summaries and fill-in-the-blanks used to
+    // reach the student unchecked. Measured on a real 59-slide chapter, about
+    // 30% of the tutor lesson and practice test was not in the slides. Every
+    // statement is now checked against the pages it draws on:
+    //   contradicts the file      → removed, always
+    //   not in the file (tutor)   → moved to the section's "Beyond your file"
+    //   not in the file (others)  → removed
+    const LOOSE = ['tutor', 'practicetest', 'summary', 'fitb'].filter(m => combinedResults[m]);
+    const checkFiles = filesArr.filter(f => f && f.textContent && String(f.textContent).trim());
+    if (hasUpload && openaiKey && LOOSE.length && checkFiles.length && Date.now() - startedAt < 12.5 * 60 * 1000) {
+      try {
+        await saveProgress('Checking ' + LOOSE.join(', ') + ' against your file…');
+        const looseReport = await checkLooseModes(combinedResults, LOOSE, {
+          apiKey: openaiKey, files: checkFiles, langInstr, meter,
+          hardStop: startedAt + 14 * 60 * 1000,
+        });
+        looseResult = looseReport;
+        console.log(JSON.stringify({ event: 'loose_check_done', requestId, report: looseReport }));
+      } catch (e) {
+        console.error(JSON.stringify({ event: 'loose_check_failed', requestId, error: e.message }));
+      }
+    }
+
+    // Practice-test multiple choice gets the same blind answer check as the
+    // quiz; fill-in-the-blank gets its own (a real set had haploid/diploid
+    // swapped and "substitute price rises → demand falls"). Run side by side.
+    const finalChecks = [];
+    const checkOpts = { apiKey: openaiKey, files: filesArr.filter(f => f.textContent), langInstr, meter,
+      hardStop: startedAt + 14 * 60 * 1000 };
+    if (openaiKey && combinedResults.practicetest && Array.isArray(combinedResults.practicetest.sections)) {
+      finalChecks.push(keepVerifiedPracticeMcq(combinedResults.practicetest, Object.assign({ tag: 'practicetest-check' }, checkOpts))
+        .then(r => { mcqReport.practicetest = r; })
+        .catch(e => console.error(JSON.stringify({ event: 'practicetest_check_failed', requestId, error: e.message }))));
+    }
+    if (openaiKey && combinedResults.fitb && Array.isArray(combinedResults.fitb.sentences) && combinedResults.fitb.sentences.length) {
+      finalChecks.push(keepVerifiedFitb(combinedResults.fitb, Object.assign({ tag: 'fitb-check' }, checkOpts))
+        .then(r => { mcqReport.fitb = r; })
+        .catch(e => console.error(JSON.stringify({ event: 'fitb_check_failed', requestId, error: e.message }))));
+    }
+    if (finalChecks.length) {
+      await saveProgress(combinedResults.fitb ? 'Double-checking every answer…' : 'Double-checking the practice test answers…');
+      await Promise.all(finalChecks);
+    }
+    // Checked, so they can be shown now rather than when everything is done.
+    // Balanced first: the page keeps the first version it shows (and a
+    // balanced question is never moved again).
+    if (combinedResults.practicetest && Array.isArray(combinedResults.practicetest.sections)) {
+      const mc = [];
+      combinedResults.practicetest.sections.forEach(sec => (sec && Array.isArray(sec.questions) ? sec.questions : []).forEach(q => { if (q && Array.isArray(q.options)) mc.push(q); }));
+      balanceAnswers(mc);
+    }
+    ['tutor', 'practicetest', 'summary', 'fitb'].forEach(m => HELD_FOR_CHECK.delete(m));
+    await saveProgress('Checked — ' + modesArr.filter(m => combinedResults[m]).join(', '));
+    })();
+    checkTask.catch(() => {});   // awaited below; this only stops an early failure counting as unhandled
+
+    // If the grounded pipeline ever failed outright, wait for the checks above
+    // to finish too before reporting it, so they can't save over the error.
+    const grounded = (await Promise.allSettled([groundedTask]))[0];
+    if (grounded.status === 'rejected') { await Promise.allSettled([checkTask]); throw grounded.reason; }
 
     // ── QUIZ — themed batches of 10, run concurrently ───────────────────
+    // Quiz, flashcards and notes written without the grounded pipeline need
+    // nothing from each other either, so they also run side by side.
+    const typedQuiz = (async () => {
     if (modesArr.indexOf('quiz') !== -1 && !groundedDone.has('quiz')) {
       const quizLen = fullText.trim().length;
 
@@ -1082,8 +1167,10 @@ const handler = async (event) => {
       }));
       await saveProgress('Quiz done — ' + unique.length + ' questions');
     }
+    })();
 
     // ── FLASHCARDS — chunked over document, or themed batches without one ──
+    const typedCards = (async () => {
     if (modesArr.indexOf('flashcards') !== -1 && !groundedDone.has('flashcards')) {
       const hasText = fullText.trim().length > 0;
 
@@ -1163,8 +1250,10 @@ const handler = async (event) => {
         { flashcardStats: flashcardMeta }
       );
     }
+    })();
 
     // ── NOTES — chunked ──────────────────────────────────────────────────
+    const typedNotes = (async () => {
     if (modesArr.indexOf('notes') !== -1 && !groundedDone.has('notes')) {
       const totalText = filesArr.filter(f => f.textContent).map(f => f.textContent || '').join('\n\n');
       const CHUNK = 8000;
@@ -1197,53 +1286,13 @@ const handler = async (event) => {
       }
       await saveProgress('Notes done');
     }
+    })();
+    await settleAll([typedQuiz, typedCards, typedNotes]);
 
-    await otherTask;
-
-    // ── SOURCE CHECK for the modes the grounded pipeline does not write ────
-    // Tutor lessons, practice tests, summaries and fill-in-the-blanks used to
-    // reach the student unchecked. Measured on a real 59-slide chapter, about
-    // 30% of the tutor lesson and practice test was not in the slides. Every
-    // statement is now checked against the pages it draws on:
-    //   contradicts the file      → removed, always
-    //   not in the file (tutor)   → moved to the section's "Beyond your file"
-    //   not in the file (others)  → removed
-    const LOOSE = ['tutor', 'practicetest', 'summary', 'fitb'].filter(m => combinedResults[m]);
-    const checkFiles = filesArr.filter(f => f && f.textContent && String(f.textContent).trim());
-    if (hasUpload && openaiKey && LOOSE.length && checkFiles.length && Date.now() - startedAt < 12.5 * 60 * 1000) {
-      try {
-        await saveProgress('Checking ' + LOOSE.join(', ') + ' against your file…');
-        const looseReport = await checkLooseModes(combinedResults, LOOSE, {
-          apiKey: openaiKey, files: checkFiles, langInstr, meter,
-          hardStop: startedAt + 14 * 60 * 1000,
-        });
-        coverageReport = coverageReport || { version: 1, modes: {}, verification: {} };
-        coverageReport.verification = Object.assign({}, coverageReport.verification, looseReport);
-        console.log(JSON.stringify({ event: 'loose_check_done', requestId, report: looseReport }));
-      } catch (e) {
-        console.error(JSON.stringify({ event: 'loose_check_failed', requestId, error: e.message }));
-      }
-    }
-
-    // Practice-test multiple choice gets the same blind answer check as the
-    // quiz; fill-in-the-blank gets its own (a real set had haploid/diploid
-    // swapped and "substitute price rises → demand falls"). Run side by side.
-    const finalChecks = [];
-    const checkOpts = { apiKey: openaiKey, files: filesArr.filter(f => f.textContent), langInstr, meter,
-      hardStop: startedAt + 14 * 60 * 1000 };
-    if (openaiKey && combinedResults.practicetest && Array.isArray(combinedResults.practicetest.sections)) {
-      finalChecks.push(keepVerifiedPracticeMcq(combinedResults.practicetest, Object.assign({ tag: 'practicetest-check' }, checkOpts))
-        .then(r => { mcqReport.practicetest = r; })
-        .catch(e => console.error(JSON.stringify({ event: 'practicetest_check_failed', requestId, error: e.message }))));
-    }
-    if (openaiKey && combinedResults.fitb && Array.isArray(combinedResults.fitb.sentences) && combinedResults.fitb.sentences.length) {
-      finalChecks.push(keepVerifiedFitb(combinedResults.fitb, Object.assign({ tag: 'fitb-check' }, checkOpts))
-        .then(r => { mcqReport.fitb = r; })
-        .catch(e => console.error(JSON.stringify({ event: 'fitb_check_failed', requestId, error: e.message }))));
-    }
-    if (finalChecks.length) {
-      await saveProgress(combinedResults.fitb ? 'Double-checking every answer…' : 'Double-checking the practice test answers…');
-      await Promise.all(finalChecks);
+    await checkTask;
+    if (looseResult) {
+      coverageReport = coverageReport || { version: 1, modes: {}, verification: {} };
+      coverageReport.verification = Object.assign({}, coverageReport.verification, looseResult);
     }
     if (Object.keys(mcqReport).length) {
       console.log(JSON.stringify({ event: 'mcq_check_done', requestId, report: mcqReport }));
