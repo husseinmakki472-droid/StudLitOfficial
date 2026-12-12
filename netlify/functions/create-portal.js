@@ -41,7 +41,17 @@ const handler = async (event) => {
     });
     return { statusCode: 200, headers: cors, body: JSON.stringify({ url: session.url }) };
   } catch (err) {
-    console.error('portal_failed', err.message);
+    console.error('portal_failed', err.code || '', err.message);
+    // A customer id saved while Stripe was in test mode doesn't exist under
+    // the live key (and a customer deleted in the dashboard is gone too).
+    // That's not a temporary failure, so say so plainly instead of asking
+    // the person to try again.
+    if (err.code === 'resource_missing') {
+      return {
+        statusCode: 400, headers: cors,
+        body: JSON.stringify({ error: 'There is no billing history on this account yet.', code: 'no_customer' }),
+      };
+    }
     return {
       statusCode: 500, headers: cors,
       body: JSON.stringify({ error: 'Could not open the billing portal. Please try again.' }),
