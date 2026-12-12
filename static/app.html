@@ -2443,6 +2443,8 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 .pdf-page{position:relative;border-radius:10px;overflow:hidden;background:rgba(255,255,255,0.05);box-shadow:0 2px 14px rgba(0,0,0,.28)}
 .pdf-page.drawn{background:#fff}
 .pdf-page canvas{display:block;width:100%;height:auto}
+.sl-ask-slide{position:absolute;bottom:10px;right:10px;z-index:3;font-family:'Poppins',sans-serif;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;border:none;background:#7c5cfc;color:#fff;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.25);opacity:.92}
+.sl-ask-slide:hover,.sl-ask-slide:focus-visible{opacity:1}
 .pdf-page-label{position:absolute;top:8px;right:10px;z-index:2;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:rgba(10,10,20,.62);color:rgba(240,239,255,.82);backdrop-filter:blur(4px);pointer-events:none}
 .content-truncated-note{margin-top:10px;padding:10px 12px;border-radius:10px;font-size:12.5px;font-weight:600;line-height:1.5;color:rgba(240,239,255,0.5);background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08)}
 /* ── Starred questions ── */
@@ -12313,6 +12315,7 @@ async function _mountPdfPages(el) {
       '<div class="pdf-page" data-page="' + (i + 1) + '" style="height:' +
         Math.round(width * ratio) + 'px">' +
         '<div class="pdf-page-label">' + (i + 1) + ' / ' + total + '</div>' +
+        slAskButton('Page', i + 1) +
       '</div>'
     ).join('');
 
@@ -12351,6 +12354,7 @@ async function _mountPdfPages(el) {
   }
 
   const holders = Array.from(el.querySelectorAll('.pdf-page'));
+  slTrackViewing(holders, 'Page', total);
   if (typeof IntersectionObserver === 'function') {
     const obs = new IntersectionObserver((entries) => {
       entries.forEach(entry => { if (entry.isIntersecting) draw(entry.target); });
@@ -12489,7 +12493,8 @@ async function _mountPptxSlides(el){
   let P;try{const blob=await fetch(el.dataset.pptxSrc).then(r=>r.blob());P=await slPptxOpen(blob);}catch(e){el.innerHTML='<div class="pdf-loading">Could not draw these slides.</div>';return;}
   el.innerHTML='<div class="sl-content-note">Slide preview drawn from your file. Fonts and some effects may look different from PowerPoint.</div>';
   const max=Math.min(P.slides.length,300);
-  const holders=[];for(let i=0;i<max;i++){const d=document.createElement('div');d.className='pptx-slide';d.style.aspectRatio=P.cx+'/'+P.cy;d.innerHTML='<span class="pdf-page-num">'+(i+1)+' / '+P.slides.length+'</span>';el.appendChild(d);holders.push(d);}
+  const holders=[];for(let i=0;i<max;i++){const d=document.createElement('div');d.className='pptx-slide';d.style.aspectRatio=P.cx+'/'+P.cy;d.innerHTML='<span class="pdf-page-num">'+(i+1)+' / '+P.slides.length+'</span>'+slAskButton('Slide',i+1);el.appendChild(d);holders.push(d);}
+  slTrackViewing(holders,'Slide',P.slides.length);
   const draw=async i=>{const d=holders[i];if(d.dataset.done)return;d.dataset.done='1';try{const c=await slPptxDrawSlide(P,i);c.style.width='100%';c.style.height='auto';c.style.display='block';d.prepend(c);}catch(e){d.insertAdjacentHTML('afterbegin','<div class="pdf-loading">Slide '+(i+1)+' could not be drawn.</div>');}};
   if('IntersectionObserver' in window){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);draw(holders.indexOf(e.target));}}),{rootMargin:'600px'});holders.forEach(h=>io.observe(h));}
   else for(let i=0;i<max;i++)await draw(i);
@@ -12624,6 +12629,84 @@ function slChatOnScreen(){
   }catch(e){}
   return '';
 }
+/* ── Slide-aware chat ─────────────────────────────────────────────────────
+   "On slide 4, help me with this part" must reach slide 4. A long file goes
+   to the tutor as excerpts picked by shared words, and "slide" and "4" are
+   not words that pick anything, so the slide a student names (or the one
+   open in Content when they say "this") is found here and sent whole,
+   alongside the excerpts. Numbers: "slide 4", "slides 3-5", "page 12",
+   "p. 7", "pg 2". A deck uses [Slide n] markers and a PDF [Page n], so
+   "slide 4" falls back to page 4 and the other way round. */
+window._slViewing=null;
+function slChatSlideRefs(t){
+  const out=[];const re=/\b(slides?|pages?|pgs?\.?|p\.)\s*#?\s*(\d{1,4})(?:\s*(?:-|–|—|to|and|&|through)\s*(\d{1,4}))?/gi;let m;
+  while((m=re.exec(String(t||'')))){
+    const kind=/^s/i.test(m[1])?'Slide':'Page';let a=parseInt(m[2],10),b=m[3]?parseInt(m[3],10):a;
+    if(b<a){const x=a;a=b;b=x;}if(b-a>5)b=a+5;
+    for(let n=a;n<=b;n++)if(!out.some(r=>r.n===n))out.push({kind,n});
+  }
+  return out.slice(0,6);
+}
+function slChatSections(){
+  const text=String(wzChatContext||'');const map={Slide:{},Page:{}};
+  text.split(/\n(?=\[(?:Slide|Page) \d+\]\s*\n)/).forEach(chunk=>{
+    const m=chunk.match(/^\s*\[(Slide|Page) (\d+)\]/);if(!m)return;
+    const k=m[1],n=+m[2];map[k][n]=(map[k][n]?map[k][n]+'\n\n':'')+chunk.trim();
+  });
+  return map;
+}
+function slChatViewingNow(){
+  const v=window._slViewing;if(!v||!v.el||!v.el.isConnected)return null;
+  // Still shown (its tab not switched away) and looked at in the last 10
+  // minutes. Not "in the viewport": on a phone the chat sits below Content,
+  // so the slide scrolls out of view while the question is typed.
+  if(!v.el.getClientRects().length||Date.now()-v.t>600000)return null;
+  return v;
+}
+function slChatFocus(question,history){
+  let refs=slChatSlideRefs(question),why='named';
+  if(!refs.length){const v=slChatViewingNow();if(v){refs=[{kind:v.kind,n:v.n}];why='viewing';}}
+  if(!refs.length){
+    const prev=(history||[]).filter(m=>m.role==='user').slice(-2,-1).map(m=>m.content).join(' ');
+    refs=slChatSlideRefs(prev);why='earlier';
+  }
+  if(!refs.length)return {focus:'',focusLabel:''};
+  const map=slChatSections();
+  const counts={Slide:Object.keys(map.Slide).length,Page:Object.keys(map.Page).length};
+  const parts=[],found=[],missing=[];
+  refs.forEach(r=>{
+    const other=r.kind==='Slide'?'Page':'Slide';
+    const sec=map[r.kind][r.n]||map[other][r.n];
+    if(sec){parts.push(sec);found.push(r.n);}else missing.push(r.n);
+  });
+  const unit=counts.Slide>=counts.Page?'slide':'page';const total=Math.max(counts.Slide,counts.Page);
+  const label=(found.length?(unit+(found.length>1?'s ':' ')+found.join(', ')+(why==='viewing'?', open on their screen right now':why==='earlier'?', from their last question':', which they named')):'')+
+    (missing.length?(found.length?'; ':'')+unit+' '+missing.join(', ')+' not found'+(total?' (the file has '+total+' '+unit+'s)':''):'');
+  if(!parts.length&&!total)return {focus:'',focusLabel:''};
+  return {focus:parts.join('\n\n').slice(0,12000)||'(not in the file)',focusLabel:label};
+}
+/* Content keeps track of which slide or page fills most of the view, so
+   "explain this" in the chat means that one. */
+function slTrackViewing(holders,kind,total){
+  if(typeof IntersectionObserver!=='function')return;
+  const ratios=new Map();
+  const io=new IntersectionObserver(es=>{
+    es.forEach(e=>ratios.set(e.target,e.isIntersecting?e.intersectionRatio:0));
+    let best=null,br=0;ratios.forEach((r,el)=>{if(r>br){br=r;best=el;}});
+    if(best&&br>0.15){const n=holders.indexOf(best)+1;if(n>0)window._slViewing={kind,n,total,el:best,t:Date.now()};}
+  },{threshold:[0,0.15,0.3,0.5,0.7,0.9,1]});
+  holders.forEach(h=>io.observe(h));
+}
+function slAskButton(kind,n){
+  return '<button type="button" class="sl-ask-slide" onclick="event.stopPropagation();slAskAboutSlide(\''+kind+'\','+n+')">Ask about this '+kind.toLowerCase()+'</button>';
+}
+function slAskAboutSlide(kind,n){
+  try{wzSwitchRightTab('chat');}catch(e){}
+  const i=document.getElementById('wzChatInput');if(!i)return;
+  i.value='On '+kind.toLowerCase()+' '+n+': ';
+  try{i.scrollIntoView({block:'nearest',behavior:'smooth'});}catch(e){}
+  i.focus();try{i.setSelectionRange(i.value.length,i.value.length);}catch(e){}
+}
 function slChatAsk(text){const i=document.getElementById('wzChatInput');if(!i)return;i.value=text;wzSendChat();}
 function wzInitChat(ctx) {
   wzChatContext = ctx;
@@ -12682,7 +12765,8 @@ async function wzSendChat() {
   msgs.scrollTop = msgs.scrollHeight;
   wzChatHistory.push({role:'user',content:msg});
   try {
-    const res = await fetch('/.netlify/functions/chat', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg,history:wzChatHistory.slice(-11,-1),context:slChatMaterial(msg,wzChatHistory),screen:slChatOnScreen()})});
+    const fx = slChatFocus(msg, wzChatHistory);
+    const res = await fetch('/.netlify/functions/chat', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg,history:wzChatHistory.slice(-11,-1),context:slChatMaterial(msg,wzChatHistory),screen:slChatOnScreen(),focus:fx.focus,focusLabel:fx.focusLabel})});
     const data = await res.json();
     if(!res.ok) slHandleGateError(data,res.status);
     const reply = data.reply || data.error || 'The tutor couldn\'t answer right now. Try again in a moment.';
