@@ -1914,10 +1914,151 @@ async function keepVerifiedPracticeMcq(pt, opts) {
   return r.report;
 }
 
+// ── Fill-in-the-blank check ─────────────────────────────────────────────────
+//
+// Blanks were never checked for sense. Measured on four real sets: a meiosis
+// sentence with its two answers swapped ("half the chromosome number" →
+// "diploid"), an economics answer that was backwards, blanks any of several
+// words could fill, and sentences that print their own answer next to the gap.
+// Each completed sentence is judged; gpt-4o-mini first, and anything it does
+// not pass is judged again on gpt-4o. Only a sentence both reject is removed.
+
+const SYS_FITB = [
+  'You check fill-in-the-blank sentences a student will see. Each item shows the sentence with numbered gaps, the answer for each gap, and the completed sentence.',
+  'If SOURCE material is given it is the only authority on what is true.',
+  'Verdicts:',
+  '"wrong": the completed sentence is false or contradicts itself, an answer is in the wrong gap, or an answer does not fit the grammar of its gap.',
+  '"ambiguous": a gap could just as well be filled by a DIFFERENT idea (not a synonym) that makes an equally true sentence, so the shown answer looks arbitrary.',
+  '"giveaway": the sentence already states the answer (the same word or term appears elsewhere in it) or makes it trivial.',
+  '"ok": true, each gap has one clear answer, and nothing gives it away.',
+  'Each item also shows how an INDEPENDENT SOLVER filled the gaps without seeing the answers. Where the solver means something different from ANSWERS, work out which is right first: if ANSWERS is the wrong one → "wrong"; if both give true sentences → "ambiguous". A synonym or a different wording of the same idea is not a difference, and neither is filling interchangeable gaps in the other order ("demanded"/"supplied" in "quantity ___ equals quantity ___").',
+  'Only say "wrong" when you can name the false statement or the misfit word in "why".',
+  'Judge the COMPLETED sentence on its own first: read it as a statement and decide whether it is true (cause and effect in the right direction, each term in the right place). A false completed sentence is "wrong" even if some other filling would make it true. So is one that is not correct English once filled ("turns twice times", "a increase").',
+  'For each item write "why" (under 25 words), then "true" (is the completed sentence true?), then "v". Return JSON {"r":[{"i":1,"why":"...","true":true,"v":"ok"}]} with one entry per item.',
+].join('\n');
+
+const SYS_FILL = [
+  'Fill each numbered gap with the word or short phrase that makes the sentence true and grammatical (by the SOURCE, if given).',
+  'Return JSON {"r":[{"i":1,"fill":["gap 1","gap 2"]}]} with one entry per sentence and one fill per gap.',
+].join('\n');
+
+// The answer printed elsewhere in its own sentence ("... uses ___ directly; it
+// stops without oxygen ..." → "oxygen"). Short answers (numbers, "ATP") are
+// left alone: they repeat legitimately.
+function givesItAway(item) {
+  const text = String(item.text || '');
+  return (item.blanks || []).some(b => {
+    const a = String(b || '').trim().toLowerCase();
+    if (a.length < 4) return false;
+    const esc = a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp('(^|[^a-z0-9])' + esc + '([^a-z0-9]|$)', 'i').test(text.replace(/_{2,}/g, ' '));
+  });
+}
+
+function fitbForm(item) {
+  if (!item || typeof item.text !== 'string') return null;
+  const gaps = item.text.match(/_{2,}/g) || [];
+  const answers = Array.isArray(item.blanks) ? item.blanks.map(b => String(b == null ? '' : b).trim()) : [];
+  if (!gaps.length || gaps.length !== answers.length || answers.some(a => !a)) return null;
+  let k = 0, n = 0;
+  const numbered = item.text.replace(/_{2,}/g, () => '[' + (++n) + ']');
+  const filled = item.text.replace(/_{2,}/g, () => answers[k++]);
+  return { numbered, filled, answers };
+}
+
+/** Verdict per sentence: 'ok', 'wrong', 'ambiguous', 'giveaway', 'broken' (blank count
+ *  does not match its answers) or '?' (not checked). */
+async function verifyFitb({ apiKey, sentences, files, langInstr, meter, hardStop, tag, firstModel }) {
+  const list = Array.isArray(sentences) ? sentences : [];
+  const forms = list.map(fitbForm);
+  const verdicts = list.map((it, i) => (forms[i] ? '?' : 'broken'));
+  if (!apiKey || !list.length) return verdicts;
+  const pages = toPages(files || []);
+  const order = new Map(pages.map((p, i) => [p.id, i]));
+  const call = makeCaller(apiKey, meter || makeMeter());
+  const limit = makeLimiter(8);
+  const sourceFor = (idx) => {
+    if (!pages.length) return '';
+    const ids = new Set();
+    pagesForClaims(pages, idx.map(i => forms[i].filled), 2).forEach(a => a.forEach(id => ids.add(id)));
+    const pick = new Set();
+    ids.forEach(id => { const o = order.get(id); for (let d = -1; d <= 1; d++) if (o + d >= 0 && o + d < pages.length) pick.add(o + d); });
+    return renderPages(Array.from(pick).sort((a, b) => a - b).map(i => pages[i])).slice(0, 16000);
+  };
+  const solver = new Map();
+  const blind = async (idx) => {
+    const batches = [];
+    for (let i = 0; i < idx.length; i += 10) batches.push(idx.slice(i, i + 10));
+    await Promise.all(batches.map(b => limit(async () => {
+      if (hardStop && Date.now() > hardStop) return;
+      const src = sourceFor(b);
+      try {
+        const r = await call({ model: MODEL_FAST, temperature: 0, maxTokens: 200 + b.length * 50, timeoutMs: 60000, tag: tag || 'fitb-check',
+          system: SYS_FILL, user: (src ? 'SOURCE:\n' + src + '\n\n' : '') + 'SENTENCES:\n' + b.map((qi, k) => (k + 1) + '. ' + forms[qi].numbered.slice(0, 600)).join('\n') });
+        for (const e of (r && r.r) || []) if (e && e.i >= 1 && e.i <= b.length && Array.isArray(e.fill)) solver.set(b[e.i - 1], e.fill.map(x => String(x).slice(0, 120)));
+      } catch (e) { /* judged without it */ }
+    })));
+  };
+  const run = async (model, idx, size) => {
+    const got = new Map();
+    const batches = [];
+    for (let i = 0; i < idx.length; i += size) batches.push(idx.slice(i, i + size));
+    await Promise.all(batches.map(b => limit(async () => {
+      if (hardStop && Date.now() > hardStop) return;
+      const src = sourceFor(b);
+      const items = b.map((qi, k) => (k + 1) + '. SENTENCE: ' + forms[qi].numbered.slice(0, 600) + '\n   ANSWERS: ' +
+        forms[qi].answers.map((a, j) => '[' + (j + 1) + '] ' + a.slice(0, 120)).join('  ') + '\n   COMPLETED: ' + forms[qi].filled.slice(0, 700) +
+        (solver.has(qi) ? '\n   INDEPENDENT SOLVER FILLED: ' + solver.get(qi).map((a, j) => '[' + (j + 1) + '] ' + a).join('  ') : '')).join('\n');
+      try {
+        const r = await call({ model, temperature: 0, maxTokens: 300 + b.length * 70, timeoutMs: 60000, tag: tag || 'fitb-check',
+          system: SYS_FITB + (langInstr ? '\nThe sentences may be in another language from the source; judge the meaning.' : ''),
+          user: (src ? 'SOURCE:\n' + src + '\n\n' : '') + 'ITEMS:\n' + items });
+        for (const e of (r && r.r) || []) {
+          let v = String(e && e.v || '').toLowerCase();
+          if (e && e.true === false) v = 'wrong';
+          if (e && e.i >= 1 && e.i <= b.length && ['ok', 'wrong', 'ambiguous', 'giveaway'].includes(v)) got.set(b[e.i - 1], v);
+        }
+      } catch (e) { /* left unchecked */ }
+    })));
+    return got;
+  };
+  list.forEach((it, i) => { if (forms[i] && givesItAway(it)) verdicts[i] = 'giveaway'; });
+  const all = list.map((x, i) => i).filter(i => forms[i] && verdicts[i] !== 'giveaway');
+  await blind(all);
+  const lead = firstModel || MODEL_FAST;
+  const first = await run(lead, all, 10);
+  const again = [];
+  all.forEach(i => { const v = first.get(i); if (v) verdicts[i] = v; if (v !== 'ok') again.push(i); });
+  if (again.length) {
+    const second = await run(MODEL_VISION, again, 6);
+    again.forEach(i => { const v = second.get(i); if (v) verdicts[i] = v; });
+  }
+  return verdicts;
+}
+
+/** Keeps the fill-in-the-blank sentences that pass; counts what went and why. */
+async function keepVerifiedFitb(fitb, opts) {
+  const report = { checked: 0, wrong: 0, ambiguous: 0, giveaway: 0, broken: 0, unchecked: 0 };
+  if (!fitb || !Array.isArray(fitb.sentences) || !fitb.sentences.length) return report;
+  const v = await verifyFitb(Object.assign({}, opts, { sentences: fitb.sentences }));
+  fitb.sentences = fitb.sentences.filter((s, i) => {
+    if (v[i] === '?') { report.unchecked++; return true; }
+    if (v[i] === 'broken') { report.broken++; return false; }
+    report.checked++;
+    if (v[i] === 'ok') return true;
+    report[v[i]]++;
+    // Answers are revealed, not typed, so a second valid answer does no harm.
+    return v[i] === 'ambiguous';
+  });
+  // The page splits on exactly three underscores; "____" left a stray "_".
+  fitb.sentences.forEach(s => { if (s && typeof s.text === 'string') s.text = s.text.replace(/_{2,}/g, '___'); });
+  return report;
+}
+
 module.exports = { capItems, tidyNoteFields, splitSentences, tidyOverview, groupNoteTopics,
   AI_ERRORS, noteAiError, isFatalAiError,
   runGrounded, toPages, chunkPages, coveredBy, norm, fragmentsOf, contentWords,
   balanceAnswers, mergeNoteSections, checkAgainstSource, pagesForClaims, remapLetters,
-  verifyMcq, keepVerifiedMcq, keepVerifiedPracticeMcq, mcqForm,
+  verifyMcq, keepVerifiedMcq, keepVerifiedPracticeMcq, mcqForm, verifyFitb, keepVerifiedFitb, fitbForm,
   makeMeter, usageCost, mapKeyFor, MAP_VERSION, rescueMissedLines, isAdminConcept, stripFiller, stripVague, foldAdminSections, mergeThinRuns,
 };

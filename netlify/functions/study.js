@@ -1,6 +1,6 @@
 const { guard } = require('./lib/guard');
 const { requirePlan } = require('./lib/auth');
-const { balanceAnswers, keepVerifiedMcq, keepVerifiedPracticeMcq, makeMeter } = require('./lib/grounded');
+const { balanceAnswers, keepVerifiedMcq, keepVerifiedPracticeMcq, keepVerifiedFitb, makeMeter } = require('./lib/grounded');
 
 function repairJson(str) {
   str = str.replace(/,\s*([}\]])/g, '$1');
@@ -91,7 +91,8 @@ const JSON_OUTPUT_RULES = [
   '- Mix difficulty deliberately: ~33% easy (recall/definition), ~34% medium (understanding/application), ~33% hard (analysis/evaluation/synthesis).',
   '- TARGET quantities: flashcards = 12 cards; quiz = 8 questions; notes = 4 sections with 4-5 bullets each; tutor = 3 sections with 2 paragraphs each; fitb = 10 sentences; keyconcepts = 10 terms; practicetest = 3 questions per section; studyplan = 7 days with 3 tasks each.',
   '- Hit those numbers and STOP — do not exceed them. This endpoint has a hard 20-second budget and an answer that runs over is discarded in full, so a complete smaller set is worth far more than a truncated larger one. Keep each answer tight: 1-2 sentences, no padding.',
-  '- QUALITY RULES: avoid generic or trivial questions; every question must test real understanding; use scenario-based and application questions; exam-level difficulty.'
+  '- QUALITY RULES: avoid generic or trivial questions; every question must test real understanding; use scenario-based and application questions; exam-level difficulty.',
+  '- FILL-IN-THE-BLANK: with the answers filled in, each sentence must be true and in correct English, and no answer may appear elsewhere in its own sentence.'
 ].join('\n');
 
 function buildSystemPrompt(model, langInstr) {
@@ -275,25 +276,29 @@ const handler = async (event) => {
     const left = 23500 - (Date.now() - startedAt);
     const hasQuiz = mergedResults.quiz && Array.isArray(mergedResults.quiz.questions) && mergedResults.quiz.questions.length;
     const hasPt = mergedResults.practicetest && Array.isArray(mergedResults.practicetest.sections);
-    if ((hasQuiz || hasPt) && left > 3000) {
+    const hasFitb = mergedResults.fitb && Array.isArray(mergedResults.fitb.sentences) && mergedResults.fitb.sentences.length;
+    if ((hasQuiz || hasPt || hasFitb) && left > 3000) {
       const opts = { apiKey, files: filesArr.filter(function(f) { return f && f.textContent; }), langInstr, meter: makeMeter(), hardStop: startedAt + 23000, tag: 'mcq-check' };
-      const work = (async function() {
-        const out = {};
-        const quizP = hasQuiz ? keepVerifiedMcq(mergedResults.quiz.questions, opts) : null;
-        const ptCopy = hasPt ? JSON.parse(JSON.stringify(mergedResults.practicetest)) : null;
-        const ptP = hasPt ? keepVerifiedPracticeMcq(ptCopy, opts) : null;
-        if (quizP) out.quiz = await quizP;
-        if (ptP) { out.ptReport = await ptP; out.pt = ptCopy; }
-        return out;
-      })();
-      const done = await Promise.race([work, new Promise(function(r) { setTimeout(function() { r(null); }, left); })]);
-      if (done) {
-        if (done.quiz) mergedResults.quiz.questions = done.quiz.kept;
-        if (done.pt) mergedResults.practicetest = done.pt;
-        console.log(JSON.stringify({ event: 'mcq_check_done', path: 'sync', quiz: done.quiz && done.quiz.report, practicetest: done.ptReport }));
-      } else {
-        console.error(JSON.stringify({ event: 'mcq_check_timed_out', path: 'sync' }));
+      // Each check is applied on its own as soon as it finishes, so a slow
+      // one only costs its own mode its check, not the others.
+      const done = {};
+      const jobs = [];
+      if (hasQuiz) jobs.push(keepVerifiedMcq(mergedResults.quiz.questions, opts).then(function(r) { done.quiz = r; }));
+      if (hasPt) {
+        const ptCopy = JSON.parse(JSON.stringify(mergedResults.practicetest));
+        jobs.push(keepVerifiedPracticeMcq(ptCopy, opts).then(function(r) { done.ptReport = r; done.pt = ptCopy; }));
       }
+      if (hasFitb) {
+        const fitbCopy = JSON.parse(JSON.stringify(mergedResults.fitb));
+        jobs.push(keepVerifiedFitb(fitbCopy, Object.assign({}, opts, { tag: 'fitb-check' })).then(function(r) { done.fitbReport = r; done.fitb = fitbCopy; }));
+      }
+      const all = Promise.all(jobs.map(function(j) { return j.catch(function() {}); })).then(function() { return true; });
+      const finished = await Promise.race([all, new Promise(function(r) { setTimeout(function() { r(false); }, left); })]);
+      if (done.quiz) mergedResults.quiz.questions = done.quiz.kept;
+      if (done.pt) mergedResults.practicetest = done.pt;
+      if (done.fitb) mergedResults.fitb = done.fitb;
+      console.log(JSON.stringify({ event: finished ? 'mcq_check_done' : 'mcq_check_timed_out', path: 'sync',
+        quiz: done.quiz && done.quiz.report, practicetest: done.ptReport, fitb: done.fitbReport }));
     }
 
     // Spread correct answers evenly over A-D (models favour B heavily).

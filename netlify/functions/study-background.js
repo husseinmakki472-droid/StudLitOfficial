@@ -24,7 +24,7 @@ function hasContent(mode, d) {
   }
 }
 const { connectBlobs, blobStore } = require('./lib/blobs');
-const { runGrounded, balanceAnswers, checkAgainstSource, makeMeter, keepVerifiedMcq, keepVerifiedPracticeMcq } = require('./lib/grounded');
+const { runGrounded, balanceAnswers, checkAgainstSource, makeMeter, keepVerifiedMcq, keepVerifiedPracticeMcq, keepVerifiedFitb } = require('./lib/grounded');
 
 // The current run's cost meter. A function instance handles one invocation at
 // a time, so a module-level slot is safe; it is replaced at the start of each.
@@ -292,7 +292,7 @@ const MODE_QTY = {
   summary:      'Write an overview of 6-8 full sentences covering every main idea, then AT LEAST 12 keyPoints — one per major concept in the material, each a complete explanatory sentence rather than a fragment. Then the single mustRemember insight.',
   tutor:        'Produce AT LEAST 8 sections, one per major concept. Every section needs: 3 substantial paragraphs (not one-liners), 2+ defined key terms, 2+ worked examples, a keyTakeaway, and a thinkAboutIt question. Teach a complete beginner — never skip steps.',
   practicetest: 'Produce three sections — shortAnswer, multipleChoice and essayPrompt — with AT LEAST 6 questions in each. Multiple-choice options must each stand on their own — never "All of the above" or "Both B and C". Every question needs a full sampleAnswer that models what a strong student response looks like, not a one-line hint.',
-  fitb:         'Produce AT LEAST 20 fill-in-the-blank sentences. Each sentence needs 2-3 blanks and must be substantial enough to test real understanding, not a trivial one-word gap.',
+  fitb:         'Produce AT LEAST 20 fill-in-the-blank sentences. Each sentence needs 2-3 blanks and must be substantial enough to test real understanding, not a trivial one-word gap. Read each sentence back with the answers filled in: it must be true, in correct English ("turns ___ times" takes "two", not "twice"), and each answer must sit in its own gap. Never print an answer elsewhere in its own sentence. Blank the key fact, so only one idea fits each gap. For a misconception, the blanks hold the wrong belief and the truth in that order.',
   keyconcepts:  'Produce AT LEAST 20 concepts. Each needs a complete 2-3 sentence definition and an importance field explaining why it matters and how it connects to the other concepts. Also set priority to exactly one of core, supporting or contextual — core for what the topic cannot be understood without, contextual for background detail.',
   studyplan:    'Produce all 7 days. Each day needs 4-5 specific, actionable tasks naming the actual topics being studied — never generic filler like "review notes" — plus a duration and a focus area.',
   solve:        'Work through AT LEAST 5 stepByStep entries walking through the full reasoning, then give the quickAnswer they arrive at, the keyInsight, 3 worked examples, and 2+ commonMistakes students make on this type of problem.'
@@ -703,8 +703,9 @@ const handler = async (event) => {
   const HELD_FOR_CHECK = new Set(
     hasUpload && openaiKey && filesArr.some(f => f && f.textContent && String(f.textContent).trim())
       ? ['tutor', 'practicetest', 'summary', 'fitb'] : []);
-  // Its multiple-choice answers are checked at the end, typed topic or not.
-  if (openaiKey) HELD_FOR_CHECK.add('practicetest');
+  // Its multiple-choice answers, and every fill-in-the-blank, are checked at
+  // the end, typed topic or not.
+  if (openaiKey) { HELD_FOR_CHECK.add('practicetest'); HELD_FOR_CHECK.add('fitb'); }
   function publishable() {
     const out = {};
     Object.keys(combinedResults).forEach(k => { if (!HELD_FOR_CHECK.has(k)) out[k] = combinedResults[k]; });
@@ -1224,16 +1225,25 @@ const handler = async (event) => {
       }
     }
 
-    // Practice-test multiple choice gets the same blind answer check as the quiz.
+    // Practice-test multiple choice gets the same blind answer check as the
+    // quiz; fill-in-the-blank gets its own (a real set had haploid/diploid
+    // swapped and "substitute price rises → demand falls"). Run side by side.
+    const finalChecks = [];
+    const checkOpts = { apiKey: openaiKey, files: filesArr.filter(f => f.textContent), langInstr, meter,
+      hardStop: startedAt + 14 * 60 * 1000 };
     if (openaiKey && combinedResults.practicetest && Array.isArray(combinedResults.practicetest.sections)) {
-      try {
-        await saveProgress('Double-checking the practice test answers…');
-        mcqReport.practicetest = await keepVerifiedPracticeMcq(combinedResults.practicetest, {
-          apiKey: openaiKey, files: filesArr.filter(f => f.textContent), langInstr, meter,
-          hardStop: startedAt + 14 * 60 * 1000, tag: 'practicetest-check' });
-      } catch (e) {
-        console.error(JSON.stringify({ event: 'practicetest_check_failed', requestId, error: e.message }));
-      }
+      finalChecks.push(keepVerifiedPracticeMcq(combinedResults.practicetest, Object.assign({ tag: 'practicetest-check' }, checkOpts))
+        .then(r => { mcqReport.practicetest = r; })
+        .catch(e => console.error(JSON.stringify({ event: 'practicetest_check_failed', requestId, error: e.message }))));
+    }
+    if (openaiKey && combinedResults.fitb && Array.isArray(combinedResults.fitb.sentences) && combinedResults.fitb.sentences.length) {
+      finalChecks.push(keepVerifiedFitb(combinedResults.fitb, Object.assign({ tag: 'fitb-check' }, checkOpts))
+        .then(r => { mcqReport.fitb = r; })
+        .catch(e => console.error(JSON.stringify({ event: 'fitb_check_failed', requestId, error: e.message }))));
+    }
+    if (finalChecks.length) {
+      await saveProgress(combinedResults.fitb ? 'Double-checking every answer…' : 'Double-checking the practice test answers…');
+      await Promise.all(finalChecks);
     }
     if (Object.keys(mcqReport).length) {
       console.log(JSON.stringify({ event: 'mcq_check_done', requestId, report: mcqReport }));
