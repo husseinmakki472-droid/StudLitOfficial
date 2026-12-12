@@ -4,9 +4,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>StudLit — AI Study Platform</title>
-<meta name="description" content="StudLit transforms your notes, textbooks, and lectures into flashcards, quizzes, summaries, and more — powered by AI.">
-<meta property="og:title" content="StudLit — AI Study Platform">
+<title>StudLit — Turn lecture slides into notes &amp; quizzes</title>
+<meta name="description" content="Upload your lecture and get notes, flashcards, quizzes, a tutor and podcasts — all checked against your own slides. Try it free.">
+<meta property="og:title" content="StudLit — Turn lecture slides into notes &amp; quizzes">
 <meta property="og:description" content="Upload your lecture and get notes, flashcards, quizzes, a tutor and podcasts, all checked against your own slides.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#7c5cfc">
@@ -4620,7 +4620,7 @@ function slPlanDetail() {
     const u = me.usage || {};
     const left = typeof u.remaining === 'number' ? u.remaining : me.freeLimit;
     return Math.max(0, Math.round(left)) + ' of ' + me.freeLimit +
-           ' free generations left · Upgrade for unlimited access';
+           ' free study sets left · Upgrade for 30+ sets a month';
   }
   if (me.status === 'owner') return 'Free for you as the owner. Same monthly limit as Pro.';
   if (me.status === 'past_due') return 'Your last payment failed. Update your card to keep Pro.';
@@ -13653,7 +13653,7 @@ document.addEventListener('fullscreenchange', function() {
     <div class="plan-card">
       <div class="plan-card-info">
         <div class="plan-card-name">Free Plan</div>
-        <div class="plan-card-detail">Limited to 5 study sets · Upgrade for unlimited access</div>
+        <div class="plan-card-detail">4 free study sets · Upgrade for 30+ sets a month</div>
       </div>
       <button class="plan-badge" onclick="showPricingModal()">Upgrade to Pro →</button>
     </div>
