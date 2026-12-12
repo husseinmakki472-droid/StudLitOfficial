@@ -8809,9 +8809,9 @@ async function slReadPptxVisualSlides(file,fileObj){
   if(!plan||!plan.slides.length)return;
   const Z=await _loadJsZip();const zip=await Z.loadAsync(file);
   // Near-empty picture slides first, then text slides with a big figure.
-  const ordered=plan.slides.slice().sort((a,b)=>(a.big?1:0)-(b.big?1:0));
-  const pick=ordered.slice(0,SL_VISUAL_MAX_PAGES);
-  fileObj.visualSkipped=ordered.slice(SL_VISUAL_MAX_PAGES).map(s=>s.n);
+  const sp=slSpreadPick([plan.slides.filter(s=>!s.big),plan.slides.filter(s=>s.big)],SL_VISUAL_MAX_PAGES);
+  const pick=sp.pick;
+  fileObj.visualSkipped=sp.skipped.map(s=>s.n);
   const MIME={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',bmp:'image/bmp',webp:'image/webp',svg:'image/svg+xml'};
   const loadImg=async path=>{
     const ext=(path.split('.').pop()||'').toLowerCase();if(!MIME[ext]||!zip.files[path])return null;  // EMF/WMF/TIFF: browsers cannot draw them
@@ -8900,6 +8900,20 @@ function slFileTypeLabel(lname,type){
 // 60 pages a file: a typical lecture deck has 20-45 picture slides, and 24
 // left a real 107-slide chapter with 43 unread. About $0.30 at the cap.
 const SL_VISUAL_MAX_PAGES=60;
+/* Fills the per-file figure budget tier by tier (most needed first). When a
+   tier holds more than the room left, its picks are spread over the whole
+   file: taking them in page order read the first 60 figures of a 266-slide
+   chapter and none of its second half (the nitrogen cycle diagram included). */
+function slSpreadPick(tiers,max){
+  const pick=[];
+  for(const t of tiers){
+    const room=max-pick.length;if(room<=0)break;
+    if(t.length<=room){pick.push(...t);continue;}
+    for(let k=0;k<room;k++)pick.push(t[Math.floor((k+0.5)*t.length/room)]);
+  }
+  const chosen=new Set(pick);
+  return {pick,skipped:[].concat(...tiers).filter(x=>!chosen.has(x))};
+}
 /* Also read pages that have typed text AND a large picture (a textbook figure
    whose definitions exist only in the image). More image reads, so more cost:
    still capped at SL_VISUAL_MAX_PAGES a file. */
@@ -8946,8 +8960,15 @@ async function slReadVisualPages(file,fileObj){
   }
   const want=fileObj.textContent?short.concat(pic.map(x=>x.n)):Array.from({length:pdf.numPages},(_,i)=>i+1);
   if(!want.length)return;
-  const pick=want.slice(0,SL_VISUAL_MAX_PAGES);
-  fileObj.visualSkipped=want.slice(SL_VISUAL_MAX_PAGES);
+  // Pages that are only a picture (no text, or just a title and slide number,
+  // like "The nitrogen cycle 3 - 49") have nothing else to go on, so they
+  // come first; then other near-empty pages, then text pages with a big figure.
+  const blank=n=>(pageText.get(n)||'').replace(/\s+/g,'').length<40;
+  const sp=fileObj.textContent
+    ?slSpreadPick([short.filter(blank),short.filter(n=>!blank(n)),pic.map(x=>x.n)],SL_VISUAL_MAX_PAGES)
+    :slSpreadPick([want],SL_VISUAL_MAX_PAGES);
+  const pick=sp.pick.slice().sort((a,b)=>a-b);
+  fileObj.visualSkipped=sp.skipped;
   fileObj.pageCount=fileObj.pageCount||pdf.numPages;
   const found=new Map();let done=0;
   fileObj.readingNote='reading figures (0 of '+pick.length+')…';renderFileList();

@@ -706,7 +706,8 @@ async function runGrounded(o) {
             '- Never write inventory ids (like C12) in any text field; they belong only in conceptIds.\n' +
             '- Cover everything in the inventory; do not summarise away details.\n' +
             'Return JSON {"sections":[{"heading":"...","pages":["p12"],"conceptIds":["C3"],"overview":"...","bullets":["**Term**: ..."],"content":"","keyTerms":[{"term":"...","definition":"..."}],"formulas":[{"expr":"dN/dt = rN","where":["N = population size"]}],"table":null,"examples":["..."],"applications":[],"causeEffect":"","keyTakeaway":"","beyondSource":[]}]}' });
-        sectionsOut[gi] = ((r && r.sections) || []).map(s => Object.assign(s, { _g: gi }));
+        // A null in the list threw and lost the whole part (p. 22-30 of a real chapter).
+        sectionsOut[gi] = ((r && Array.isArray(r.sections) && r.sections) || []).filter(s => s && typeof s === 'object').map(s => Object.assign(s, { _g: gi }));
       } catch (e) { warnings.push('Notes for ' + ids.map(labelOf).join(', ') + ' failed (' + e.message + ').'); sectionsOut[gi] = []; }
       done++;
       await progress('Writing notes (' + done + ' of ' + groups.length + ' parts)…');
@@ -737,7 +738,7 @@ async function runGrounded(o) {
             '- back: explain the answer in plain words a student understands, in one to three short sentences. Keep every term, name and number exactly as the source has it, but do not just copy the slide sentence.\n' +
             '- No two cards may test the same thing.\n' +
             'Return JSON {"cards":[{"front":"...","back":"...","conceptIds":["C3"],"page":"p12","difficulty":"easy|medium|hard","bloom":"remember|understand|apply|analyze|evaluate|create","topic":"source heading","subtopic":"..."}]}' });
-        out[gi] = (r && r.cards) || [];
+        out[gi] = ((r && Array.isArray(r.cards) && r.cards) || []).filter(c => c && typeof c === 'object');
       } catch (e) { warnings.push('Flashcards for ' + ids.map(labelOf).join(', ') + ' failed (' + e.message + ').'); out[gi] = []; }
       done++;
       await progress('Writing flashcards (' + done + ' of ' + groups.length + ' parts)…');
@@ -771,7 +772,7 @@ async function runGrounded(o) {
             '- Every core item gets at least one question that tests its specific details (its traits, steps, numbers or examples), not only its name.\n' +
             '- explanation: why the answer is right according to the source, and why the tempting wrong options are wrong.\n' +
             'Return JSON {"questions":[{"question":"...","options":["A) ...","B) ...","C) ...","D) ..."],"correct":0,"explanation":"...","conceptIds":["C3"],"page":"p12","difficulty":"Easy|Medium|Hard","bloom":"remember|understand|apply|analyze|evaluate|create","topic":"source heading","subtopic":"..."}]}' });
-        out[gi] = ((r && r.questions) || []).filter(q => Array.isArray(q.options) && q.options.length >= 2 && Number.isInteger(q.correct) && q.correct >= 0 && q.correct < q.options.length);
+        out[gi] = ((r && Array.isArray(r.questions) && r.questions) || []).filter(q => q && Array.isArray(q.options) && q.options.length >= 2 && Number.isInteger(q.correct) && q.correct >= 0 && q.correct < q.options.length);
       } catch (e) { warnings.push('Quiz questions for ' + ids.map(labelOf).join(', ') + ' failed (' + e.message + ').'); out[gi] = []; }
       done++;
       await progress('Writing quiz questions (' + done + ' of ' + groups.length + ' parts)…');
@@ -1517,8 +1518,14 @@ function capItems(items, cap, conceptById) {
   // First one item for every distinct core point, so a big deck never drops
   // the only card on a point while keeping a second card on another.
   const seenCore = new Set();
-  tiers[0].forEach(i => { if (keep.size >= cap) return; const ids = (items[i].conceptIds || []).filter(id => (conceptById.get(id) || {}).importance === 'core');
-    if (ids.some(id => !seenCore.has(id))) { keep.add(i); ids.forEach(id => seenCore.add(id)); } });
+  const firsts = [];
+  tiers[0].forEach(i => { const ids = (items[i].conceptIds || []).filter(id => (conceptById.get(id) || {}).importance === 'core');
+    if (ids.some(id => !seenCore.has(id))) { firsts.push(i); ids.forEach(id => seenCore.add(id)); } });
+  // More core points than room (a 266-slide chapter): spread the picks over
+  // the whole file. Taking them in order filled the quiz and the deck from
+  // the first half of the chapter and left the second half with nothing.
+  if (firsts.length <= cap) firsts.forEach(i => keep.add(i));
+  else for (let k = 0; k < cap; k++) keep.add(firsts[Math.floor((k + 0.5) * firsts.length / cap)]);
   tiers[0] = tiers[0].filter(i => !keep.has(i));
   for (const tier of tiers) {
     const room = cap - keep.size;
