@@ -1,6 +1,6 @@
 const { guard } = require('./lib/guard');
 const { requirePlan } = require('./lib/auth');
-const { balanceAnswers } = require('./lib/grounded');
+const { balanceAnswers, keepVerifiedMcq, keepVerifiedPracticeMcq, makeMeter } = require('./lib/grounded');
 
 function repairJson(str) {
   str = str.replace(/,\s*([}\]])/g, '$1');
@@ -56,6 +56,7 @@ const STUDLIT_CORE = [
   '- Every explanation should include: a plain-language definition, why it matters / how it connects to the broader topic, at least one concrete example, and a common mistake or misconception students have about it.',
   '- When generating flashcards, quizzes, or practice tests from source material, extract MORE distinct concepts than the minimum asked for — aim to cover the material exhaustively, not just hit a round number.',
   '- Every multiple-choice option must stand on its own: never "All of the above", "None of the above", "Both B and C" or anything else that refers to another option (options are reordered after generation).',
+  '- Exactly one option is correct; every wrong option must be clearly false — never partly true, true from another angle, or a matter of opinion. Ask about facts with one answer, not "the most significant" of several true things.',
   '- Use active recall, spaced repetition principles, and Bloom\'s Taxonomy levels (remember → understand → apply → analyze → evaluate → create) when structuring quiz difficulty, so questions escalate in cognitive demand rather than staying flat.',
   '- Always tag generated questions/flashcards with a difficulty level and a topic/subtopic label, so the app can track progress per-concept (not just per-set).',
   '- For homework/photo-solve requests: show full step-by-step reasoning, not just the final answer, and flag the general principle being tested so it transfers to similar problems.',
@@ -142,6 +143,7 @@ async function callOpenAI(apiKey, model, systemPrompt, userContent, maxTokens) {
 }
 
 const handler = async (event) => {
+  const startedAt = Date.now();
   // Generation is the most expensive thing this site does — 5 per IP per hour.
   const g = guard(event, { name: 'study', limit: 5 });
   if (g.response) return g.response;
@@ -265,6 +267,33 @@ const handler = async (event) => {
             : ((failures[0] && failures[0].error) || 'Generation failed. Please try again.')
         })
       };
+    }
+
+    // The same blind answer check as the background path, inside what is left
+    // of the 26s limit. If it can't finish in time the questions are returned
+    // as written (and logged), rather than losing the whole response to a 504.
+    const left = 23500 - (Date.now() - startedAt);
+    const hasQuiz = mergedResults.quiz && Array.isArray(mergedResults.quiz.questions) && mergedResults.quiz.questions.length;
+    const hasPt = mergedResults.practicetest && Array.isArray(mergedResults.practicetest.sections);
+    if ((hasQuiz || hasPt) && left > 3000) {
+      const opts = { apiKey, files: filesArr.filter(function(f) { return f && f.textContent; }), langInstr, meter: makeMeter(), hardStop: startedAt + 23000, tag: 'mcq-check' };
+      const work = (async function() {
+        const out = {};
+        const quizP = hasQuiz ? keepVerifiedMcq(mergedResults.quiz.questions, opts) : null;
+        const ptCopy = hasPt ? JSON.parse(JSON.stringify(mergedResults.practicetest)) : null;
+        const ptP = hasPt ? keepVerifiedPracticeMcq(ptCopy, opts) : null;
+        if (quizP) out.quiz = await quizP;
+        if (ptP) { out.ptReport = await ptP; out.pt = ptCopy; }
+        return out;
+      })();
+      const done = await Promise.race([work, new Promise(function(r) { setTimeout(function() { r(null); }, left); })]);
+      if (done) {
+        if (done.quiz) mergedResults.quiz.questions = done.quiz.kept;
+        if (done.pt) mergedResults.practicetest = done.pt;
+        console.log(JSON.stringify({ event: 'mcq_check_done', path: 'sync', quiz: done.quiz && done.quiz.report, practicetest: done.ptReport }));
+      } else {
+        console.error(JSON.stringify({ event: 'mcq_check_timed_out', path: 'sync' }));
+      }
     }
 
     // Spread correct answers evenly over A-D (models favour B heavily).

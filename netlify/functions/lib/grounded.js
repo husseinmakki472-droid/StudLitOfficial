@@ -1786,9 +1786,138 @@ async function checkAgainstSource({ apiKey, files, claims, hardStop, langInstr, 
   return verdicts;
 }
 
+// ── Multiple-choice answer check ────────────────────────────────────────────
+//
+// A quiz answer key written by the same call that wrote the question is
+// sometimes wrong, and sometimes two options are both defensible ("4 ATP"
+// total vs "2 ATP" net). Every question is answered again, blind: the checker
+// sees the question and options only, never the marked answer or the
+// explanation. With an upload it answers from the student's pages.
+//   agrees, and no other option is defensible  → kept
+//   anything else                               → asked again on gpt-4o;
+//                                                 kept only if gpt-4o agrees
+// A question neither model confirms is removed. One whose check could not run
+// at all (outage, out of time) is kept and counted as unchecked.
+
+const SYS_MCQ = [
+  'You are taking a multiple-choice test. Answer every question yourself.',
+  'If SOURCE material is given it is the only authority: the correct option is the one the SOURCE supports, even where you would otherwise answer differently.',
+  'Test EVERY option against the question (and the SOURCE, if given) before choosing — not just the one that looks right.',
+  'For each question give "why" (under 25 words: the fact your answer rests on, the arithmetic for numbers, and why any other true-looking option fails), then "answer" (the single best letter, or "none" if no option is correct), then "also": letters of any OTHER option that is also true as the question is worded — for example a total versus a net amount when the question does not say which, or a second option the SOURCE also describes that way. Use [] when only one option can be right.',
+  'Return JSON {"a":[{"i":1,"why":"...","answer":"B","also":[]}]} with one entry per question.',
+].join('\n');
+
+function mcqForm(q) {
+  if (!q || !q.question) return null;
+  if (Array.isArray(q.options)) {
+    const c = q.correct;
+    if (q.options.length < 2 || q.options.length > LETTERS.length || !Number.isInteger(c) || c < 0 || c >= q.options.length) return null;
+    return { texts: q.options.map(stripLetter), correct: c };
+  }
+  if (q.options && typeof q.options === 'object') {
+    const keys = LETTERS.split('').filter(l => q.options[l] != null && String(q.options[l]).trim());
+    const c = keys.indexOf(String(q.correct_answer || '').trim().toUpperCase().charAt(0));
+    if (keys.length < 2 || c < 0) return null;
+    return { texts: keys.map(k => stripLetter(q.options[k])), correct: c };
+  }
+  return null;
+}
+
+/** Verdict per question: 'ok', 'wrong', 'ambiguous', or '?' (not checked). */
+async function verifyMcq({ apiKey, questions, files, langInstr, meter, hardStop, tag }) {
+  const list = Array.isArray(questions) ? questions : [];
+  const verdicts = list.map(() => '?');
+  if (!apiKey || !list.length) return verdicts;
+  const forms = list.map(mcqForm);
+  const pages = toPages(files || []);
+  const order = new Map(pages.map((p, i) => [p.id, i]));
+  const call = makeCaller(apiKey, meter || makeMeter());
+  const limit = makeLimiter(8);
+  const sourceFor = (idx) => {
+    if (!pages.length) return '';
+    const ids = new Set();
+    pagesForClaims(pages, idx.map(i => list[i].question + ' ' + forms[i].texts.join(' ')), 2).forEach(a => a.forEach(id => ids.add(id)));
+    const pick = new Set();
+    ids.forEach(id => { const o = order.get(id); for (let d = -1; d <= 1; d++) if (o + d >= 0 && o + d < pages.length) pick.add(o + d); });
+    return renderPages(Array.from(pick).sort((a, b) => a - b).map(i => pages[i])).slice(0, 16000);
+  };
+  const ask = async (model, idx) => {
+    if (hardStop && Date.now() > hardStop) return new Map();
+    const src = sourceFor(idx);
+    const qs = idx.map((qi, k) => (k + 1) + '. ' + String(list[qi].question).slice(0, 700) + '\n' +
+      forms[qi].texts.map((t, j) => '   ' + LETTERS[j] + ') ' + String(t).slice(0, 300)).join('\n')).join('\n');
+    const r = await call({ model, temperature: 0, maxTokens: 400 + idx.length * 90, timeoutMs: 60000, tag: tag || 'mcq-check',
+      system: SYS_MCQ + (langInstr ? '\nThe questions may be in another language from the source; judge the meaning.' : ''),
+      user: (src ? 'SOURCE:\n' + src + '\n\n' : '') + 'QUESTIONS:\n' + qs });
+    const out = new Map();
+    for (const e of (r && r.a) || []) if (e && e.i >= 1 && e.i <= idx.length) out.set(idx[e.i - 1], e);
+    return out;
+  };
+  const judge = (qi, e) => {
+    if (!e) return '?';
+    const n = forms[qi].texts.length;
+    const raw = String(e.answer || '').trim();
+    const pick = /^none/i.test(raw) ? -1 : LETTERS.indexOf(raw.toUpperCase().charAt(0));
+    const also = (Array.isArray(e.also) ? e.also : [])
+      .map(x => LETTERS.indexOf(String(x).trim().toUpperCase().charAt(0)))
+      .filter(j => j >= 0 && j < n && j !== pick);
+    if (pick !== forms[qi].correct) return 'wrong';
+    return also.length ? 'ambiguous' : 'ok';
+  };
+  const run = async (model, idx, size) => {
+    const got = new Map();
+    const batches = [];
+    for (let i = 0; i < idx.length; i += size) batches.push(idx.slice(i, i + size));
+    await Promise.all(batches.map(b => limit(async () => {
+      try { (await ask(model, b)).forEach((e, k) => got.set(k, e)); } catch (e) { /* left unchecked */ }
+    })));
+    return got;
+  };
+  const all = list.map((q, i) => i).filter(i => forms[i]);
+  const first = await run(MODEL_FAST, all, 8);
+  const again = [];
+  all.forEach(i => { verdicts[i] = judge(i, first.get(i)); if (verdicts[i] !== 'ok') again.push(i); });
+  if (again.length) {
+    const second = await run(MODEL_VISION, again, 5);
+    again.forEach(i => { const v = judge(i, second.get(i)); if (v !== '?' || verdicts[i] === '?') verdicts[i] = v; });
+  }
+  return verdicts;
+}
+
+/** The questions a second, blind answer confirms — plus a count of what went. */
+async function keepVerifiedMcq(questions, opts) {
+  const list = Array.isArray(questions) ? questions : [];
+  const report = { checked: 0, wrong: 0, ambiguous: 0, unchecked: 0 };
+  if (!list.length) return { kept: list, report };
+  const v = await verifyMcq(Object.assign({}, opts, { questions: list }));
+  const kept = list.filter((q, i) => {
+    if (v[i] === '?') { if (mcqForm(q)) report.unchecked++; return true; }
+    report.checked++;
+    if (v[i] === 'wrong') { report.wrong++; return false; }
+    if (v[i] === 'ambiguous') { report.ambiguous++; return false; }
+    return true;
+  });
+  return { kept, report };
+}
+
+/** Same, for the multiple-choice questions inside a practice test. */
+async function keepVerifiedPracticeMcq(pt, opts) {
+  const report = { checked: 0, wrong: 0, ambiguous: 0, unchecked: 0 };
+  if (!pt || !Array.isArray(pt.sections)) return report;
+  const mc = [];
+  pt.sections.forEach(sec => (sec && Array.isArray(sec.questions) ? sec.questions : []).forEach(q => { if (mcqForm(q)) mc.push(q); }));
+  if (!mc.length) return report;
+  const r = await keepVerifiedMcq(mc, opts);
+  const keep = new Set(r.kept);
+  pt.sections.forEach(sec => { if (sec && Array.isArray(sec.questions)) sec.questions = sec.questions.filter(q => !mcqForm(q) || keep.has(q)); });
+  pt.sections = pt.sections.filter(sec => sec && Array.isArray(sec.questions) && sec.questions.length);
+  return r.report;
+}
+
 module.exports = { capItems, tidyNoteFields, splitSentences, tidyOverview, groupNoteTopics,
   AI_ERRORS, noteAiError, isFatalAiError,
   runGrounded, toPages, chunkPages, coveredBy, norm, fragmentsOf, contentWords,
   balanceAnswers, mergeNoteSections, checkAgainstSource, pagesForClaims, remapLetters,
+  verifyMcq, keepVerifiedMcq, keepVerifiedPracticeMcq, mcqForm,
   makeMeter, usageCost, mapKeyFor, MAP_VERSION, rescueMissedLines, isAdminConcept, stripFiller, stripVague, foldAdminSections, mergeThinRuns,
 };

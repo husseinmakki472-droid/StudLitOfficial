@@ -24,7 +24,7 @@ function hasContent(mode, d) {
   }
 }
 const { connectBlobs, blobStore } = require('./lib/blobs');
-const { runGrounded, balanceAnswers, checkAgainstSource, makeMeter } = require('./lib/grounded');
+const { runGrounded, balanceAnswers, checkAgainstSource, makeMeter, keepVerifiedMcq, keepVerifiedPracticeMcq } = require('./lib/grounded');
 
 // The current run's cost meter. A function instance handles one invocation at
 // a time, so a module-level slot is safe; it is replaced at the start of each.
@@ -703,6 +703,8 @@ const handler = async (event) => {
   const HELD_FOR_CHECK = new Set(
     hasUpload && openaiKey && filesArr.some(f => f && f.textContent && String(f.textContent).trim())
       ? ['tutor', 'practicetest', 'summary', 'fitb'] : []);
+  // Its multiple-choice answers are checked at the end, typed topic or not.
+  if (openaiKey) HELD_FOR_CHECK.add('practicetest');
   function publishable() {
     const out = {};
     Object.keys(combinedResults).forEach(k => { if (!HELD_FOR_CHECK.has(k)) out[k] = combinedResults[k]; });
@@ -766,6 +768,7 @@ const handler = async (event) => {
     const groundedWanted = modesArr.filter(m => GROUNDED_MODES.indexOf(m) !== -1);
     const groundedDone = new Set();
     let coverageReport = null;
+    const mcqReport = {};   // what the blind answer check removed, per mode
     // Text of a few lines or more, or any uploaded image (photos of notes and
     // screenshots are transcribed page by page inside the pipeline).
     // The grounded modes (notes, flashcards, quiz) and the other modes (tutor,
@@ -791,6 +794,18 @@ const handler = async (event) => {
           deadline: Date.now() + 11.5 * 60 * 1000,
           progress: async (text) => saveProgress(text),
         });
+        // Every quiz answer is answered again, blind, before the quiz is
+        // stored: the page keeps the first version it shows, so a wrong key
+        // can't be fixed after it has been published.
+        if (g.results.quiz && Array.isArray(g.results.quiz.questions) && g.results.quiz.questions.length) {
+          await saveProgress('Double-checking every quiz answer…');
+          const mcq = await keepVerifiedMcq(g.results.quiz.questions, {
+            apiKey: openaiKey, files: filesArr.filter(f => f.textContent), langInstr, meter,
+            hardStop: startedAt + 13 * 60 * 1000, tag: 'quiz-check' });
+          g.results.quiz.questions = mcq.kept;
+          mcqReport.quiz = mcq.report;
+          console.log(JSON.stringify({ event: 'quiz_answers_checked', requestId, report: mcq.report }));
+        }
         for (const m of groundedWanted) {
           if (g.results[m]) { combinedResults[m] = g.results[m]; groundedDone.add(m); }
         }
@@ -1014,7 +1029,10 @@ const handler = async (event) => {
         'what you are about to do — return the 10 questions.' +
         // Options get reordered afterwards, so one that names other options
         // ("Both B and C") would point at the wrong ones.
-        '\nEvery option must stand on its own: never "All of the above", "None of the above", "Both B and C" or anything else that refers to another option.'
+        '\nEvery option must stand on its own: never "All of the above", "None of the above", "Both B and C" or anything else that refers to another option.' +
+        // Each answer is re-answered blind afterwards; a question with two
+        // defensible options is thrown away, so don't write one.
+        '\nExactly one option is correct. Every wrong option must be clearly false — never partly true, true from another angle, or a matter of opinion. Ask about facts with one answer, not "the most significant" of several true things.'
       );
       // Indexed results so concurrency doesn't scramble easy→hard ordering.
       const slots = new Array(batches.length);
@@ -1033,9 +1051,17 @@ const handler = async (event) => {
           // 6k not 4k: each question now carries options, a full explanation,
           // and the topic/subtopic/bloom tags, and a truncated batch is lost.
           const r = await callAI(sysWithLang(SYS_BATCH), prompt, 6000, 'quiz');
-          slots[i] = (r && r.results && r.results.quiz && r.results.quiz.questions) || [];
+          const raw = (r && r.results && r.results.quiz && r.results.quiz.questions) || [];
           if (r && r.topic && r.topic !== 'the uploaded content') resolvedTopic = r.topic;
-        } catch (e) { slots[i] = []; }
+          // Checked before this batch is published (the page keeps the first
+          // version of a question it shows).
+          const mcq = await keepVerifiedMcq(raw, {
+            apiKey: openaiKey, files: filesArr.filter(f => f.textContent), langInstr, meter,
+            hardStop: startedAt + 13 * 60 * 1000, tag: 'quiz-check' });
+          slots[i] = mcq.kept;
+          const t = mcqReport.quiz || (mcqReport.quiz = { checked: 0, wrong: 0, ambiguous: 0, unchecked: 0 });
+          Object.keys(t).forEach(k => { t[k] += mcq.report[k] || 0; });
+        } catch (e) { slots[i] = slots[i] || []; }
         qDone++;
         // Publish after every batch so the page can show questions early.
         const sofar = [];
@@ -1196,6 +1222,22 @@ const handler = async (event) => {
       } catch (e) {
         console.error(JSON.stringify({ event: 'loose_check_failed', requestId, error: e.message }));
       }
+    }
+
+    // Practice-test multiple choice gets the same blind answer check as the quiz.
+    if (openaiKey && combinedResults.practicetest && Array.isArray(combinedResults.practicetest.sections)) {
+      try {
+        await saveProgress('Double-checking the practice test answers…');
+        mcqReport.practicetest = await keepVerifiedPracticeMcq(combinedResults.practicetest, {
+          apiKey: openaiKey, files: filesArr.filter(f => f.textContent), langInstr, meter,
+          hardStop: startedAt + 14 * 60 * 1000, tag: 'practicetest-check' });
+      } catch (e) {
+        console.error(JSON.stringify({ event: 'practicetest_check_failed', requestId, error: e.message }));
+      }
+    }
+    if (Object.keys(mcqReport).length) {
+      console.log(JSON.stringify({ event: 'mcq_check_done', requestId, report: mcqReport }));
+      if (coverageReport) coverageReport.answerCheck = mcqReport;
     }
 
     // Correct answers spread evenly over A-D. Without this, a real quiz put
