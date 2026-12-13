@@ -1,5 +1,5 @@
 const { guard } = require('./lib/guard');
-const { requirePlan } = require('./lib/auth');
+const { requirePlan, fileFingerprint, freeFileResult } = require('./lib/auth');
 const { balanceAnswers, keepVerifiedMcq, keepVerifiedPracticeMcq, keepVerifiedFitb, makeMeter } = require('./lib/grounded');
 
 function repairJson(str) {
@@ -153,7 +153,7 @@ const handler = async (event) => {
   // Shares the request id with the background attempt this is standing in
   // for, so a fallback is not billed as a second generation.
   const gate = await requirePlan(event, cors, {
-    modes: body.modes, idemKey: body.requestId,
+    modes: body.modes, idemKey: body.requestId, fileHash: fileFingerprint(body),
   });
   if (gate.response) return gate.response;
 
@@ -310,6 +310,7 @@ const handler = async (event) => {
     }
 
     const topicName = topic || 'Study Material';
+    if (gate.freeFile) await freeFileResult(gate.freeFile.owner, gate.freeFile.hash, Object.keys(mergedResults));
 
     return {
       statusCode: 200,

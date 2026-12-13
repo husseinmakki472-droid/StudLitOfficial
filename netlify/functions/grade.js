@@ -1,10 +1,10 @@
 const { guard } = require('./lib/guard');
-const { requirePlan, refund } = require('./lib/auth');
+const { requirePlan, gradeSlot, gradeRelease } = require('./lib/auth');
 
 // Most papers fit easily; this keeps a 15-page paper whole (about 10,000 words).
 const PAPER_MAX = 60000;
 const RUBRIC_MAX = 15000;
-const FRIENDLY = 'Something went wrong grading your paper. You weren\'t charged — try again.';
+const FRIENDLY = 'Something went wrong grading your paper. It didn\'t count toward today\'s limit, so try again.';
 
 function letterFor(n) {
   return n >= 97 ? 'A+' : n >= 93 ? 'A' : n >= 90 ? 'A-' : n >= 87 ? 'B+' : n >= 83 ? 'B' : n >= 80 ? 'B-' : n >= 77 ? 'C+' : n >= 73 ? 'C' : n >= 70 ? 'C-' : n >= 67 ? 'D+' : n >= 63 ? 'D' : n >= 60 ? 'D-' : 'F';
@@ -19,12 +19,27 @@ const handler = async (event) => {
   if (!paper || typeof paper !== 'string' || !paper.trim()) {
     return { statusCode: 400, headers: cors, body: JSON.stringify({ error: 'Add your paper first.' }) };
   }
-  const gate = await requirePlan(event, cors, { units: 2 });
+  // The Paper Grader is free: it uses none of the free study uploads. A
+  // signed-in account is still needed, and there is a daily limit (5 a day on
+  // the free plan) so one account can't run up the bill.
+  const gate = await requirePlan(event, cors, { charge: false });
   if (gate.response) return gate.response;
-  // Any failure after the charge gives the units back.
+  let slot = { allowed: true, owner: null };
+  if (gate.user) {
+    slot = await gradeSlot(gate.user, !!(gate.ent && gate.ent.isPro));
+    if (!slot.allowed) {
+      const msg = slot.reason === 'storage'
+        ? 'We cannot check your usage right now. Please try again in a minute.'
+        : (gate.ent && gate.ent.isPro
+          ? 'You have graded ' + slot.limit + ' papers today. Come back tomorrow for more.'
+          : 'You have graded your ' + slot.limit + ' free papers for today. Come back tomorrow, or start your free trial for more.');
+      return { statusCode: 429, headers: cors, body: JSON.stringify({ error: msg, code: slot.reason === 'storage' ? 'usage_unavailable' : 'grade_daily_limit', limit: slot.limit }) };
+    }
+  }
+  // Any failure gives today's slot back.
   const fail = async (why, status) => {
     console.error(JSON.stringify({ event: 'grade_failed', why: String(why).slice(0, 200), status: status || null }));
-    try { await refund(gate.user.id, gate.ent.isPro, gate.units || 2); } catch (e) { console.error('grade refund failed', e && e.message); }
+    await gradeRelease(slot.owner);
     return { statusCode: 502, headers: cors, body: JSON.stringify({ error: FRIENDLY, refunded: true }) };
   };
 

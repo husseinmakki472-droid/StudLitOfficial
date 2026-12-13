@@ -491,7 +491,25 @@ async function requirePlanForUser(user, headers, opts) {
     // Chat on the free plan is not one of the four (see chargeFor).
     if (units === 0) return { ok: true, user, ent, usage: null, units: 0 };
   }
-  const usage = await consume(user.id, ent.isPro, units, o.idemKey);
+  // A free study request on a file: one use per file, whatever is made from it.
+  let idemKey = o.idemKey;
+  let freeFile = null;
+  if (!ent.isPro && o.fileHash) {
+    const owner = await identity.usageOwner(user.id);
+    const verdict = await freeFileCheck(owner, o.fileHash, o.modes, o.idemKey);
+    if (verdict && !verdict.ok) {
+      return {
+        response: payload(headers, 402, {
+          error: verdict.why === 'regenerate'
+            ? 'Regenerating is part of Pro. Start your free trial to make a new version.'
+            : 'That method already had its free retry on this file. Start your free trial to keep going.',
+          code: 'upgrade_required', reason: verdict.why, mode: verdict.mode,
+        }),
+      };
+    }
+    if (verdict) { idemKey = 'file:' + o.fileHash; freeFile = { owner, hash: o.fileHash }; }
+  }
+  const usage = await consume(user.id, ent.isPro, units, idemKey);
 
   if (!usage.allowed) {
     if (usage.reason === 'pro_cap') {
@@ -512,18 +530,137 @@ async function requirePlanForUser(user, headers, opts) {
     }
     return {
       response: payload(headers, 402, {
-        error: 'You have used all ' + usage.limit + ' of your free generations. Start your free trial to keep going.',
+        error: 'You have used all ' + usage.limit + ' of your free uploads. Start your free trial to keep going.',
         code: 'upgrade_required',
         limit: usage.limit, remaining: 0,
       }),
     };
   }
 
-  return { ok: true, user, ent, usage, units };
+  return { ok: true, user, ent, usage, units, freeFile, chargeKey: idemKey };
+}
+
+// ── Free plan: four files, not four requests ───────────────────────────────
+// A free student gets four uploads. Everything they then do with the same
+// file is part of that one use: the methods they pick, a method they add
+// later, and one retry of a method that failed (the failure was ours).
+// Regenerating a method that already worked is Pro, because every regenerate
+// is a fresh model call with nothing new for the student to show for it.
+//
+// The file is recognised on the server from what is actually sent (names,
+// text and images), never from an id the page supplies, so a student cannot
+// pass a new file off as an old one.
+const crypto = require('crypto');
+const FREE_TRIES_PER_MODE = 2;           // the first make and one retry
+const GRADES_PER_DAY_FREE = num(process.env.FREE_GRADES_PER_DAY, 5);
+const GRADES_PER_DAY_PRO = num(process.env.PRO_GRADES_PER_DAY, 30);
+
+function fileFingerprint(body) {
+  const b = body || {};
+  const files = Array.isArray(b.files) ? b.files : [];
+  const urls = Array.isArray(b.urls) ? b.urls : [];
+  const h = crypto.createHash('sha256');
+  let any = false;
+  for (const f of files) {
+    if (!f) continue;
+    const text = f.textContent ? String(f.textContent) : '';
+    const img = f.imageData ? String(f.imageData) : '';
+    if (!text.trim() && !img) continue;
+    any = true;
+    h.update('f\0' + String(f.name || '') + '\0' + text + '\0' + img + '\0');
+  }
+  for (const u of urls) { if (u) { any = true; h.update('u\0' + String(u.url || u) + '\0'); } }
+  if (!any) {
+    // A typed topic with no upload: the topic is the "file".
+    const t = String(b.topic || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    if (!t) return null;
+    h.update('t\0' + t);
+  }
+  return h.digest('hex').slice(0, 32);
+}
+
+function fileRecKey(owner, hash) { return 'ff/' + owner + '/' + hash; }
+
+/**
+ * Decides whether a free student's request on this file may run, and records
+ * the attempt. Returns { ok:true } or { ok:false, mode, why:'regenerate'|'retry_used' },
+ * or null when the record can't be read (the caller then charges the old way).
+ */
+async function freeFileCheck(owner, hash, modes, requestId) {
+  let rec;
+  try { rec = (await usageStore().get(fileRecKey(owner, hash), { type: 'json' })) || { modes: {}, reqs: [] }; }
+  catch (e) { return null; }
+  rec.modes = rec.modes || {};
+  rec.reqs = Array.isArray(rec.reqs) ? rec.reqs : [];
+  // The sync fallback reuses the background attempt's id: same attempt.
+  if (requestId && rec.reqs.indexOf(requestId) !== -1) return { ok: true, repeat: true };
+  const list = (Array.isArray(modes) ? modes : []).filter((m) => typeof m === 'string');
+  for (const m of list) {
+    const r = rec.modes[m] || {};
+    if (r.done) return { ok: false, mode: m, why: 'regenerate' };
+    if ((r.tries || 0) >= FREE_TRIES_PER_MODE) return { ok: false, mode: m, why: 'retry_used' };
+  }
+  for (const m of list) {
+    const r = rec.modes[m] || {};
+    rec.modes[m] = { done: false, tries: (r.tries || 0) + 1 };
+  }
+  if (requestId) rec.reqs = rec.reqs.concat(requestId).slice(-30);
+  rec.updatedAt = new Date().toISOString();
+  try { await usageStore().setJSON(fileRecKey(owner, hash), rec); } catch (e) { return null; }
+  return { ok: true };
+}
+
+// After a run: methods that came back are "done" (so making them again is a
+// regenerate); the rest stay open for their one retry.
+async function freeFileResult(owner, hash, produced) {
+  if (!owner || !hash) return;
+  try {
+    const rec = (await usageStore().get(fileRecKey(owner, hash), { type: 'json' })) || { modes: {}, reqs: [] };
+    rec.modes = rec.modes || {};
+    for (const m of produced || []) {
+      const r = rec.modes[m] || { tries: 1 };
+      rec.modes[m] = { done: true, tries: r.tries || 1 };
+    }
+    rec.updatedAt = new Date().toISOString();
+    await usageStore().setJSON(fileRecKey(owner, hash), rec);
+  } catch (e) { console.error('free_file_result_failed', e && e.message); }
+}
+
+function dayKey(d) { return (d || new Date()).toISOString().slice(0, 10); }
+
+/**
+ * The Paper Grader costs no study uses. It is limited per day instead —
+ * five a day on the free plan — so one account can't run up the bill.
+ * Counted per person (accounts sharing an inbox share it), in Blobs so a
+ * cold start doesn't reset it. A failed grade gives the slot back.
+ */
+async function gradeSlot(user, isPro) {
+  const owner = isPro ? user.id : await identity.usageOwner(user.id);
+  const limit = isPro ? GRADES_PER_DAY_PRO : GRADES_PER_DAY_FREE;
+  const key = 'grade/' + owner;
+  let rec;
+  try { rec = await usageStore().get(key, { type: 'json' }); }
+  catch (e) { return isPro ? { allowed: true, owner, limit } : { allowed: false, reason: 'storage', limit }; }
+  const today = dayKey();
+  const used = rec && rec.day === today ? rec.count || 0 : 0;
+  if (used >= limit) return { allowed: false, reason: 'daily', limit, used };
+  try { await usageStore().setJSON(key, { day: today, count: used + 1 }); } catch (e) { /* best effort */ }
+  return { allowed: true, owner, limit, remaining: limit - used - 1 };
+}
+
+async function gradeRelease(owner) {
+  if (!owner) return;
+  try {
+    const key = 'grade/' + owner;
+    const rec = await usageStore().get(key, { type: 'json' });
+    if (rec && rec.day === dayKey() && rec.count > 0) await usageStore().setJSON(key, { day: rec.day, count: rec.count - 1 });
+  } catch (e) { /* best effort */ }
 }
 
 module.exports = { isOwner, requirePlanForUser, chargeFor,
   getUser, entitlement, requirePlan, consume, refund, peekUsage, podcastUsage, recordPodcast, PODCASTS_PER_MONTH, unitsFor,
   configured, admin, monthKey,
   FREE_GENERATIONS, PRO_MONTHLY_UNITS, TRIAL_DAYS, MODE_UNITS, CHAT_UNITS,
+  fileFingerprint, freeFileCheck, freeFileResult, gradeSlot, gradeRelease, FREE_TRIES_PER_MODE,
+  GRADES_PER_DAY_FREE, GRADES_PER_DAY_PRO,
 };
