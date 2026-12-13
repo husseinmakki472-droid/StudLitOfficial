@@ -46,11 +46,17 @@ const handler = async (event) => {
   }
 
   const screen = String(body.screen || '').slice(0, 2000);
+  // The slide or page the student means: one they named ("on slide 4") or the
+  // one open on their screen in Content. The app sends its full text so a long
+  // file's excerpts can't leave it out.
+  const focus = String(body.focus || '').slice(0, 12000);
+  const focusLabel = String(body.focusLabel || '').slice(0, 200);
   // The Solve page sends no material: it's an open "ask anything" tutor, so it
   // may walk through a problem step by step instead of staying very short.
   const SOLVE_NOTE = '\n\nSOLVE PAGE: the student is asking a general question, not about an uploaded file. Same voice. For a homework-style problem, show the working step by step (numbered), then the answer, then one line on the idea being tested so it transfers to similar problems. For a concept question, keep to the short default.';
   const systemText = STUDLIT_SYSTEM_PROMPT + (context ? '' : SOLVE_NOTE) +
     (context ? "\n\nSTUDY MATERIAL (the student's uploaded file; long files arrive as the passages most related to the question):\n" + String(context).slice(0, 60000) : '') +
+    (focus ? "\n\nTHE PART THE STUDENT MEANS (" + (focusLabel || 'the slide they are asking about') + "). When they name this slide or page, or say 'this', 'here' or 'this part', they mean this. Answer about what is on it: point to the line, figure or table on it they are likely stuck on, explain it simply, and connect it to the rest of the material where that helps. If they name a slide or page the file doesn't have, say so and say how many it has.\n" + focus : '') +
     (screen ? "\n\nON SCREEN NOW (what the student is looking at; 'this one' or 'this question' means this):\n" + screen : '');
   const messages = [
     { role: 'system', content: systemText },
