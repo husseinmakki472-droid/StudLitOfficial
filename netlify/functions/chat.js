@@ -51,6 +51,9 @@ const handler = async (event) => {
   // file's excerpts can't leave it out.
   const focus = String(body.focus || '').slice(0, 12000);
   const focusLabel = String(body.focusLabel || '').slice(0, 200);
+  // The student moved to this slide after the last answer, so a bare "this"
+  // or "explain this" means the slide, not that answer.
+  const focusFresh = !!(focus && body.focusFresh);
   // The Solve page sends no material: it's an open "ask anything" tutor, so it
   // may walk through a problem step by step instead of staying very short.
   const SOLVE_NOTE = '\n\nSOLVE PAGE: the student is asking a general question, not about an uploaded file. Same voice. For a homework-style problem, show the working step by step (numbered), then the answer, then one line on the idea being tested so it transfers to similar problems. For a concept question, keep to the short default.';
@@ -61,6 +64,7 @@ const handler = async (event) => {
   const messages = [
     { role: 'system', content: systemText },
     ...history.slice(-10).map(function(msg) { return { role: msg.role, content: msg.content }; }),
+    ...(focusFresh ? [{ role: 'system', content: 'Since your last answer the student moved to ' + (focusLabel || 'a slide') + '. If their next message says "this", "here" or "explain this" without naming something else, they mean that slide, not your last answer: explain what is on it.' }] : []),
     { role: 'user', content: message }
   ];
 

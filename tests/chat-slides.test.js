@@ -29,4 +29,14 @@ assert.ok(f.focus.startsWith('[Slide 3]'));
 // A PDF's [Page n] answers "slide 2" too.
 sandbox.wzChatContext = '[Page 1]\nIntro\n\n[Page 2]\nLogistic growth';
 assert.ok(slChatFocus('help with slide 2', []).focus.includes('Logistic growth'));
+// "explain this" after moving to a slide: that slide, marked fresh; before moving: not fresh.
+sandbox.wzChatContext = '[Slide 8]\nK = 500\n\n[Slide 9]\nThree phases';
+const el = { isConnected: true, getClientRects: () => [1] };
+sandbox.window._slLastChatAt = 1000;
+sandbox.window._slViewing = { kind: 'Slide', n: 9, el, t: Date.now() };
+f = slChatFocus('explain this', []);
+assert.ok(f.focus.includes('Three phases') && f.fresh === true);
+sandbox.window._slLastChatAt = Date.now() + 1;
+assert.strictEqual(slChatFocus('explain this', []).fresh, false);
+assert.strictEqual(slChatFocus('on slide 8', []).fresh, false);
 console.log('chat-slides: all passed');
