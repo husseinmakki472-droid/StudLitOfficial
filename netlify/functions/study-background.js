@@ -2,7 +2,7 @@
 // Frontend polls study-status.js every 3s for results stored in Netlify Blobs.
 
 const { originAllowed, rateLimit } = require('./lib/guard');
-const { requirePlan, refund } = require('./lib/auth');
+const { requirePlan, refund, fileFingerprint, freeFileResult } = require('./lib/auth');
 const { recordCost } = require('./lib/costlog');
 const { AI_ERRORS, noteAiError, isFatalAiError } = require('./lib/grounded');
 
@@ -630,6 +630,7 @@ const handler = async (event) => {
   const gate = await requirePlan(event, { 'Content-Type': 'application/json' }, {
     modes: Array.isArray(modes) ? modes : [],
     idemKey: requestId,
+    fileHash: fileFingerprint(body),
   });
   if (gate.response) {
     let info = {};
@@ -1315,12 +1316,13 @@ const handler = async (event) => {
     // file was fine but the AI calls failed (outage, rate limit, no credit).
     let failure;
     const produced = modesArr.filter(m => hasContent(m, combinedResults[m]));
+    if (gate.freeFile) await freeFileResult(gate.freeFile.owner, gate.freeFile.hash, produced);
     if (!produced.length) {
       const pg = (coverageReport && coverageReport.pages) || {};
       const unread = (pg.total > 0 && !pg.processed) || (!fullText.trim() && !imageBlocks.length);
       let refunded = false;
       if (gate.user && gate.units) {
-        try { refunded = await refund(gate.user.id, gate.ent && gate.ent.isPro, gate.units, requestId); } catch (e) { /* reported below */ }
+        try { refunded = await refund(gate.user.id, gate.ent && gate.ent.isPro, gate.units, gate.chargeKey || requestId); } catch (e) { /* reported below */ }
       }
       // AI refusals win: with no credit, the pages also come back unread, but the
       // file isn't the problem and telling the student it is would send them
@@ -1343,7 +1345,7 @@ const handler = async (event) => {
     console.error(JSON.stringify({ event: 'study_bg_crashed', requestId, error: err.message, aiErrors: AI_ERRORS.slice(0, 3) }));
     let refunded = false;
     if (gate && gate.user && gate.units) {
-      try { refunded = await refund(gate.user.id, gate.ent && gate.ent.isPro, gate.units, requestId); } catch (e) { /* ignore */ }
+      try { refunded = await refund(gate.user.id, gate.ent && gate.ent.isPro, gate.units, gate.chargeKey || requestId); } catch (e) { /* ignore */ }
     }
     try { await store.setJSON(requestId, { status: 'error', error: err.message, code: 'generation_failed', refunded }, { ttl: 7200 }); } catch (e2) { /* ignore */ }
   }

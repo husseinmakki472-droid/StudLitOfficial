@@ -13,6 +13,8 @@ require.cache[require.resolve(fn('lib/blobs'))] = { exports: { connectBlobs() {}
 require.cache[require.resolve(fn('lib/auth'))] = { exports: {
   requirePlan: async () => ({ ok: true, user: { id: 'u-test' }, ent: { isPro: true }, units: 1 }),
   refund: async () => true,
+  fileFingerprint: () => null,
+  freeFileResult: async () => {},
 } };
 process.env.OPENAI_API_KEY = 'test';
 // A fake OpenAI that answers every call with something usable for its mode.
