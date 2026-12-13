@@ -9172,6 +9172,8 @@ async function pasteGenerate(){
   document.getElementById('wzResultMain').innerHTML=`<div class="wz-processing">${wzStatusHTML()}<div class="shimmer-container" style="width:100%"><div class="shimmer-block" style="height:60px"></div><div class="shimmer-block" style="height:140px"></div></div><p class="gen-progress-text" style="margin-top:20px">Processing content…</p></div>`;
   const filesPayload=uploadedFiles.map(f=>({name:f.name,type:f.type,mimeType:f.mimeType||null,textContent:f.textContent?String(f.textContent).replace(/[\uD800-\uDFFF]/g,'?'):null,imageData:f.imageData||null,pageCount:f.pageCount||null,lowTextPages:f.lowTextPages||null,visualPages:f.visualPages||null}));
   const topicStr=topic;
+  // The chat can answer from the file while the set is still being made.
+  try{wzFullContent=uploadedFiles.filter(f=>f.textContent).map(f=>f.textContent).join('\n\n')||topic||'';wzInitChat(wzFullContent);}catch(e){}
   try{
     let resolvedTopic2=topic;let firstShown2=false;wzResultTabs={};
     document.getElementById('wzResultTitleEl').textContent=slGenTitle(resolvedTopic2);
@@ -9208,7 +9210,7 @@ async function pasteGenerate(){
     if(!firstShown2){document.getElementById('wzResultMain').innerHTML=slErrorHTML({},{where:'wizard',action:'slRetryAll()'});return;}
     document.getElementById('wzResultTitleEl').textContent=slGenTitle(resolvedTopic2);
     lastResult={topic:resolvedTopic2,modes:modes.join('+'),html:wzResultTabs[modes[0]]||''};
-    try{wzFullContent=uploadedFiles.filter(f=>f.textContent).map(f=>f.textContent).join('\n\n')||topic||'';wzInitChat(wzFullContent);}catch(e){}
+    try{wzFullContent=uploadedFiles.filter(f=>f.textContent).map(f=>f.textContent).join('\n\n')||topic||'';wzInitChat(wzFullContent,true);}catch(e){}
     slAutoSaveNewSet(resolvedTopic2);
   }catch(err){document.getElementById('wzResultMain').innerHTML=slErrorHTML(err,{where:'wizard',action:'slRetryAll()'});}
   finally{if(btn){btn.disabled=false;btn.textContent='Generate';}}
@@ -11483,6 +11485,8 @@ async function wzGenerate() {
     let firstShown = false;
     wzResultTabs = {};
     document.getElementById('wzResultTitleEl').textContent=slGenTitle(resolvedTopic);
+    // The chat can answer from the file while the set is still being made.
+    try{wzFullContent=uploadedFiles.filter(f=>f.textContent).map(f=>f.textContent).join('\n\n')||input||'';wzInitChat(wzFullContent);}catch(e){}
 
     /* Render each mode the moment the backend publishes it, rather than making
        the student wait for every mode to finish. Renders once per mode — a
@@ -11550,7 +11554,7 @@ async function wzGenerate() {
     wzApplySetContext();
     const fileCtx = uploadedFiles.filter(f=>f.textContent).map(f=>f.textContent).join('\n\n');
     wzFullContent = fileCtx || input || '';
-    wzInitChat(wzFullContent);
+    wzInitChat(wzFullContent, true);
     slAutoSaveNewSet(resolvedTopic);
     try{
       var _s=lbLoadStats(),_today=new Date().toDateString(),_tk=(resolvedTopic||'').toLowerCase().slice(0,60);
@@ -12665,7 +12669,8 @@ function slChatViewingNow(){
 }
 function slChatFocus(question,history){
   let refs=slChatSlideRefs(question),why='named';
-  if(!refs.length){const v=slChatViewingNow();if(v){refs=[{kind:v.kind,n:v.n}];why='viewing';}}
+  let fresh=false;
+  if(!refs.length){const v=slChatViewingNow();if(v){refs=[{kind:v.kind,n:v.n}];why='viewing';fresh=v.t>(window._slLastChatAt||0);}}
   if(!refs.length){
     const prev=(history||[]).filter(m=>m.role==='user').slice(-2,-1).map(m=>m.content).join(' ');
     refs=slChatSlideRefs(prev);why='earlier';
@@ -12683,7 +12688,7 @@ function slChatFocus(question,history){
   const label=(found.length?(unit+(found.length>1?'s ':' ')+found.join(', ')+(why==='viewing'?', open on their screen right now':why==='earlier'?', from their last question':', which they named')):'')+
     (missing.length?(found.length?'; ':'')+unit+' '+missing.join(', ')+' not found'+(total?' (the file has '+total+' '+unit+'s)':''):'');
   if(!parts.length&&!total)return {focus:'',focusLabel:''};
-  return {focus:parts.join('\n\n').slice(0,12000)||'(not in the file)',focusLabel:label};
+  return {focus:parts.join('\n\n').slice(0,12000)||'(not in the file)',focusLabel:label,fresh:fresh&&found.length>0};
 }
 /* Content keeps track of which slide or page fills most of the view, so
    "explain this" in the chat means that one. */
@@ -12708,11 +12713,14 @@ function slAskAboutSlide(kind,n){
   i.focus();try{i.setSelectionRange(i.value.length,i.value.length);}catch(e){}
 }
 function slChatAsk(text){const i=document.getElementById('wzChatInput');if(!i)return;i.value=text;wzSendChat();}
-function wzInitChat(ctx) {
+function wzInitChat(ctx, keep) {
   wzChatContext = ctx;
-  wzChatHistory = [];
+  // keep: the set just finished making while the student was already chatting
+  // about the same file, so leave their conversation where it is.
+  const keepTalk = !!(keep && wzChatHistory.length);
+  if (!keepTalk) wzChatHistory = [];
   const msgs = document.getElementById('wzChatMsgs');
-  if (msgs) msgs.innerHTML = '<div class="wz-right-empty"><div class="wz-right-empty-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg></div><div class="wz-right-empty-text">'+(ctx&&ctx.trim()?'Ask anything about your file':'Here to help you learn')+'</div>'+(ctx&&ctx.trim()?'<div class="wz-chat-sub">The tutor has read what you uploaded.</div><div class="wz-chat-sugs"><button onclick="slChatAsk(this.textContent)">Explain the main idea simply</button><button onclick="slChatAsk(this.textContent)">What should I focus on for the exam?</button><button onclick="slChatAsk(this.textContent)">Explain the one I\'m on</button></div>':'')+'</div>';
+  if (msgs && !keepTalk) msgs.innerHTML = '<div class="wz-right-empty"><div class="wz-right-empty-icon"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg></div><div class="wz-right-empty-text">'+(ctx&&ctx.trim()?'Ask anything about your file':'Here to help you learn')+'</div>'+(ctx&&ctx.trim()?'<div class="wz-chat-sub">The tutor has read what you uploaded.</div><div class="wz-chat-sugs"><button onclick="slChatAsk(this.textContent)">Explain the main idea simply</button><button onclick="slChatAsk(this.textContent)">What should I focus on for the exam?</button><button onclick="slChatAsk(this.textContent)">Explain the one I\'m on</button></div>':'')+'</div>';
   // Content is now shown in the left sidebar __content__ tab, not in the right panel
   const src = document.getElementById('wzSourceContent');
   if (!src) return;
@@ -12766,11 +12774,12 @@ async function wzSendChat() {
   wzChatHistory.push({role:'user',content:msg});
   try {
     const fx = slChatFocus(msg, wzChatHistory);
-    const res = await fetch('/.netlify/functions/chat', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg,history:wzChatHistory.slice(-11,-1),context:slChatMaterial(msg,wzChatHistory),screen:slChatOnScreen(),focus:fx.focus,focusLabel:fx.focusLabel})});
+    const res = await fetch('/.netlify/functions/chat', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg,history:wzChatHistory.slice(-11,-1),context:slChatMaterial(msg,wzChatHistory),screen:slChatOnScreen(),focus:fx.focus,focusLabel:fx.focusLabel,focusFresh:!!fx.fresh})});
     const data = await res.json();
     if(!res.ok) slHandleGateError(data,res.status);
     const reply = data.reply || data.error || 'The tutor couldn\'t answer right now. Try again in a moment.';
     if (data.reply) wzChatHistory.push({role:'assistant',content:reply});
+    window._slLastChatAt = Date.now();
     const el = document.getElementById(loadId);
     if (el) { el.innerHTML = slChatMd(reply); el.style.opacity = '1'; }
   } catch(e) {
