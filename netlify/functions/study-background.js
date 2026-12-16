@@ -2,7 +2,7 @@
 // Frontend polls study-status.js every 3s for results stored in Netlify Blobs.
 
 const { originAllowed, rateLimit } = require('./lib/guard');
-const { requirePlan, refund, fileFingerprint, freeFileResult } = require('./lib/auth');
+const { requirePlan, refund, fileFingerprint, freeFileResult, mcRegenRelease } = require('./lib/auth');
 const { recordCost } = require('./lib/costlog');
 const { AI_ERRORS, noteAiError, isFatalAiError } = require('./lib/grounded');
 
@@ -1316,7 +1316,7 @@ const handler = async (event) => {
     // file was fine but the AI calls failed (outage, rate limit, no credit).
     let failure;
     const produced = modesArr.filter(m => hasContent(m, combinedResults[m]));
-    if (gate.freeFile) await freeFileResult(gate.freeFile.owner, gate.freeFile.hash, produced);
+    if (gate.freeFile) await freeFileResult(gate.freeFile.owner, gate.freeFile.hash, produced, gate.freeFile.regen);
     if (!produced.length) {
       const pg = (coverageReport && coverageReport.pages) || {};
       const unread = (pg.total > 0 && !pg.processed) || (!fullText.trim() && !imageBlocks.length);
@@ -1343,6 +1343,7 @@ const handler = async (event) => {
 
   } catch (err) {
     console.error(JSON.stringify({ event: 'study_bg_crashed', requestId, error: err.message, aiErrors: AI_ERRORS.slice(0, 3) }));
+    if (gate && gate.freeFile && gate.freeFile.regen) { try { await mcRegenRelease(gate.freeFile.owner); } catch (e) { /* ignore */ } }
     let refunded = false;
     if (gate && gate.user && gate.units) {
       try { refunded = await refund(gate.user.id, gate.ent && gate.ent.isPro, gate.units, gate.chargeKey || requestId); } catch (e) { /* ignore */ }

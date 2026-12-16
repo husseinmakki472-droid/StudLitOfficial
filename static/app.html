@@ -2447,6 +2447,27 @@ body.light-mode .sl-user-info,[data-theme="light"] .sl-user-info{border-top-colo
 .sl-ask-slide:hover,.sl-ask-slide:focus-visible{opacity:1}
 .pdf-page-label{position:absolute;top:8px;right:10px;z-index:2;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:rgba(10,10,20,.62);color:rgba(240,239,255,.82);backdrop-filter:blur(4px);pointer-events:none}
 .content-truncated-note{margin-top:10px;padding:10px 12px;border-radius:10px;font-size:12.5px;font-weight:600;line-height:1.5;color:rgba(240,239,255,0.5);background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08)}
+/* ── Regenerate bar (multiple choice) ── */
+.sl-regen-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 16px;margin:-8px 0 18px;border-radius:16px;background:rgba(124,92,252,0.08);border:1px solid rgba(124,92,252,0.28)}
+.sl-regen-bar-text{display:flex;align-items:center;gap:12px;min-width:0}
+.sl-regen-bar-icon{width:38px;height:38px;flex-shrink:0;border-radius:12px;background:rgba(124,92,252,0.18);display:flex;align-items:center;justify-content:center;color:#c4b5fd}
+.sl-regen-bar-icon .ic{width:20px;height:20px}
+.sl-regen-bar-title{font-size:14px;font-weight:700;color:var(--text)}
+.sl-regen-bar-sub{font-size:12.5px;color:var(--text-2);margin-top:2px}
+.sl-regen-bar-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sl-regen-diff{padding:9px 12px;font-size:12.5px}
+.sl-regen-main{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border:none;border-radius:999px;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;font-family:var(--font-body);font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 6px 22px var(--glow);transition:opacity .2s,transform .15s var(--ease-back),box-shadow .2s;white-space:nowrap}
+.sl-regen-main:hover{opacity:.9;transform:translateY(-1px)}
+.sl-regen-main:active{transform:scale(.97)}
+.sl-regen-main:focus-visible{outline:2px solid var(--accent-2);outline-offset:2px}
+.sl-regen-main .regen-icon{display:inline-flex}
+.sl-regen-main .ic{width:16px;height:16px}
+.sl-regen-main.spinning .regen-icon{animation:spin .7s linear infinite}
+.sl-regen-note{font-size:12.5px;color:var(--text-3);margin-top:14px}
+[data-theme="light"] .sl-regen-bar{background:rgba(124,92,252,0.06);border-color:rgba(124,92,252,0.25)}
+[data-theme="light"] .sl-regen-bar-icon{background:rgba(124,92,252,0.12);color:#6d3fc9}
+[data-theme="light"] .sl-regen-note{color:rgba(19,18,30,0.55)}
+@media (max-width:560px){.sl-regen-bar-actions{width:100%}.sl-regen-main{flex:1}}
 /* ── Starred questions ── */
 .quiz-tools-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:30px;margin:-4px 0 12px}
 .quiz-tools-label{font-size:12px;font-weight:700;letter-spacing:.3px;color:rgba(240,239,255,0.4)}
@@ -7089,7 +7110,7 @@ function showResult(html){document.getElementById('emptyState').style.display='n
 function getInput(){return document.getElementById('studyInput').value.trim()}
 function topicFromInput(raw){if(!raw)return'your topic';const w=raw.split(/\s+/).slice(0,6).join(' ');return w.length<raw.length?w+'…':w}
 function escHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
-function resultHeader(mode,topic,meta=[],difficulty='medium'){const names={solve:'Solve',flashcards:'Flashcards',quiz:'Quiz',summary:'Summary',notes:'Notes',tutor:'Tutor Mode',practicetest:'Practice Test',fitb:'Fill in the Blanks',keyconcepts:'Key Concepts',studyplan:'Study Plan'};const tags=meta.map(m=>`<span class="meta-tag ${m.accent?'accent':''}">${m.text}</span>`).join('');const diffModes=['quiz','practicetest','fitb'];const diffSel=diffModes.includes(mode)?`<select class="regen-diff-select" id="diffSelect_${mode}" title="Difficulty"><option value="easy"${difficulty==='easy'?' selected':''}>Easy</option><option value="medium"${difficulty==='medium'?' selected':''}>Medium</option><option value="hard"${difficulty==='hard'?' selected':''}>Hard</option></select>`:'';return`<div class="result-header"><div><div class="result-title">${escHtml(topic)}</div><div class="result-meta">${tags}</div></div><div style="display:flex;align-items:center;gap:10px;flex-shrink:0">${diffSel}<button class="regen-btn" id="regenBtn_${mode}" onclick="regenerateMode('${mode}')"><span class="regen-icon">↺</span> Regenerate</button><div class="result-mode-badge">${names[mode]||mode}</div></div></div>`}
+function resultHeader(mode,topic,meta=[],difficulty='medium'){const names={solve:'Solve',flashcards:'Flashcards',quiz:'Quiz',summary:'Summary',notes:'Notes',tutor:'Tutor Mode',practicetest:'Practice Test',fitb:'Fill in the Blanks',keyconcepts:'Key Concepts',studyplan:'Study Plan'};const tags=meta.map(m=>`<span class="meta-tag ${m.accent?'accent':''}">${m.text}</span>`).join('');const diffModes=['quiz','practicetest','fitb'];const barMode=mode==='quiz';const diffSel=(diffModes.includes(mode)&&!barMode)?`<select class="regen-diff-select" id="diffSelect_${mode}" title="Difficulty"><option value="easy"${difficulty==='easy'?' selected':''}>Easy</option><option value="medium"${difficulty==='medium'?' selected':''}>Medium</option><option value="hard"${difficulty==='hard'?' selected':''}>Hard</option></select>`:'';return`<div class="result-header"><div><div class="result-title">${escHtml(topic)}</div><div class="result-meta">${tags}</div></div><div style="display:flex;align-items:center;gap:10px;flex-shrink:0">${diffSel}${barMode?'':`<button class="regen-btn" id="regenBtn_${mode}" onclick="regenerateMode('${mode}')"><span class="regen-icon">↺</span> Regenerate</button>`}<div class="result-mode-badge">${names[mode]||mode}</div></div></div>`}
 function showLoading(){showResult(`<div class="shimmer-container"><div class="shimmer-block" style="height:60px"></div><div class="shimmer-block" style="height:140px"></div><div class="shimmer-block" style="height:100px"></div><div class="shimmer-block" style="height:80px"></div></div><p class="gen-progress-text" id="genProgress">Starting generation…</p>`)}
 
 /* ── Study generation transport ────────────────────────────────────────────
@@ -7237,8 +7258,10 @@ async function regenerateMode(mode) {
   const btn = document.getElementById('regenBtn_' + mode);
   // Making a new version of a method that already worked is part of Pro.
   // (Adding a method, or retrying one that failed, has no regenerate button
-  // on screen and still runs free on the same file.)
-  if (btn && typeof slAuth !== 'undefined' && slAuth.me && slAuth.me.signedIn && !slAuth.me.isPro) {
+  // on screen and still runs free on the same file.) Multiple choice is the
+  // exception: free students may make new questions, a few times a day; the
+  // server keeps the count and answers with the upgrade prompt past it.
+  if (btn && mode !== 'quiz' && typeof slAuth !== 'undefined' && slAuth.me && slAuth.me.signedIn && !slAuth.me.isPro) {
     showPricingModal('limit', 'Regenerating is part of Pro. Start a free trial to make a new version.');
     return;
   }
@@ -7437,7 +7460,7 @@ function renderQuizHTML(topic, d){
   lastResult=lastResult||{};if(!lastResult.topic)lastResult.topic=t;
   quizLoadStars();
   quizCurrent=0;quizScore=0;quizAnswers=[];quizQStart=Date.now();
-  return`${resultHeader('quiz',t,[{text:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></svg> '+quizData.length+' Questions',accent:true},{text:'Multiple Choice'}])}${quizToolsBar()}<div id="quizBody">${renderQuizQuestion()}</div>`+'<script type="application/json" class="sl-quiz-data">'+JSON.stringify(quizData).replace(/</g,'\\u003c')+'<\/script>';
+  return`${resultHeader('quiz',t,[{text:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></svg> '+quizData.length+' Questions',accent:true},{text:'Multiple Choice'}])}${quizRegenBar()}${quizToolsBar()}<div id="quizBody">${renderQuizQuestion()}</div>`+'<script type="application/json" class="sl-quiz-data">'+JSON.stringify(quizData).replace(/</g,'\\u003c')+'<\/script>';
 }
 
 function renderSummaryHTML(topic, d){
@@ -8584,6 +8607,16 @@ function quizToggleStar() {
   if (bar) bar.outerHTML = quizToolsBar();
 }
 
+const SL_REGEN_SVG='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
+function quizRegenBar(){
+  /* The regenerate control for multiple choice: a bar under the title so
+     students notice it. It keeps the ids regenerateMode() reads
+     (regenBtn_quiz, diffSelect_quiz), so the Pro check, the difficulty
+     and the saving all work as before. */
+  return '<div class="sl-regen-bar"><div class="sl-regen-bar-text"><div class="sl-regen-bar-icon">'+SL_REGEN_SVG+'</div><div><div class="sl-regen-bar-title">Want different questions?</div><div class="sl-regen-bar-sub">Make a fresh set from the same file</div></div></div>'
+    + '<div class="sl-regen-bar-actions"><select class="regen-diff-select sl-regen-diff" id="diffSelect_quiz" aria-label="Difficulty"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select>'
+    + '<button type="button" class="sl-regen-main" id="regenBtn_quiz" onclick="regenerateMode(\'quiz\')"><span class="regen-icon">'+SL_REGEN_SVG+'</span>Regenerate questions</button></div></div>';
+}
 function quizToolsBar() {
   const n = quizStarCount();
   const reviewing = quizMode === 'starred';
@@ -8645,7 +8678,7 @@ function renderQuizScore(){
   if(quizScore===quizData.length&&quizData.length>=3){
     try{var _pd=lbGetDailyCount('perfect_quiz');if(_pd<1){scoreEventServer('perfect_quiz',{questions:quizData.length}).then(function(g){if(g.xp>0){lbIncrDailyCount('perfect_quiz');addXP(g.xp,'perfect',{});const xpEl=document.getElementById('quizXPEarned');if(xpEl){xpEl.textContent=(xpEl.textContent||'')+(xpEl.textContent?' + ':'+')+g.xp+' bonus pts';xpEl.style.display='inline-block';}}});}}catch(e){}
   }
-  return`<div class="quiz-score-section"><div class="quiz-score-ring" style="--pct:${pct}%"><div class="quiz-score-num">${pct}%</div></div><div style="font-family:var(--font-display);font-size:22px;font-weight:700;margin-bottom:8px">${msg}</div><div style="font-size:14px;color:var(--text-3);margin-bottom:16px">You got ${quizScore} of ${quizData.length} correct</div><div id="quizXPEarned" style="display:none;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;border-radius:999px;padding:5px 16px;font-size:13px;font-weight:700;margin-bottom:20px"></div><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">${quizStarCount()?`<button class="btn-primary" style="max-width:240px" onclick="quizReviewStarred()"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></svg> Review ${quizStarCount()} starred</button>`:''}<button class="${quizStarCount()?'btn-secondary':'btn-primary'}" style="max-width:220px;width:auto;padding:11px 24px" onclick="quizRetake()">Retake Quiz</button></div></div>`;
+  return`<div class="quiz-score-section"><div class="quiz-score-ring" style="--pct:${pct}%"><div class="quiz-score-num">${pct}%</div></div><div style="font-family:var(--font-display);font-size:22px;font-weight:700;margin-bottom:8px">${msg}</div><div style="font-size:14px;color:var(--text-3);margin-bottom:16px">You got ${quizScore} of ${quizData.length} correct</div><div id="quizXPEarned" style="display:none;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;border-radius:999px;padding:5px 16px;font-size:13px;font-weight:700;margin-bottom:20px"></div><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">${quizStarCount()?`<button class="btn-primary" style="max-width:240px" onclick="quizReviewStarred()"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></svg> Review ${quizStarCount()} starred</button>`:''}<button class="btn-secondary" style="max-width:220px;width:auto;padding:11px 24px" onclick="quizRetake()">Retake quiz</button><button type="button" class="sl-regen-main" onclick="regenerateMode('quiz')"><span class="regen-icon">${SL_REGEN_SVG}</span>Regenerate questions</button></div><div class="sl-regen-note">Retake uses the same ${quizAllData.length} questions. Regenerate makes a new set from your file.</div></div>`;
 }
 
 function revealFITB(i,answer){const el=document.getElementById('fitb-'+i);if(el&&!el.classList.contains('revealed')){el.textContent=answer;el.classList.add('revealed')}}
