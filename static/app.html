@@ -8617,6 +8617,22 @@ function quizRegenBar(){
     + '<div class="sl-regen-bar-actions"><select class="regen-diff-select sl-regen-diff" id="diffSelect_quiz" aria-label="Difficulty"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select>'
     + '<button type="button" class="sl-regen-main" id="regenBtn_quiz" onclick="regenerateMode(\'quiz\')"><span class="regen-icon">'+SL_REGEN_SVG+'</span>Regenerate questions</button></div></div>';
 }
+/* Sets saved before the regenerate bar existed keep their old header (a
+   small Regenerate pill and a difficulty select). Swap those for the bar
+   when the quiz is shown, keeping the difficulty the student had picked. */
+function slUpgradeQuizRegen(root){
+  try{
+    if(!root||root.querySelector('.sl-regen-bar')||!root.querySelector('#quizBody'))return;
+    const oldSel=root.querySelector('.result-header #diffSelect_quiz');
+    const diff=oldSel?oldSel.value:'medium';
+    root.querySelectorAll('.result-header #diffSelect_quiz,.result-header #regenBtn_quiz').forEach(el=>el.remove());
+    const tools=root.querySelector('#quizToolsBar')||root.querySelector('#quizBody');
+    if(!tools)return;
+    tools.insertAdjacentHTML('beforebegin',quizRegenBar());
+    const sel=root.querySelector('.sl-regen-bar #diffSelect_quiz');
+    if(sel&&diff)sel.value=diff;
+  }catch(e){}
+}
 function quizToolsBar() {
   const n = quizStarCount();
   const reviewing = quizMode === 'starred';
@@ -12226,6 +12242,7 @@ function wzShowTab(mode) {
   }
   if (mode === 'quiz') { try { const tg = document.querySelector('#wzResultMain .sl-quiz-data'); const qd = tg && JSON.parse(tg.textContent || '[]');
     if (Array.isArray(qd) && qd.length) { quizData = qd; quizAllData = qd.slice(); quizMode = 'all'; quizLoadStars(); quizCurrent = 0; quizScore = 0; quizAnswers = []; quizQStart = Date.now(); } } catch (e) {} }
+  if (mode === 'quiz') slUpgradeQuizRegen(document.getElementById('wzResultMain'));
   if (mode === 'notes') {
     const body = document.getElementById('notesEditorBody');
     if (body) {
