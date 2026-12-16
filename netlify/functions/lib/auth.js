@@ -502,12 +502,14 @@ async function requirePlanForUser(user, headers, opts) {
         response: payload(headers, 402, {
           error: verdict.why === 'regenerate'
             ? 'Regenerating is part of Pro. Start your free trial to make a new version.'
-            : 'That method already had its free retry on this file. Start your free trial to keep going.',
+            : verdict.why === 'regen_daily'
+              ? 'You have made today\'s ' + verdict.limit + ' free new sets of multiple choice questions. Start your free trial for more, or come back tomorrow.'
+              : 'That method already had its free retry on this file. Start your free trial to keep going.',
           code: 'upgrade_required', reason: verdict.why, mode: verdict.mode,
         }),
       };
     }
-    if (verdict) { idemKey = 'file:' + o.fileHash; freeFile = { owner, hash: o.fileHash }; }
+    if (verdict) { idemKey = 'file:' + o.fileHash; freeFile = { owner, hash: o.fileHash, regen: !!verdict.regen }; }
   }
   const usage = await consume(user.id, ent.isPro, units, idemKey);
 
@@ -546,12 +548,16 @@ async function requirePlanForUser(user, headers, opts) {
 // later, and one retry of a method that failed (the failure was ours).
 // Regenerating a method that already worked is Pro, because every regenerate
 // is a fresh model call with nothing new for the student to show for it.
+// The one exception is multiple choice: a free student may make a new set of
+// questions from the same file, a few times a day (FREE_MC_REGENS_PER_DAY,
+// counted per person in Blobs, given back when the run makes nothing).
 //
 // The file is recognised on the server from what is actually sent (names,
 // text and images), never from an id the page supplies, so a student cannot
 // pass a new file off as an old one.
 const crypto = require('crypto');
 const FREE_TRIES_PER_MODE = 2;           // the first make and one retry
+const FREE_MC_REGENS_PER_DAY = num(process.env.FREE_MC_REGENS_PER_DAY, 5);
 const GRADES_PER_DAY_FREE = num(process.env.FREE_GRADES_PER_DAY, 5);
 const GRADES_PER_DAY_PRO = num(process.env.PRO_GRADES_PER_DAY, 30);
 
@@ -595,6 +601,19 @@ async function freeFileCheck(owner, hash, modes, requestId) {
   // The sync fallback reuses the background attempt's id: same attempt.
   if (requestId && rec.reqs.indexOf(requestId) !== -1) return { ok: true, repeat: true };
   const list = (Array.isArray(modes) ? modes : []).filter((m) => typeof m === 'string');
+  // A new set of multiple choice questions on a file that already has one:
+  // free, within the daily allowance. It doesn't touch the file's retries.
+  if (list.length === 1 && list[0] === 'quiz' && rec.modes.quiz && rec.modes.quiz.done) {
+    const slot = await mcRegenSlot(owner);
+    if (!slot.allowed) {
+      if (slot.reason === 'storage') return null;
+      return { ok: false, mode: 'quiz', why: 'regen_daily', limit: slot.limit };
+    }
+    if (requestId) rec.reqs = rec.reqs.concat(requestId).slice(-30);
+    rec.updatedAt = new Date().toISOString();
+    try { await usageStore().setJSON(fileRecKey(owner, hash), rec); } catch (e) { /* the slot is already taken; the run can go ahead */ }
+    return { ok: true, regen: true };
+  }
   for (const m of list) {
     const r = rec.modes[m] || {};
     if (r.done) return { ok: false, mode: m, why: 'regenerate' };
@@ -612,8 +631,10 @@ async function freeFileCheck(owner, hash, modes, requestId) {
 
 // After a run: methods that came back are "done" (so making them again is a
 // regenerate); the rest stay open for their one retry.
-async function freeFileResult(owner, hash, produced) {
+async function freeFileResult(owner, hash, produced, regen) {
   if (!owner || !hash) return;
+  // A new multiple choice set that didn't come back gives its daily slot back.
+  if (regen && (produced || []).indexOf('quiz') === -1) await mcRegenRelease(owner);
   try {
     const rec = (await usageStore().get(fileRecKey(owner, hash), { type: 'json' })) || { modes: {}, reqs: [] };
     rec.modes = rec.modes || {};
@@ -624,6 +645,28 @@ async function freeFileResult(owner, hash, produced) {
     rec.updatedAt = new Date().toISOString();
     await usageStore().setJSON(fileRecKey(owner, hash), rec);
   } catch (e) { console.error('free_file_result_failed', e && e.message); }
+}
+
+// Free multiple choice regenerates: a daily count per person, like the grader's.
+async function mcRegenSlot(owner) {
+  const key = 'mcregen/' + owner;
+  let rec;
+  try { rec = await usageStore().get(key, { type: 'json' }); }
+  catch (e) { return { allowed: false, reason: 'storage', limit: FREE_MC_REGENS_PER_DAY }; }
+  const today = dayKey();
+  const used = rec && rec.day === today ? rec.count || 0 : 0;
+  if (used >= FREE_MC_REGENS_PER_DAY) return { allowed: false, reason: 'daily', limit: FREE_MC_REGENS_PER_DAY, used };
+  try { await usageStore().setJSON(key, { day: today, count: used + 1 }); } catch (e) { /* best effort */ }
+  return { allowed: true, limit: FREE_MC_REGENS_PER_DAY, remaining: FREE_MC_REGENS_PER_DAY - used - 1 };
+}
+
+async function mcRegenRelease(owner) {
+  if (!owner) return;
+  try {
+    const key = 'mcregen/' + owner;
+    const rec = await usageStore().get(key, { type: 'json' });
+    if (rec && rec.day === dayKey() && rec.count > 0) await usageStore().setJSON(key, { day: rec.day, count: rec.count - 1 });
+  } catch (e) { /* best effort */ }
 }
 
 function dayKey(d) { return (d || new Date()).toISOString().slice(0, 10); }
@@ -662,5 +705,6 @@ module.exports = { isOwner, requirePlanForUser, chargeFor,
   configured, admin, monthKey,
   FREE_GENERATIONS, PRO_MONTHLY_UNITS, TRIAL_DAYS, MODE_UNITS, CHAT_UNITS,
   fileFingerprint, freeFileCheck, freeFileResult, gradeSlot, gradeRelease, FREE_TRIES_PER_MODE,
+  mcRegenRelease, FREE_MC_REGENS_PER_DAY,
   GRADES_PER_DAY_FREE, GRADES_PER_DAY_PRO,
 };

@@ -310,7 +310,7 @@ const handler = async (event) => {
     }
 
     const topicName = topic || 'Study Material';
-    if (gate.freeFile) await freeFileResult(gate.freeFile.owner, gate.freeFile.hash, Object.keys(mergedResults));
+    if (gate.freeFile) await freeFileResult(gate.freeFile.owner, gate.freeFile.hash, Object.keys(mergedResults), gate.freeFile.regen);
 
     return {
       statusCode: 200,

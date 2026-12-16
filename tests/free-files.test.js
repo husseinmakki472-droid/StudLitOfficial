@@ -48,10 +48,34 @@ let rid = 0; const id = () => 'req' + (++rid);
   }
   assert.strictEqual((await auth.peekUsage(free.id, false)).remaining, 3, 'file 1 used one upload, not four');
 
-  // Regenerating a method that worked is Pro.
-  g = await gate(free, body(1, ['quiz'], id()));
+  // Regenerating a method that worked is Pro...
+  g = await gate(free, body(1, ['notes'], id()));
   assert.strictEqual(code(g).code, 'upgrade_required');
   assert.strictEqual(code(g).reason, 'regenerate');
+  // ...except multiple choice: new questions are free, five a day, and use no upload.
+  for (let i = 1; i <= auth.FREE_MC_REGENS_PER_DAY; i++) {
+    g = await gate(free, body(1, ['quiz'], id()));
+    assert.ok(g.ok && g.freeFile && g.freeFile.regen, 'free new questions ' + i);
+    await auth.freeFileResult(g.freeFile.owner, g.freeFile.hash, ['quiz'], g.freeFile.regen);
+  }
+  assert.strictEqual((await auth.peekUsage(free.id, false)).remaining, 3, 'new questions used no upload');
+  g = await gate(free, body(1, ['quiz'], id()));
+  assert.strictEqual(code(g).reason, 'regen_daily', 'past the daily new-question sets');
+  assert.ok(/free trial/.test(code(g).error), 'with the upgrade message');
+  // A new set that came back empty gives its slot back.
+  mem.set('mcregen/' + free.id, JSON.stringify({ day: new Date().toISOString().slice(0, 10), count: auth.FREE_MC_REGENS_PER_DAY - 1 }));
+  const failId = id();
+  g = await gate(free, body(1, ['quiz'], failId));
+  assert.ok(g.ok, 'last slot');
+  assert.ok((await gate(free, body(1, ['quiz'], failId))).ok, 'sync fallback of the same attempt takes no second slot');
+  await auth.freeFileResult(g.freeFile.owner, g.freeFile.hash, [], g.freeFile.regen);
+  assert.ok((await gate(free, body(1, ['quiz'], id()))).ok, 'slot given back after an empty run');
+  // Asking for quiz with another method on the same file is still the Pro rule.
+  g = await gate(free, body(1, ['quiz', 'notes'], id()));
+  assert.strictEqual(code(g).reason, 'regenerate', 'quiz plus notes again is a Pro regenerate');
+  // A quiz never made on this file is a first make, not a regenerate.
+  g = await gate(free, body(2, ['quiz'], id()));
+  assert.ok(g.ok && !g.freeFile.regen, 'first quiz on a new file');
 
   // The method that failed gets one free retry, and only one.
   const retryId = id();
